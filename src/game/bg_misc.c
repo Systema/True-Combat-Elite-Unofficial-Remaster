@@ -170,14 +170,15 @@ ammotable_t ammoTableMP[MAX_WEAPONS] =
 	{ 45,  1, 15,  0,  4,   1000,         100,  1600, 0,    0,   MOD_GRENADE_PINEAPPLE    },                                        // WP_GRENADE_PINEAPPLE		// 9
 
 	{ 96,  1, 32,  32, 32,  3100,        50,     50,  0,    0,   MOD_STEN                 },                                    // WP_STEN					// 10
-	{ 10,  1, 1,   0,  10,  1500, 50,           1000, 0,    0,   MOD_SYRINGE              },                                        // WP_MEDIC_SYRINGE			// 11
+		{ 1,   1, 1,   0,  1,   1000, 100,          1000, 0,    0,   MOD_MOLOTOV_FIRE         },                                        // TCE_WP_G7				// 11
 	{ 1,   0, 1,   0,  0,   3000, 50,           1000, 0,    0,   MOD_AMMO,                },                                        // WP_AMMO					// 12
 	{ 1,   0, 1,   0,  1,   3000, 50,           1000, 0,    0,   MOD_ARTY,                },                                        // WP_ARTY					// 13
 	{ 24,  1, 8,   24, 8,   1500,           50, 400,  0,    0,   MOD_SILENCER             },                                        // WP_SILENCER				// 14
 	{ 1,   0, 10,  0,  0,   1000,         100,  1600, 0,    0,   MOD_DYNAMITE             },                                        // WP_DYNAMITE				// 15
-	{ 999, 0, 999, 0,  0,   0,    50,           0,    0,    0,   0                        },                                        // WP_SMOKETRAIL			// 16
-	{ 999, 0, 999, 0,  0,   0,    50,           0,    0,    0,   0                        },                                        // WP_MAPMORTAR				// 17
-	{ 999, 0, 999, 0,  0,   0,    50,           0,    0,    0,   0                        },                                        // VERYBIGEXPLOSION			// 18
+	{ 1,   1, 1,   0,  1,   1000, 100,          1600, 0,    0,   MOD_GRENADE_LAUNCHER     },                                        // TCE_WP_G4 (2-Bang)		// 16
+	{ 1,   1, 1,   0,  1,   1000, 100,          1600, 0,    0,   MOD_GRENADE_LAUNCHER     },                                        // TCE_WP_G5 (4-Bang)		// 17
+	{ 1,   1, 1,   0,  1,   1000, 100,          1600, 0,    0,   MOD_GRENADE_PINEAPPLE    },                                        // TCE_WP_G6 (M68 Impact)	// 18
+
 	{ 999, 0, 999, 1,  1,   0,    50,           0,    0,    0,   0                        },                                        // WP_MEDKIT				// 19
 
 	{ 999, 0, 999, 0,  0,   0,    50,           0,    0,    0,   0                        },                                        // WP_BINOCULARS			// 20
@@ -2839,18 +2840,18 @@ gitem_t * BG_ValidStatWeapon(weapon_t weap)
 {
 	weapon_t weap2;
 
-	switch (weap)
-	{
-	/* Original TC wire IDs (2002dca0/30005790), independent of SDK names. */
-	case 19:
-	case 21:
-	case 16:
-	case 11:
-	case 12:
-		return NULL;
-	default:
-		break;
-	}
+	switch (weap)                                                                // Line 2843
+	{                                                                            // Line 2844
+	/* Original TC wire IDs (2002dca0/30005790), independent of SDK names. */     // Line 2845
+	case 19:                                                                     // Line 2846
+	case 21:                                                                     // Line 2847
+	case 12:                                                                     // Line 2848 (was Line 2850)
+		return NULL;                                                             // Line 2849 (was Line 2851)
+	default:                                                                     // Line 2850 (was Line 2852)
+		break;                                                                   // Line 2851 (was Line 2853)
+	}                                                                            // Line 2852 (was Line 2854)
+
+
 
 	if (!BG_WeaponInWolfMP(weap))
 	{
