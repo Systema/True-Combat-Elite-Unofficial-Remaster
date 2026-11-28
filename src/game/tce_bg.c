@@ -56,11 +56,16 @@ int BG_WeapIDToWeaponNum(const char *id)
 {
 	static const struct { const char *name; int weapon; } ids[] =
 	{
-		{ "K1",   TCE_WP_K1   },
-		{ "G1",   TCE_WP_G1   },
-		{ "G2",   TCE_WP_G2   },
-		{ "G3",   TCE_WP_G3   },
-		{ "DC1",  TCE_WP_DC1  },
+// Lines 59–67 of src/game/tce_bg.c:
+		{ "K1",   TCE_WP_K1   },   // Line 59
+		{ "G1",   TCE_WP_G1   },   // Line 60
+		{ "G2",   TCE_WP_G2   },   // Line 61
+		{ "G3",   TCE_WP_G3   },   // Line 62
+		{ "G4",   TCE_WP_G4   },   // Line 63 (NEW)
+		{ "G5",   TCE_WP_G5   },   // Line 64 (NEW)
+		{ "G6",   TCE_WP_G6   },   // Line 65 (NEW)
+		{ "G7",   TCE_WP_G7   },   // Line 66 (NEW)
+		{ "DC1",  TCE_WP_DC1  },   // Line 67 (was Line 63)
 		{ "SH1",  TCE_WP_SH1  },
 		{ "SH2",  TCE_WP_SH2  },
 		{ "SHA1", TCE_WP_SHA1 },
