@@ -436,9 +436,10 @@ char *modNames[] =
 	"MOD_SWAP_PLACES",
 
 	// OSP -- keep these 2 entries last
-	"MOD_SWITCHTEAM",
-	"MOD_SPAWNCAMP" /* TC MOD65, qagame200bfeb4 name table. */
-};
+	"MOD_SWITCHTEAM", // First line
+	"MOD_SPAWNCAMP", /* TC MOD65, qagame200bfeb4 name table. */
+	"MOD_MOLOTOV_FIRE"
+}; // Last line
 
 /*
 ==================
