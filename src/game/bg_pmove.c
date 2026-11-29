@@ -21,7 +21,12 @@
 #include "tce_attack.h"
 #include "tce_aim.h"
 #include "tce_weapon_wall.h"
-#include "tce_weapon_wall_state.h"
+#include "tce_weapon_wall_state.h" // Line 24
+#include "tce_weapon_ids.h"
+#define TCE_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
+                                (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || (w) == TCE_WP_G7) // Line 27
+
+
 
 /* Native movement passes ps, character->animModelInfo, event, continue, force.
  * Cgame media extends the character layout; qagame has only its file and model. */
@@ -5534,10 +5539,10 @@ PM_SwitchIfEmpty
 */
 /* TC:E Windows30012ee0: flash/frag/bomb/smoke are depleted weapons;
  * mine26 emits no-ammo but retains its inventory bit. */
-static void PM_SwitchIfEmpty(void)
+static void PM_SwitchIfEmpty(void) // First line
 {
 	int weapon = pm->ps->weapon;
-	if (weapon != 4 && weapon != 9 && weapon != 15 && weapon != 30 && weapon != 26)
+	if (!TCE_IS_HAND_GRENADE(weapon) && weapon != 30 && weapon != 26)
 	{
 		return;
 	}
@@ -5546,12 +5551,20 @@ static void PM_SwitchIfEmpty(void)
 	{
 		return;
 	}
-	if (weapon == 4 || weapon == 9 || weapon == 15 || weapon == 30)
+	if (TCE_IS_HAND_GRENADE(weapon))
+	{
+		COM_BitClear(pm->ps->weapons, weapon);
+		pm->ps->weapon = TCE_WP_NONE; // Leave hands empty; require manual weapon switch
+		pm->ps->weaponstate = WEAPON_READY;
+		return;
+	}
+	if (weapon == 30)
 	{
 		COM_BitClear(pm->ps->weapons, weapon);
 	}
 	PM_AddEvent(EV_NOAMMO);
-}
+} // Last line
+
 
 /*
 ==============
@@ -6255,7 +6268,7 @@ static qboolean PM_TCEWeaponEligibility837(qboolean delayedFire)
 		return qtrue;
 	}
 
-	grenade = weapon == 4 || weapon == 9 || weapon == 30;
+	grenade = TCE_IS_HAND_GRENADE(weapon) || weapon == 30; // Single line
 	if ((!(pm->cmd.buttons & BUTTON_ATTACK) && !delayedFire) ||
 	    ((pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x4000) && !(delayedFire && grenade)))
 	{
@@ -6292,8 +6305,8 @@ static qboolean PM_TCEWeaponEligibility837(qboolean delayedFire)
 #endif
 		return qtrue;
 	}
-	if (pm->waterlevel == 3 && weapon != 1 && weapon != 4 && weapon != 9 &&
-	    weapon != 15 && weapon != 26 && weapon != 29 && weapon != 30)
+	if (pm->waterlevel == 3 && weapon != 1 && !TCE_IS_HAND_GRENADE(weapon) && // First line
+	    weapon != 26 && weapon != 29 && weapon != 30) // Last line
 	{
 		PM_AddEvent(EV_NOFIRE_UNDERWATER);
 		pm->ps->weaponTime  = 500;
@@ -6571,10 +6584,10 @@ static void PM_TCEUpdateWeaponSway(void)
 	long double cubicWave, amplitudeScale, pitch, yawOffset;
 	vec3_t      angles;
 
-	if (!(pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) ||
+	if (!(pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) || // First line
 	    (unsigned)pm->ps->weapon >= TCE_MAX_WEAPONS ||
-	    pm->ps->weapon == TCE_WP_G1 || pm->ps->weapon == TCE_WP_G2 ||
-	    pm->ps->weapon == TCE_WP_G3)
+	    TCE_IS_HAND_GRENADE(pm->ps->weapon)) // Last line
+
 	{
 		return;
 	}
@@ -6719,8 +6732,8 @@ static qboolean PM_TCEUpdateWeaponCycle(qboolean akimboFire, qboolean *delayedRe
 	qboolean delayedFire = qfalse;
 	int      weapon      = pm->ps->weapon;
 
-	if ((weapon == TCE_WP_G3 || weapon == TCE_WP_G1 ||
-	     weapon == TCE_WP_DC1 || weapon == TCE_WP_G2) && pm->ps->grenadeTimeLeft > 0)
+	if ((TCE_IS_HAND_GRENADE(weapon) || weapon == TCE_WP_DC1) && pm->ps->grenadeTimeLeft > 0) // Line 6733
+
 	{
 		qboolean forceThrow = qfalse;
 		int      releaseGate;
@@ -6745,7 +6758,7 @@ static qboolean PM_TCEUpdateWeaponCycle(qboolean akimboFire, qboolean *delayedRe
 		{
 			return qtrue;
 		}
-		releaseGate = PM_TCEElapsedWeaponCounter(weaponDef[pm->ps->weapon].grenadeTimer, 250);
+		releaseGate = (weapon == TCE_WP_G7) ? 13750 : PM_TCEElapsedWeaponCounter(weaponDef[pm->ps->weapon].grenadeTimer, 250); // Single line
 		if (pm->ps->grenadeTimeLeft >= releaseGate)
 		{
 			return qtrue;
@@ -7122,8 +7135,7 @@ static qboolean PM_TCEUpdateWeaponActions(qboolean delayedFire)
 	    !(pm->ps->pm_flags & PMF_DUCKED) && !(pm->ps->eFlags & EF_PRONE))
 	{
 		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] |= tceSprintLatched;
-		if ((pm->ps->weapon == TCE_WP_G1 || pm->ps->weapon == TCE_WP_G2 ||
-		     pm->ps->weapon == TCE_WP_G3) && delayedFire)
+				if (TCE_IS_HAND_GRENADE(pm->ps->weapon) && delayedFire) // Line 7136
 		{
 			pm->ps->weaponTime = 0;
 		}
@@ -7236,8 +7248,7 @@ static qboolean PM_TCEHeldTriggerStops(playerState_t **timerPlayer)
 #else
 	weapon = pm->ps->weapon;
 #endif
-	if (!ps->ammoclip[clip] && weapon != TCE_WP_K1 && weapon != TCE_WP_G3 &&
-	    weapon != TCE_WP_G2 && weapon != TCE_WP_G1)
+	if (!ps->ammoclip[clip] && weapon != TCE_WP_K1 && !TCE_IS_HAND_GRENADE(weapon)) // Single line
 	{
 #if defined(_WIN32)
 		*timerPlayer = ps;
@@ -7409,7 +7420,8 @@ static void PM_TCEStartAttack(qboolean delayedFire, qboolean akimboFire)
 			pm->ps->weaponDelay = weaponDef[pm->ps->weapon].fireDelayTime;
 		}
 		break;
-	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_DC1: case TCE_WP_G2:
+	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_DC1: case TCE_WP_G2: // First line
+	case TCE_WP_G4: case TCE_WP_G5: case TCE_WP_G6: case TCE_WP_G7:
 		if (!delayedFire)
 		{
 			if (PM_WeaponAmmoAvailable(weapon))
@@ -7417,6 +7429,11 @@ static void PM_TCEStartAttack(qboolean delayedFire, qboolean akimboFire)
 				if (pm->ps->weapon == TCE_WP_DC1)
 				{
 					pm->ps->grenadeTimeLeft = 50;
+				}
+				else if (pm->ps->weapon == TCE_WP_G7)
+				{
+					pm->ps->grenadeTimeLeft = 14000; // 14.0s Molotov lit wick hold timer
+					PM_AddEvent(EV_TCE_GRENADE_PRIME);
 				}
 				else
 				{
@@ -7429,7 +7446,7 @@ static void PM_TCEStartAttack(qboolean delayedFire, qboolean akimboFire)
 			/* Event/animation callbacks precede this definition reload. */
 			pm->ps->weaponDelay = weaponDef[pm->ps->weapon].fireDelayTime;
 		}
-		break;
+		break; // Last line
 	case TCE_ITEM_WEAPON_LANDMINE:
 		if (!delayedFire)
 		{
@@ -7522,7 +7539,8 @@ static void PM_TCEEmptyShot(int ammoNeeded)
 	}
 	switch (pm->ps->weapon)
 	{
-	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_DC1: case TCE_WP_G2:
+	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_DC1: case TCE_WP_G2: // First line
+	case TCE_WP_G4: case TCE_WP_G5: case TCE_WP_G6: case TCE_WP_G7: // Last line
 	case TCE_ITEM_WEAPON_LANDMINE: case TCE_ITEM_WEAPON_TRIPMINE:
 		quiet = qtrue;
 		break;
@@ -7636,7 +7654,8 @@ static int PM_TCENotifyShot(qboolean akimboFire)
 	case 31: case 36: case 41: case 42: case 43: case 44: case 45: case 62:
 		PM_ContinueWeaponAnim(animation);
 		break;
-	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_G2:
+	case TCE_WP_G3: case TCE_WP_G1: case TCE_WP_G2: // First line
+	case TCE_WP_G4: case TCE_WP_G5: case TCE_WP_G6: case TCE_WP_G7: // Last line
 		PM_StartWeaponAnim(WEAP_ATTACK2);
 		break;
 	case TCE_ITEM_WEAPON_MORTAR_SET:
