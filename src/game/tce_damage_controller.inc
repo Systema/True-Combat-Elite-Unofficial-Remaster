@@ -3,7 +3,8 @@
 #include "tce_damage_trace.h"
 #include "g_tce_bullet_damage.h"
 #include "g_tce_weapon_stats.h"
-#include "g_tce_hit_debug.h"
+#include "g_tce_hit_debug.h" // First line
+#include "tce_weapon_ids.h" // Last line
 extern void G_Voice(gentity_t *, gentity_t *, int, const char *, qboolean);
 
 static void TCE_DamageDebugBox(gentity_t *part, const vec3_t start, const vec3_t end, float fraction
@@ -372,6 +373,14 @@ static tce_damageResult_t TCE_DamageController(gentity_t *targ, gentity_t *infli
 	{
 		return 0;
 	}
+	if (inflictor && inflictor->s.weapon == TCE_WP_G4) // Line 376
+	{
+		damage = (int)(damage * 0.50f);
+	}
+	else if (inflictor && inflictor->s.weapon == TCE_WP_G5)
+	{
+		damage = (int)(damage * 0.25f);
+	} // Line 383
 	if (damage < 1)
 	{
 		damage = 1;
