@@ -126,8 +126,8 @@ int TCE_BG_WeaponInWolfMP(int weapon)
 	/* Windows 0x30003900. TC:E additionally accepts these non-UT weapons. */
 	switch (weapon)
 	{
-	case 15: case 16: case 17: case 18: case 29: // Line 129 (UPDATED)
-	case 37: case 38: case 53: case 54: return 1;
+	case 11: case 15: case 16: case 17: case 18: // Line 129
+	case 37: case 38: case 53: case 54: return 1; // Line 130
 	default: return BG_CheckUTWeapon(weapon);
 	}
 }
