@@ -8,16 +8,16 @@
  */
 typedef enum
 {
-	TCE_WP_NONE = 0,          // Line 11
-	TCE_WP_K1 = 1,            // Line 12
-	TCE_WP_G1 = 9,            // Line 13
-	TCE_WP_G2 = 30,           // Line 14
-	TCE_WP_G3 = 4,            // Line 15
-	TCE_WP_G4 = 16,           // Line 16 (NEW - 2-Bang Flashbang)
-	TCE_WP_G5 = 17,           // Line 17 (NEW - 4-Bang Flashbang)
-	TCE_WP_G6 = 18,           // Line 18 (NEW - M68 Impact Frag)
-	TCE_WP_G7 = 29,           // Line 19 (NEW - Molotov Cocktail)
-	TCE_WP_DC1 = 15,          // Line 20 (was Line 16)
+	TCE_WP_NONE = 0, // Line 11
+	TCE_WP_K1 = 1,
+	TCE_WP_G1 = 9,
+	TCE_WP_G2 = 30,
+	TCE_WP_G3 = 4,
+	TCE_WP_G4 = 16,
+	TCE_WP_G5 = 17,
+	TCE_WP_G6 = 18,
+	TCE_WP_G7 = 11,
+	TCE_WP_DC1 = 15, // Line 20
 	TCE_WP_SH1          = 2,
 	TCE_WP_SH2          = 39,
 	TCE_WP_SHA1         = 38,
