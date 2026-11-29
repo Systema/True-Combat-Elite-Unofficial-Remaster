@@ -144,6 +144,224 @@ void G_BounceMissile(gentity_t *ent, trace_t *trace)
 	SnapVector(ent->s.pos.trBase); ent->s.pos.trTime = level.time;
 #endif
 }
+// Molotov Cocktail (TCE_WP_G7) server-side constants & helpers // Line 147
+#define MOLOTOV_BREAK_THRESHOLD    230.0f
+#define MOLOTOV_WICK_BURNOUT_MS    8000
+#define MOLOTOV_WICK_LEAK_MS       2500
+#define MOLOTOV_BOTTLE_CLEANUP_MS  30000
+#define MOLOTOV_POOL_DURATION_MS   8500
+#define MOLOTOV_POOL_BASE_RADIUS   112.0f
+#define MOLOTOV_TICK_INTERVAL_MS   500
+#define MOLOTOV_TICK_DAMAGE        14
+
+static float G_GetMolotovSurfaceHardness( int surfaceFlags, gentity_t * other )
+{
+	if ( other && other->takedamage && !other->client )
+	{
+		return 1.15f;
+	}
+	if ( surfaceFlags & ( SURF_METAL | SURF_GLASS | SURF_ROOF ) )
+	{
+		return 1.30f;
+	}
+	if ( surfaceFlags & SURF_WOOD )
+	{
+		return 0.95f;
+	}
+	if ( surfaceFlags & ( SURF_GRASS | SURF_DIRT | SURF_CARPET ) )
+	{
+		return 0.55f;
+	}
+	if ( surfaceFlags & SURF_SNOW )
+	{
+		return 0.45f;
+	}
+	return 1.10f;
+}
+
+void G_MolotovPoolThink( gentity_t * pool )
+{
+	gentity_t * target;
+	vec3_t    mins, maxs;
+	int       entityList[MAX_GENTITIES];
+	int       numListed, i;
+	float     radius = pool->speed;
+
+	if ( level.time >= pool->wait )
+	{
+		G_FreeEntity( pool );
+		return;
+	}
+
+	VectorSet( mins, -radius, -radius, -16.0f );
+	VectorSet( maxs,  radius,  radius,  48.0f );
+	VectorAdd( pool->r.currentOrigin, mins, mins );
+	VectorAdd( pool->r.currentOrigin, maxs, maxs );
+
+	numListed = trap_EntitiesInBox( mins, maxs, entityList, MAX_GENTITIES );
+
+	for ( i = 0; i inuse || !target->takedamage || !CanDamage( target, pool->r.currentOrigin ) )
+		{
+			continue;
+		}
+
+		G_Damage( target, pool, pool->parent, NULL, pool->r.currentOrigin,
+		          MOLOTOV_TICK_DAMAGE, DAMAGE_NO_ARMOR, MOD_MOLOTOV_FIRE );
+
+		if ( target->client )
+		{
+			G_BurnMeGood( pool, target );
+		}
+	}
+
+	pool->nextthink = level.time + MOLOTOV_TICK_INTERVAL_MS;
+}
+
+void G_SpawnMolotovFirePool( gentity_t * molotov, vec3_t impactPos, vec3_t normal, float radiusScale )
+{
+	gentity_t * pool;
+	trace_t   tr;
+	vec3_t    start, down;
+
+	VectorMA( impactPos, 8.0f, normal, start );
+	VectorCopy( start, down );
+	down[2] -= 512.0f;
+	trap_Trace( &tr, start, NULL, NULL, down, molotov->s.number, MASK_SOLID );
+
+	pool               = G_Spawn();
+	pool->classname    = "molotov_fire_pool";
+	pool->s.eType      = ET_GENERAL;
+	pool->s.weapon     = TCE_WP_G7;
+	pool->s.time       = level.time;
+	pool->s.time2      = level.time + (int)( MOLOTOV_POOL_DURATION_MS * radiusScale );
+	pool->s.angles2[0] = radiusScale;
+	pool->parent       = molotov->parent;
+	pool->r.ownerNum   = molotov->r.ownerNum;
+	pool->speed        = MOLOTOV_POOL_BASE_RADIUS * radiusScale;
+	pool->wait         = pool->s.time2;
+
+	VectorCopy( tr.endpos, pool->r.currentOrigin );
+	VectorCopy( tr.endpos, pool->s.pos.trBase );
+	VectorCopy( tr.plane.normal, pool->s.angles );
+
+	pool->think     = G_MolotovPoolThink;
+	pool->nextthink = level.time + 100;
+	trap_LinkEntity( pool );
+}
+
+void G_MolotovWickExtinguishThink( gentity_t * ent )
+{
+	ent->s.eFlags   &= ~EF_FIRING;
+	ent->s.loopSound = 0;
+	ent->think       = G_FreeEntity;
+	ent->nextthink   = level.time + MOLOTOV_BOTTLE_CLEANUP_MS;
+}
+
+void G_MolotovWickLeakThink( gentity_t * ent )
+{
+	trace_t tr;
+	vec3_t  down;
+
+	VectorCopy( ent->r.currentOrigin, down );
+	down[2] -= 16.0f;
+	trap_Trace( &tr, ent->r.currentOrigin, NULL, NULL, down, ent->s.number, MASK_SOLID );
+
+	G_SpawnMolotovFirePool( ent, tr.endpos, tr.plane.normal, 0.65f );
+
+	ent->s.eFlags   &= ~EF_FIRING;
+	ent->s.loopSound = 0;
+	ent->takedamage  = qfalse;
+	ent->think       = G_FreeEntity;
+	ent->nextthink   = level.time + MOLOTOV_BOTTLE_CLEANUP_MS;
+}
+
+void G_MolotovDie( gentity_t * self, gentity_t * inflictor, gentity_t * attacker, int damage, int mod )
+{
+	vec3_t up = { 0, 0, 1 };
+	G_SpawnMolotovFirePool( self, self->r.currentOrigin, up, 1.0f );
+	G_AddEvent( self, EV_MOLOTOV_SHATTER, 0 );
+	G_FreeEntity( self );
+}
+
+qboolean G_MolotovImpact( gentity_t * ent, trace_t * trace )
+{
+	gentity_t * other = &g_entities[trace->entityNum];
+	vec3_t    velDir;
+	float     speed, normalDot, hardness, effectiveImpact;
+
+	TCE_MissileVelocity( ent, level.time, velDir );
+	speed     = VectorNormalize( velDir );
+	normalDot = fabs( DotProduct( velDir, trace->plane.normal ) );
+
+	// Bounce off players (unless facing you with a Ballistic Shield TCE_WP_SH2)
+	if ( other && other->client )
+	{
+		if ( other->client->ps.weapon == TCE_WP_SH2 &&
+		     ( speed * normalDot * 1.25f ) >= MOLOTOV_BREAK_THRESHOLD )
+		{
+			vec3_t shieldFwd, deflectedPos;
+			AngleVectors( other->client->ps.viewangles, shieldFwd, NULL, NULL );
+			if ( DotProduct( shieldFwd, velDir ) < -0.35f )
+			{
+				VectorMA( other->r.currentOrigin, 28.0f, shieldFwd, deflectedPos );
+				G_SpawnMolotovFirePool( ent, deflectedPos, trace->plane.normal, 1.0f );
+				G_AddEvent( other, EV_SHIELD_MOLOTOV_DEFLECT, 0 );
+				G_AddEvent( ent, EV_MOLOTOV_SHATTER, 0 );
+				G_FreeEntity( ent );
+				return qtrue;
+			}
+		}
+
+		if ( speed > 300.0f )
+		{
+			G_Damage( other, ent, ent->parent, velDir, trace->endpos, 5, 0, MOD_UNKNOWN );
+		}
+		G_BounceMissile( ent, trace );
+		G_AddEvent( ent, EV_GRENADE_BOUNCE, BG_FootstepForSurface( trace->surfaceFlags ) );
+		return qfalse;
+	}
+
+	hardness        = G_GetMolotovSurfaceHardness( trace->surfaceFlags, other );
+	effectiveImpact = speed * normalDot * hardness * ( 0.80f + random() * 0.40f );
+
+	if ( effectiveImpact >= MOLOTOV_BREAK_THRESHOLD )
+	{
+		G_SpawnMolotovFirePool( ent, trace->endpos, trace->plane.normal, 1.0f );
+		G_AddEvent( ent, EV_MOLOTOV_SHATTER, 0 );
+		G_FreeEntity( ent );
+		return qtrue;
+	}
+
+	if ( !ent->count )
+	{
+		ent->count = 1;
+		if ( ( trace->surfaceFlags & ( SURF_SNOW | SURF_DIRT ) ) && random() < 0.10f )
+		{
+			ent->s.eFlags   &= ~EF_FIRING;
+			ent->s.loopSound = 0;
+			ent->think       = G_FreeEntity;
+			ent->nextthink   = level.time + MOLOTOV_BOTTLE_CLEANUP_MS;
+		}
+		else if ( random() < 0.50f )
+		{
+			ent->think     = G_MolotovWickExtinguishThink;
+			ent->nextthink = level.time + MOLOTOV_WICK_BURNOUT_MS;
+		}
+		else
+		{
+			ent->think     = G_MolotovWickLeakThink;
+			ent->nextthink = level.time + MOLOTOV_WICK_LEAK_MS;
+		}
+	}
+
+	ent->takedamage = qtrue;
+	ent->health     = 1;
+	ent->die        = G_MolotovDie;
+
+	G_BounceMissile( ent, trace );
+	G_AddEvent( ent, EV_GRENADE_BOUNCE, BG_FootstepForSurface( trace->surfaceFlags ) );
+	return qfalse;
+} 
 
 
 
@@ -160,6 +378,20 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, int impactDamage)
 	gentity_t *other = &g_entities[trace->entityNum], *temp;
 	vec3_t    velocity;
 	int       event, parm, othernum = 0;
+		// Custom surface break/bounce handler for Molotov (TCE_WP_G7) // First added line
+	if ( ent->s.weapon == TCE_WP_G7 )
+	{
+		G_MolotovImpact( ent, trace );
+		return;
+	}
+
+	// M68 Impact Frag (TCE_WP_G6): detonate immediately on contact once armed (150ms)
+	if ( ent->s.weapon == TCE_WP_G6 && ( level.time - ent->s.pos.trTime ) >= 150 )
+	{
+		G_ExplodeMissile( ent );
+		return;
+	} // Last added line
+
 	/* A destroyed breakable remains linked until BecomeExplosion runs on the
 	 * next server frame. An exact-zero-health window must not bounce the
 	 * grenade on that intervening contact after already breaking it. */
@@ -2359,6 +2591,15 @@ gentity_t *fire_grenade(gentity_t *self, vec3_t start, vec3_t dir, int grenadeWP
 	default: break;
 	}
 	bolt->splashRadius = G_GetWeaponDamage(grenadeWPID);
+		if ( grenadeWPID == TCE_WP_G4 ) // Line 2594
+	{
+		bolt->splashRadius *= 0.50f;
+	}
+	else if ( grenadeWPID == TCE_WP_G5 )
+	{
+		bolt->splashRadius *= 0.25f;
+	} // Line 2601
+
 	bolt->clipmask     = MASK_MISSILESHOT;
 	bolt->s.pos.trTime = grenadeWPID == 15?level.time:level.time - MISSILE_PRESTEP_TIME;
 	VectorCopy(start, bolt->s.pos.trBase); VectorCopy(dir, bolt->s.pos.trDelta);
