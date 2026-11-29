@@ -1,5 +1,6 @@
-#include "g_local.h"
-#include "tce_numeric.h"
+#include "g_local.h" // Line 1
+#include "tce_weapon_ids.h" // Molotov & G-family weapon IDs
+#include "tce_numeric.h" // Line 3
 #include "tce_flamebarrel_precision.h"
 #ifdef FEATURE_OMNIBOT
 #include "g_etbot_interface.h"
@@ -143,6 +144,8 @@ void G_BounceMissile(gentity_t *ent, trace_t *trace)
 	SnapVector(ent->s.pos.trBase); ent->s.pos.trTime = level.time;
 #endif
 }
+
+
 
 /*
 ================
@@ -2137,6 +2140,24 @@ qboolean G_LandmineSnapshotCallback(int entityNum, int clientNum)
 
 	return qfalse;
 }
+// Multi-bang flashbang controller (TCE_WP_G4 = 2 bangs, TCE_WP_G5 = 4 bangs) // Line 2143
+void G_MultiBangThink( gentity_t * ent )
+{
+	int maxBangs = ( ent->s.weapon == TCE_WP_G5 ) ? 4 : 2;
+	int interval = ( ent->s.weapon == TCE_WP_G5 ) ? 550 : 650;
+
+	ent->count++;
+	G_ExplodeMissile( ent );
+
+	if ( ent->count < maxBangs )
+	{
+		ent->s.eType        = ET_MISSILE;
+		ent->freeAfterEvent = qfalse;
+		ent->think          = G_MultiBangThink;
+		ent->nextthink      = level.time + interval;
+		trap_LinkEntity( ent );
+	}
+} // Line 2160
 
 /*
 =================
@@ -2194,6 +2215,29 @@ gentity_t *fire_grenade(gentity_t *self, vec3_t start, vec3_t dir, int grenadeWP
 	case 4: case 9:
 		bolt->classname    = grenadeWPID == 4?"flashbang":"grenade";
 		bolt->splashRadius = 300; bolt->methodOfDeath = bolt->splashMethodOfDeath = 18; break;
+			case TCE_WP_G4: // 2-Bang Flashbang (16) - 0.50x per bang, 2 pops @ 0.65s // Line 2218
+		bolt->classname = "flashbang";
+		bolt->splashRadius = 150;
+		bolt->methodOfDeath = bolt->splashMethodOfDeath = 18;
+		bolt->think = G_MultiBangThink;
+		break;
+	case TCE_WP_G5: // 4-Bang Flashbang (17) - 0.25x per bang, 4 pops @ 0.55s
+		bolt->classname = "flashbang";
+		bolt->splashRadius = 75;
+		bolt->methodOfDeath = bolt->splashMethodOfDeath = 18;
+		bolt->think = G_MultiBangThink;
+		break;
+	case TCE_WP_G6: // M68 Impact Frag (18) - M67 frag blast on contact
+		bolt->classname = "grenade";
+		bolt->splashRadius = 300;
+		bolt->methodOfDeath = bolt->splashMethodOfDeath = 18;
+		break;
+	case TCE_WP_G7: // Molotov Cocktail (11) - burning wick + 14s fuse
+		bolt->classname = "molotov";
+		bolt->s.eFlags |= EF_FIRING;
+		bolt->nextthink = level.time + 14000;
+		bolt->methodOfDeath = bolt->splashMethodOfDeath = MOD_MOLOTOV_FIRE;
+		break; // Line 2239
 	case 22:
 		bolt->classname     = "grenade"; bolt->s.eFlags = EF_BOUNCE_HALF | EF_BOUNCE;
 		bolt->methodOfDeath = bolt->splashMethodOfDeath = 62; break;
