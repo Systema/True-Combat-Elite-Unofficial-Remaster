@@ -6,7 +6,8 @@
 
 ### Credits & Attribution
 * **True Combat: Elite and True Combat: CQB** 
-Originally Created and Developed by **Team Terminator** and **Groovesix Studios**   
+Originally Created and Developed by  
+**Team Terminator** and **Groovesix Studios**   
  http://truecombatelite.com
 
 * **TCE2 Open-Source Codebase:** 
