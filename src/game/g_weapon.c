@@ -47,7 +47,9 @@ qboolean G_WeaponIsExplosive(meansOfDeath_t mod)
 	case MOD_ARTY:
 	case MOD_AIRSTRIKE:
 	case MOD_MORTAR:
-	case MOD_SATCHEL:
+	case MOD_SATCHEL: // Line 50
+	case MOD_DYNAMITE:
+	case MOD_MOLOTOV_FIRE: // Molotov fire pool
 	case MOD_DYNAMITE:
 	// map entity based explosions
 	case MOD_GRENADE:
@@ -5084,7 +5086,11 @@ void FireWeapon(gentity_t *ent)
 			}
 		}
 		break;
-	case 11: Weapon_Syringe(ent); break;
+	case 11: // TCE_WP_G7 (Molotov Cocktail) // Line 5089
+	case 16: // TCE_WP_G4 (2-Bang Flashbang)
+	case 17: // TCE_WP_G5 (4-Bang Flashbang)
+	case 18: // TCE_WP_G6 (M68 Impact Frag)
+		weapon_grenadelauncher_fire(ent, weapon); break; // Line 5093
 	case 12: Weapon_MagicAmmo(ent); break;
 	case 19: Weapon_Medic(ent); break;
 	case 21: Weapon_Engineer(ent); break;
