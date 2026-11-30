@@ -27,7 +27,11 @@
 #include "tce_weapon_cycle.h"
 #include "tce_impact_particles.h"
 #include "tce_mortar_precision.h"
-#include "../game/bg_classes.h"
+#include "../game/bg_classes.h" // Line 30
+#include "../game/tce_weapon_ids.h"
+#define TCE_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
+                                (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || (w) == TCE_WP_G7) // Line 33
+
 
 vec3_t ejectBrassCasingOrigin;
 
@@ -1637,14 +1641,14 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		}
 	}
 
-	if (weaponNum == 9 || weaponNum == 4)
+	if (TCE_IS_HAND_GRENADE(weaponNum)) // First line
 	{
 		if (ps && !ps->ammoclip[weaponNum] &&
 		    (ps->weapAnim & ~ANIM_TOGGLEBIT) != 3)
 		{
 			return;
 		}
-	}
+	} // Last line
 
 	// no weapon when on mg_42
 	if (cent->currentState.eFlags & EF_MOUNTEDTANK)
@@ -1948,13 +1952,13 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			{
 				gun.frame = gun.oldframe = media->animations[0].firstFrame;
 			}
-			if ((cg.predictedPlayerState.eFlags & 0x00100000) &&
-			    (weaponNum == 4 || weaponNum == 9 || weaponNum == 30) &&
+			if ((cg.predictedPlayerState.eFlags & 0x00100000) && // Line 1955
+			    (TCE_IS_HAND_GRENADE(weaponNum) || weaponNum == 30) &&
 			    (animation == 2 || animation == 3 || animation == 4))
 			{
 				return;
-			}
-		}
+			} // Line 1960
+
 
 		/* Windows300702dc..300703ff: offset uses the unshortened UT parent
 		 * axes; only the rendered UT gun is shortened afterwards. */
@@ -2635,8 +2639,10 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	    weaponNum == 28 ||
 	    weaponNum == 29 ||
 	    weaponNum == 30 ||
-	    weaponNum == 11 ||
-	    weaponNum == 61
+	    weaponNum == 11 || // First line
+	    weaponNum == 61 ||
+	    TCE_IS_HAND_GRENADE(weaponNum)
+	    ) // Last line
 	    )
 	{
 		return;
@@ -4748,34 +4754,11 @@ void CG_OutOfAmmoChange(qboolean allowforceswitch)
 		return;
 	}
 
-	/* A bank command can already request a firearm while the depleted grenade
-	 * remains active in prediction/the event snapshot. Do not reinterpret that
-	 * request as the exhausted weapon and overwrite it with the knife bank. */
-	if (allowforceswitch &&
-	    (cg.weaponSelect == 4 || cg.weaponSelect == 9 || cg.weaponSelect == 30 ||
-	     cg.predictedPlayerState.weapon == 4 || cg.predictedPlayerState.weapon == 9 || cg.predictedPlayerState.weapon == 30 ||
-	     cg.snap->ps.weapon == 4 || cg.snap->ps.weapon == 9 || cg.snap->ps.weapon == 30))
+	/* Keep hands empty after throwing the last grenade; require manual weapon switch. */ // Line 4757
+	if (TCE_IS_HAND_GRENADE(cg.weaponSelect) || cg.weaponSelect == TCE_WP_NONE)
 	{
-		int firearmBank;
-		if (CG_WeaponIndex(cg.weaponSelect, &bank, &cycle) && (bank == 1 || bank == 2) &&
-		    CG_WeaponSelectable(cg.weaponSelect) && CG_WeaponHasAmmo(cg.weaponSelect))
-		{
-			return;
-		}
-		/* TC bank 1 is primary, bank 2 secondary; SDK bank 3 is the knife. */
-		for (firearmBank = 1; firearmBank <= 2; ++firearmBank)
-		{
-			for (i = 0; i < MAX_WEAPS_IN_BANK_MP; ++i)
-			{
-				int candidate = weapBanksMultiPlayer[firearmBank][i];
-				if (candidate && CG_WeaponSelectable(candidate) && CG_WeaponHasAmmo(candidate))
-				{
-					CG_FinishWeaponChange(cg.predictedPlayerState.weapon, candidate);
-					return;
-				}
-			}
-		}
-	}
+		return;
+	} // Line 4761
 
 	if (allowforceswitch)
 	{
@@ -5325,7 +5308,7 @@ void CG_EliteEffectSound(centity_t *cent, int volume)
 		return;
 	}
 	weapon = cent->currentState.weapon;
-	if (weapon == 1 || weapon == 4 || weapon == 9 || weapon == 30 ||
+		if (weapon == 1 || TCE_IS_HAND_GRENADE(weapon) || weapon == 30 ||
 	    weapon == 12 || weapon == 21 || weapon == 11 ||
 	    weaponDef[weapon].subsonic || weaponDef[weapon].suppressed)
 	{
@@ -5481,7 +5464,7 @@ void CG_FireWeapon(centity_t *cent)
 			return;
 		}
 	}
-	else if (weapon == 4 || weapon == 9 || weapon == 15 || weapon == 22 ||
+	else if (TCE_IS_HAND_GRENADE(weapon) || weapon == 15 || weapon == 22 ||
 	         weapon == 26 || weapon == 27 || weapon == 29 || weapon == 30)
 	{
 		if (weapon == 9 && cgs.clientinfo[ent->number].infoValid &&
@@ -5536,8 +5519,8 @@ void CG_FireWeapon(centity_t *cent)
 	if (BG_CheckUTWeapon(ent->weapon))
 	{
 		weapon = ent->weapon;
-		if (weapon != 4 && weapon != 9 && weapon != 15 && weapon != 22 &&
-		    weapon != 26 && weapon != 27 && weapon != 1 && weapon != 30)
+		if (!TCE_IS_HAND_GRENADE(weapon) && weapon != 15 && weapon != 22 && // Line 5522
+		    weapon != 26 && weapon != 27 && weapon != 1 && weapon != 30) // Line 5523
 		{
 			cent->tceFireEffectPending = 1;
 		}
