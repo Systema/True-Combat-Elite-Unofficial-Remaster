@@ -243,6 +243,12 @@ void G_SpawnMolotovFirePool( gentity_t * molotov, vec3_t impactPos, vec3_t norma
 	VectorCopy( tr.endpos, pool->r.currentOrigin );
 	VectorCopy( tr.endpos, pool->s.pos.trBase );
 	VectorCopy( tr.plane.normal, pool->s.angles );
+	if ( normal[2] < 0.7f ) // Line 246
+	{
+		VectorCopy( impactPos, pool->s.origin2 );
+		VectorCopy( normal, pool->s.angles );
+		pool->s.dl_intensity = 1;
+	} // Line 251
 
 	pool->think     = G_MolotovPoolThink;
 	pool->nextthink = level.time + 100;
