@@ -1958,6 +1958,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			{
 				return;
 			} // Line 1960
+		}
 
 
 		/* Windows300702dc..300703ff: offset uses the unshortened UT parent
