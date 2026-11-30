@@ -202,13 +202,17 @@ void G_MolotovPoolThink( gentity_t * pool )
 
 	numListed = trap_EntitiesInBox( mins, maxs, entityList, MAX_GENTITIES );
 
-	for ( i = 0; i inuse || !target->takedamage || !CanDamage( target, pool->r.currentOrigin ) )
+	for ( i = 0; numListed > i; i++ )
+	{
+		target = &g_entities[entityList[i]];
+		if ( !target->inuse || !target->takedamage || !CanDamage( target, pool->r.currentOrigin ) )
 		{
 			continue;
 		}
 
 		G_Damage( target, pool, pool->parent, NULL, pool->r.currentOrigin,
 		          MOLOTOV_TICK_DAMAGE, DAMAGE_NO_PROTECTION, MOD_MOLOTOV_FIRE );
+
 
 		if ( target->client )
 		{
