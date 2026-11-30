@@ -13,7 +13,6 @@
 #define TCE_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
                                 (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || (w) == TCE_WP_G7) // Last line
 
-
 extern void CG_StartShakeCamera(float param);
 extern void CG_ToggleAiming(void);
 extern void CG_Tracer(vec3_t source, vec3_t dest, int sparks);
@@ -115,6 +114,8 @@ static void CG_ObituaryWeaponText(int mod, int weapon, char *text, int textSize)
 	{
 		Q_strncpyz(text, "(MOLOTOV)", textSize);
 	} // Line 117
+	else if (weapon == 15)
+	{
 		Q_strncpyz(text, "(C4)", textSize);
 	}
 	else if (weapon > 0 && weapon < (int)(sizeof(tce_cg_weapons) / sizeof(tce_cg_weapons[0])))
