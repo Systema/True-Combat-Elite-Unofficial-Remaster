@@ -5,7 +5,8 @@
 #include "tce_flash.h"
 #include "tce_bullet_renderer.h"
 #include "tce_shotgun_prediction.h"
-#include "../game/tce_bg.h"
+#include "../game/tce_bg.h" // Line 8
+#include "../game/tce_weapon_ids.h" // Line 9
 void CG_TCEAddLocalBulletSparks(vec3_t, vec3_t, int, int, int, float);
 void CG_Explodef(vec3_t, vec3_t, int, int, int, int, qhandle_t);
 void CG_AddDirtBulletParticles(vec3_t, vec3_t, int, int, int, float, float, float, float, qhandle_t);
@@ -25,10 +26,12 @@ static void particle(vec3_t p, vec3_t d, int count, int type, float alpha)
 	m.smoke4 = cgs.media.tceImpactSmokePuff4;
 	TCE_CG_ParticleTest(p, d, count, type, alpha, &m);
 }
+static float tceConcussionScale = 1.0f; // Line 29
 static void flash(vec3_t p, int only)
 {
-	TCE_CG_FlashBang(p, only);
-}
+	TCE_CG_FlashBangScaled(p, only, tceConcussionScale);
+} // Line 33
+
 static void *puff(vec3_t p, vec3_t v, float radius, float r, float g, float b, float a,
                   float duration, int start, int fade, int flags, int shader)
 {
@@ -65,6 +68,23 @@ void CG_TCEMissileHitWall(int weapon, int effect, vec3_t origin, vec3_t normal, 
 {
 	tce_wallRendererContext_t s;
 	int                       i;
+	int renderWeapon = weapon;
+
+	tceConcussionScale = 1.0f;
+	if (weapon == TCE_WP_G4)
+	{
+		tceConcussionScale = 0.50f;
+		renderWeapon = TCE_WP_G3;
+	}
+	else if (weapon == TCE_WP_G5)
+	{
+		tceConcussionScale = 0.25f;
+		renderWeapon = TCE_WP_G3;
+	}
+	else if (weapon == TCE_WP_G6)
+	{
+		renderWeapon = TCE_WP_G1;
+	}
 
 	memset(&s, 0, sizeof(s)); s.view = &cg.refdef_current; s.time = &cg.time;
 	s.markTime                       = &cg_markTime.integer; s.portal = &cg.tcePortalScopeRendering;
@@ -129,7 +149,7 @@ void CG_TCEMissileHitWall(int weapon, int effect, vec3_t origin, vec3_t normal, 
 	s.media.artilleryFar   = &cgs.media.sfx_dynamiteexpDist;
 	/* CG_RegisterSounds30048e80 explicitly clears rocket[3]/mortar[3], their
 	 * far handles, dynamite and satchel handles. Preserve zero, not SDK sounds. */
-	TCE_CG_MissileHitWall(weapon, effect, origin, normal, direction, flags, forceEffect, materialIsType, &s);
+	TCE_CG_MissileHitWall(renderWeapon, effect, origin, normal, direction, flags, forceEffect, materialIsType, &s);
 }
 
 void TCE_CG_GrenadeImpact(int weapon, int effect, vec3_t origin, vec3_t normal, int flags)
@@ -182,7 +202,9 @@ void CG_PredictedFire(centity_t *cent)
 	tce_shotgunPrediction_t c;
 	const tce_weaponDef_t   *def = &weaponDef[weapon];
 	if (cgs.tceWeaponWallAvoidance) return;
-	if (!(BG_CheckUTWeapon(weapon) || weapon == 37 || weapon == 38) || weapon == 4 || weapon == 9 || weapon == 30 || weapon == 15 || weapon == 1)
+	if (!(BG_CheckUTWeapon(weapon) || weapon == 37 || weapon == 38) ||
+	    weapon == 4 || weapon == 9 || weapon == 30 || weapon == 15 || weapon == 1 ||
+	    weapon == TCE_WP_G4 || weapon == TCE_WP_G5 || weapon == TCE_WP_G6 || weapon == TCE_WP_G7)
 	{
 		return;
 	}
