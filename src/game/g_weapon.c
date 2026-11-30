@@ -3376,9 +3376,9 @@ int G_GetWeaponDamage(int weapon)
 	case 1: case 57: case 58: return 50;
 	case 2: case 3: case 7: case 8: case 14: case 31:
 	case 37: case 38: case 39: case 40: case 52: case 53: case 54: case 62: return 18;
-	case 4: case 30: return 60;
-	case 9: case 17: case 26: case 27: case 55: case 56: return 250;
-	case 10: return 14;
+	case 4: case 16: case 17: case 30: return 60;
+	case 9: case 18: case 26: case 27: case 55: case 56: return 250;
+	case 10: case 11: return 14;
 	case 15: case 60: case 65: return 400;
 	case 22: return 140;
 	case 23: case 24: case 25: case 32: return 34;
