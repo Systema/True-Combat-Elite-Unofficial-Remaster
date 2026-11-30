@@ -6,7 +6,8 @@ typedef struct
 	float deafness;
 } tceFlashState_t;
 extern tceFlashState_t tceFlash;
-void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly);
+void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly); // Line 9
+void TCE_CG_FlashBangScaled(const vec3_t origin, int concussionOnly, float intensityScale); // Line 10
 void TCE_CG_DrawFlashBang(void);
 void TCE_CG_UpdateFlashRinging(void);
 void TCE_CG_ResetFlash(void);
