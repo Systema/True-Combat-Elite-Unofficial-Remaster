@@ -154,6 +154,8 @@ void G_BounceMissile(gentity_t *ent, trace_t *trace)
 #define MOLOTOV_TICK_INTERVAL_MS   500
 #define MOLOTOV_TICK_DAMAGE        14
 
+void G_SpawnMolotovFirePool( gentity_t * molotov, vec3_t impactPos, vec3_t normal, float radiusScale );
+
 static float G_GetMolotovSurfaceHardness( int surfaceFlags, gentity_t * other )
 {
 	if ( other && other->takedamage && !other->client )
@@ -168,7 +170,7 @@ static float G_GetMolotovSurfaceHardness( int surfaceFlags, gentity_t * other )
 	{
 		return 0.95f;
 	}
-	if ( surfaceFlags & ( SURF_GRASS | SURF_DIRT | SURF_CARPET ) )
+	if ( surfaceFlags & ( SURF_GRASS | SURF_GRAVEL | SURF_CARPET ) ) // Line 173
 	{
 		return 0.55f;
 	}
@@ -206,7 +208,7 @@ void G_MolotovPoolThink( gentity_t * pool )
 		}
 
 		G_Damage( target, pool, pool->parent, NULL, pool->r.currentOrigin,
-		          MOLOTOV_TICK_DAMAGE, DAMAGE_NO_ARMOR, MOD_MOLOTOV_FIRE );
+		          MOLOTOV_TICK_DAMAGE, DAMAGE_NO_PROTECTION, MOD_MOLOTOV_FIRE );
 
 		if ( target->client )
 		{
@@ -341,7 +343,7 @@ qboolean G_MolotovImpact( gentity_t * ent, trace_t * trace )
 	if ( !ent->count )
 	{
 		ent->count = 1;
-		if ( ( trace->surfaceFlags & ( SURF_SNOW | SURF_DIRT ) ) && random() < 0.10f )
+		if ( ( trace->surfaceFlags & ( SURF_SNOW | SURF_GRAVEL ) ) && random() < 0.10f ) // Line 346
 		{
 			ent->s.eFlags   &= ~EF_FIRING;
 			ent->s.loopSound = 0;
