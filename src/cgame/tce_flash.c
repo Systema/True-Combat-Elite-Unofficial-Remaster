@@ -26,7 +26,7 @@ void TCE_CG_ResetFlash(void)
 
 /* CG_FlashBang300774f0. Camera-space exposure is client local; concussion
  * updates hearing only. Seven short offset traces allow exposure around edges. */
-void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly)
+void TCE_CG_FlashBangScaled(const vec3_t origin, int concussionOnly, float intensityScale) // Line 29
 {
 #if defined(__linux__)
 	vec3_t viewOrigin, target, delta, start;
@@ -142,7 +142,11 @@ void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly)
 			             cg.time, 0, 0x101, cgs.media.tceImpactFlare);
 		}
 	}
+	hearing  *= intensityScale; // Line 145
+	blind    *= intensityScale;
+	strength *= intensityScale;
 	remaining = TCE_SubInt32(tceFlash.deafUntil, cg.time);
+
 	if (remaining > 0)
 	{
 		hearing = (float)((long double)remaining + hearing);
@@ -256,6 +260,9 @@ void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly)
 			CG_SmokePuff(target, vec3_origin, 256, 1, 1, 1, 1, 250, cg.time, 0, 0x101, cgs.media.tceImpactFlare);
 		}
 	}
+	hearing  *= intensityScale; // Line 263
+	blind    *= intensityScale;
+	strength *= intensityScale;
 	remaining = tceFlash.deafUntil - cg.time; if (remaining > 0)
 	{
 		hearing += remaining;
@@ -358,3 +365,9 @@ void TCE_CG_UpdateFlashRinging(void)
 	}
 	trap_S_AddLoopingSound(cg.refdef.vieworg, vec3_origin, cgs.media.tceDeafBeep, volume, 0);
 }
+
+void TCE_CG_FlashBang(const vec3_t origin, int concussionOnly)
+{
+	TCE_CG_FlashBangScaled(origin, concussionOnly, 1.0f);
+}
+
