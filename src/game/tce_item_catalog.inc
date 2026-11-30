@@ -93,4 +93,7 @@
 { "ammo_30cal_large", "sound/misc/am_pkup.wav", { "models/powerups/ammo/am30cal_l.md3", NULL, NULL }, "", NULL, ".30cal Box", 24, 2, 25, 25, 25, "", "" },     /* 90 */
 { "team_CTF_redflag", "", { NULL, NULL, NULL }, "", NULL, "Objective", 0, 8, 6, 0, 0, "", "" },     /* 91 */
 { "team_CTF_blueflag", "", { NULL, NULL, NULL }, "", NULL, "Blue Flag", 0, 8, 7, 0, 0, "", "" },     /* 92 */
+{ "weapon_m68impact", "sound/misc/w_pkup.wav", { "models/weapons2/grenade/pineapple.md3", "models/weapons2/grenade/v_pineapple.md3", NULL }, "icons/iconw_pineapple_1", "icons/icona_pineapple", "M68 Impact", 6, 1, 18, 18, 18, "", "" },     /* 93 */
+{ NULL, NULL, { NULL, NULL, NULL }, NULL, NULL, NULL, 0, 0, 0, 0, 0, NULL, NULL },     /* 94 */
+
 { NULL, NULL, { NULL, NULL, NULL }, NULL, NULL, NULL, 0, 0, 0, 0, 0, NULL, NULL },     /* 93 */
