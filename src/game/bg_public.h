@@ -1077,11 +1077,6 @@ typedef enum
 	EV_GIB_PLAYER,          // gib a previously living player
 	EV_DEBUG_LINE,
 	EV_STOPLOOPINGSOUND,
-	EV_TCE_FENCE_TOUCH, /* Original153; private shared protocol ID. */ // Line 1080
-	EV_TCE_GRENADE_PRIME, /* Original137; append to preserve reconstructed event IDs. */
-	EV_MOLOTOV_SHATTER,
-	EV_SHIELD_MOLOTOV_DEFLECT,
-	EV_MAX_EVENTS,   // just added as an 'endcap' // Line 1084
 	EV_TAUNT,
 	EV_SMOKE,
 	EV_SPARKS,
@@ -1153,8 +1148,11 @@ typedef enum
 	EV_TCE_FOOTSTEP_WALK, /* Original139. */
 	EV_TCE_FENCE_TOUCH, /* Original153; private shared protocol ID. */
 	EV_TCE_GRENADE_PRIME, /* Original137; append to preserve reconstructed event IDs. */
-	EV_MAX_EVENTS   // just added as an 'endcap'
+	EV_MOLOTOV_SHATTER,
+	EV_SHIELD_MOLOTOV_DEFLECT,
+	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
+
 
 
 // new (10/18/00)
