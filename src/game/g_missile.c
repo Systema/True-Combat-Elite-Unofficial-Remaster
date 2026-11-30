@@ -213,11 +213,15 @@ void G_MolotovPoolThink( gentity_t * pool )
 		G_Damage( target, pool, pool->parent, NULL, pool->r.currentOrigin,
 		          MOLOTOV_TICK_DAMAGE, DAMAGE_NO_PROTECTION, MOD_MOLOTOV_FIRE );
 
-
-		if ( target->client )
+		if ( target->client ) 
 		{
 			G_BurnMeGood( pool, target );
-		}
+			target->s.effect3Time |= 0x4; // Legs catch fire first
+			if ( level.time - pool->s.time > 1500 )
+			{
+				target->s.effect3Time |= 0x7; // Spread to arms & torso after 1.5s
+			}
+		} 
 	}
 
 	pool->nextthink = level.time + MOLOTOV_TICK_INTERVAL_MS;
@@ -287,13 +291,15 @@ void G_MolotovWickLeakThink( gentity_t * ent )
 	ent->nextthink   = level.time + MOLOTOV_BOTTLE_CLEANUP_MS;
 }
 
-void G_MolotovDie( gentity_t * self, gentity_t * inflictor, gentity_t * attacker, int damage, int mod )
+void G_MolotovDie( gentity_t * self, gentity_t * inflictor, gentity_t * attacker, int damage, int mod ) // Line 271
 {
-	vec3_t up = { 0, 0, 1 };
+	vec3_t    up = { 0, 0, 1 };
+	gentity_t *te;
 	G_SpawnMolotovFirePool( self, self->r.currentOrigin, up, 1.0f );
-	G_AddEvent( self, EV_MOLOTOV_SHATTER, 0 );
+	te = G_TempEntity( self->r.currentOrigin, EV_MOLOTOV_SHATTER );
+	te->s.eventParm = DirToByte( up );
 	G_FreeEntity( self );
-}
+} 
 
 qboolean G_MolotovImpact( gentity_t * ent, trace_t * trace )
 {
@@ -313,15 +319,18 @@ qboolean G_MolotovImpact( gentity_t * ent, trace_t * trace )
 		{
 			vec3_t shieldFwd, deflectedPos;
 			AngleVectors( other->client->ps.viewangles, shieldFwd, NULL, NULL );
-			if ( DotProduct( shieldFwd, velDir ) < -0.35f )
+			if ( -0.35f > DotProduct( shieldFwd, velDir ) ) // Line 322
 			{
+				gentity_t *te;
 				VectorMA( other->r.currentOrigin, 28.0f, shieldFwd, deflectedPos );
 				G_SpawnMolotovFirePool( ent, deflectedPos, trace->plane.normal, 1.0f );
 				G_AddEvent( other, EV_SHIELD_MOLOTOV_DEFLECT, 0 );
-				G_AddEvent( ent, EV_MOLOTOV_SHATTER, 0 );
+				te = G_TempEntity( deflectedPos, EV_MOLOTOV_SHATTER );
+				te->s.eventParm = DirToByte( trace->plane.normal );
 				G_FreeEntity( ent );
 				return qtrue;
-			}
+			} // Line 332
+
 		}
 
 		if ( speed > 300.0f )
@@ -2385,23 +2394,40 @@ qboolean G_LandmineSnapshotCallback(int entityNum, int clientNum)
 	return qfalse;
 }
 // Multi-bang flashbang controller (TCE_WP_G4 = 2 bangs, TCE_WP_G5 = 4 bangs) // Line 2143
-void G_MultiBangThink( gentity_t * ent )
+void G_MultiBangThink( gentity_t * ent ) // Line 2397
 {
-	int maxBangs = ( ent->s.weapon == TCE_WP_G5 ) ? 4 : 2;
-	int interval = ( ent->s.weapon == TCE_WP_G5 ) ? 550 : 650;
+	int          maxBangs = ( ent->s.weapon == TCE_WP_G5 ) ? 4 : 2;
+	int          interval = ( ent->s.weapon == TCE_WP_G5 ) ? 550 : 650;
+	trajectory_t savedPos = ent->s.pos;
+	vec3_t       curOrigin, curVel, kick;
+
+	TCE_MissilePosition( ent, level.time, curOrigin );
+	TCE_MissileVelocity( ent, level.time, curVel );
 
 	ent->count++;
 	G_ExplodeMissile( ent );
 
-	if ( ent->count < maxBangs )
+	if ( maxBangs > ent->count )
 	{
 		ent->s.eType        = ET_MISSILE;
 		ent->freeAfterEvent = qfalse;
-		ent->think          = G_MultiBangThink;
-		ent->nextthink      = level.time + interval;
+		ent->s.pos          = savedPos;
+		ent->s.pos.trType   = (trType_t)( g_newbbox.integer ? 13 : 7 );
+		ent->s.pos.trTime   = level.time;
+		VectorCopy( curOrigin, ent->r.currentOrigin );
+		VectorCopy( curOrigin, ent->s.pos.trBase );
+
+		VectorSet( kick, crandom() * 140.0f, crandom() * 140.0f, 150.0f + random() * 70.0f );
+		VectorScale( curVel, 0.5f, ent->s.pos.trDelta );
+		VectorAdd( ent->s.pos.trDelta, kick, ent->s.pos.trDelta );
+		SnapVector( ent->s.pos.trDelta );
+
+		ent->think     = G_MultiBangThink;
+		ent->nextthink = level.time + interval;
 		trap_LinkEntity( ent );
 	}
-} // Line 2160
+} // Line 2430
+
 
 /*
 =================
@@ -2602,15 +2628,12 @@ gentity_t *fire_grenade(gentity_t *self, vec3_t start, vec3_t dir, int grenadeWP
 		break;
 	default: break;
 	}
-	bolt->splashRadius = G_GetWeaponDamage(grenadeWPID);
-		if ( grenadeWPID == TCE_WP_G4 ) // Line 2594
+		if ( grenadeWPID != TCE_WP_G4 && grenadeWPID != TCE_WP_G5 && // Line 2631
+	     grenadeWPID != TCE_WP_G6 && grenadeWPID != TCE_WP_G7 )
 	{
-		bolt->splashRadius *= 0.50f;
-	}
-	else if ( grenadeWPID == TCE_WP_G5 )
-	{
-		bolt->splashRadius *= 0.25f;
-	} // Line 2601
+		bolt->splashRadius = G_GetWeaponDamage(grenadeWPID);
+	} // Line 2635
+
 
 	bolt->clipmask     = MASK_MISSILESHOT;
 	bolt->s.pos.trTime = grenadeWPID == 15?level.time:level.time - MISSILE_PRESTEP_TIME;
