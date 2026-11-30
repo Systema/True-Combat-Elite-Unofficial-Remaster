@@ -7,6 +7,8 @@
 #include "tce_weapon_media.h"
 #include "tce_smoke_grenade.h"
 #include "../game/tce_trajectory.h"
+#include "../game/tce_trajectory.h" // Line 10
+#include "../game/tce_weapon_ids.h" // Line 11
 extern void CG_RocketTrail(centity_t *, const weaponInfo_t *);
 extern void CG_PyroSmokeTrail(centity_t *, const weaponInfo_t *);
 
@@ -54,6 +56,22 @@ void TCE_CG_Missile(centity_t *cent)
 		case TCE_TRAIL_DYNAMITE: TCE_CG_DynamiteTrail(cent, NULL); break;
 		}
 	}
+	if (weapon->missileDlight)
+	{
+		trap_R_AddLightToScene(cent->lerpOrigin, weapon->missileDlight, 1.0,
+		                       weapon->missileDlightColor[0], weapon->missileDlightColor[1], weapon->missileDlightColor[2], 0, 0);
+	}
+
+	if (s1->weapon == TCE_WP_G7 && (s1->eFlags & EF_FIRING)) // Line 65
+	{
+		vec3_t wickAngles = { -90.0f, 0.0f, 0.0f };
+		trap_R_AddLightToScene(cent->lerpOrigin, 96.0f + (rand() & 15), 1.0f, 1.0f, 0.5f, 0.15f, 0, 0);
+		if (cg.time >= cent->lastTrailTime)
+		{
+			cent->lastTrailTime = cg.time + 60;
+			CG_FireFlameChunks(cent, cent->lerpOrigin, wickAngles, 0.25f, qfalse);
+		}
+	} // Line 74
 
 	if (weapon->missileDlight)
 	{
