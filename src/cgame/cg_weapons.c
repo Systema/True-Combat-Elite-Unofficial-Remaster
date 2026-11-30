@@ -2642,7 +2642,6 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	    weaponNum == 11 || // First line
 	    weaponNum == 61 ||
 	    TCE_IS_HAND_GRENADE(weaponNum)
-	    ) // Last line
 	    )
 	{
 		return;
