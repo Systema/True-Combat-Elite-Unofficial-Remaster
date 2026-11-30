@@ -47,10 +47,9 @@ qboolean G_WeaponIsExplosive(meansOfDeath_t mod)
 	case MOD_ARTY:
 	case MOD_AIRSTRIKE:
 	case MOD_MORTAR:
-	case MOD_SATCHEL: // Line 50
+	case MOD_SATCHEL:
 	case MOD_DYNAMITE:
 	case MOD_MOLOTOV_FIRE: // Molotov fire pool
-	case MOD_DYNAMITE:
 	// map entity based explosions
 	case MOD_GRENADE:
 	case MOD_MAPMORTAR:
