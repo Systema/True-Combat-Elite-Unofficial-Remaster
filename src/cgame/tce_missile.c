@@ -73,12 +73,7 @@ void TCE_CG_Missile(centity_t *cent)
 		}
 	} // Line 74
 
-	if (weapon->missileDlight)
-	{
-		trap_R_AddLightToScene(cent->lerpOrigin, weapon->missileDlight, 1.0,
-		                       weapon->missileDlightColor[0], weapon->missileDlightColor[1], weapon->missileDlightColor[2], 0, 0);
-	}
-
+	
 	if (weapon->missileSound)
 	{
 		if (cent->currentState.weapon == 55 || cent->currentState.weapon == 56)
