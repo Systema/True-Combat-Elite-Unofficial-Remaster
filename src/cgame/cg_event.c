@@ -8,6 +8,11 @@
 #include "tce_smoke_grenade.h"
 #include "tce_fragment_sound.h"
 #include "../game/tce_numeric.h"
+#include "../game/tce_numeric.h" // First line
+#include "../game/tce_weapon_ids.h"
+#define TCE_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
+                                (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || (w) == TCE_WP_G7) // Last line
+
 
 extern void CG_StartShakeCamera(float param);
 extern void CG_ToggleAiming(void);
@@ -102,12 +107,14 @@ CG_Obituary
 static void CG_ObituaryWeaponText(int mod, int weapon, char *text, int textSize)
 {
 	text[0] = '\0';
-	if (mod == 18 || mod == 20)
+	if (mod == 18 || mod == 20) // Line 110
 	{
 		Q_strncpyz(text, "(GRENADE)", textSize);
 	}
-	else if (mod == 26)
+	else if (mod == MOD_MOLOTOV_FIRE)
 	{
+		Q_strncpyz(text, "(MOLOTOV)", textSize);
+	} // Line 117
 		Q_strncpyz(text, "(C4)", textSize);
 	}
 	else if (weapon > 0 && weapon < (int)(sizeof(tce_cg_weapons) / sizeof(tce_cg_weapons[0])))
@@ -2253,12 +2260,12 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 		trap_S_StartSound(NULL, es->number, CHAN_AUTO, cg_weapons[es->weapon].spinupSound);
 		break;
 // jpw
-	case EV_EMPTYCLIP:
+	case EV_EMPTYCLIP: // First line
 		DEBUGNAME("EV_EMPTYCLIP");
-		if (es->weapon != 4 && es->weapon != 9 && es->weapon != 15 &&
+		if (!TCE_IS_HAND_GRENADE(es->weapon) && es->weapon != 15 &&
 		    es->weapon != 26 && es->weapon != 27 && es->weapon != 28 &&
 		    es->weapon != 29 && es->weapon != 30 && es->weapon != 12 &&
-		    es->weapon != 19 && tceEventVolume)
+		    es->weapon != 19 && tceEventVolume) // Last line
 		{
 			trap_S_StartSoundVControl(NULL, es->number, CHAN_WEAPON, cgs.media.noAmmoSound, tceEventVolume);
 		}
@@ -2366,17 +2373,25 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 		break;
 // jpw
 
-	case EV_NOAMMO:
+		case EV_NOAMMO: // First line
 	case EV_WEAPONSWITCHED:
 		DEBUGNAME("EV_NOAMMO");
 		/* Original TC protocol IDs, not the SDK weapon enum aliases. */
-		if (es->weapon != 4 && es->weapon != 9 && es->weapon != 15 &&
+		if (!TCE_IS_HAND_GRENADE(es->weapon) && es->weapon != 15 &&
 		    es->weapon != 26 && es->weapon != 27 && es->weapon != 28 &&
 		    es->weapon != 29 && es->weapon != 30 && es->weapon != 12 &&
 		    es->weapon != 19 && tceEventVolume)
 		{
 			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.noAmmoSound, tceEventVolume);
 		}
+		if (TCE_IS_HAND_GRENADE(es->weapon))
+		{
+			if (es->number == cg.snap->ps.clientNum && event != EV_WEAPONSWITCHED)
+			{
+				cg.weaponSelect = TCE_WP_NONE;
+			}
+			break;
+		} // Last line
 		if (es->number == cg.snap->ps.clientNum &&
 		    ((cg_noAmmoAutoSwitch.integer > 0 && !CG_WeaponSelectable(cg.weaponSelect)) ||
 		     es->weapon == 60 || es->weapon == 62 || es->weapon == 4 ||
@@ -2550,6 +2565,42 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, bounce, tceEventVolume);
 		}
 		break;
+	case EV_MOLOTOV_SHATTER: // Line 2568
+	{
+		vec3_t      up = { 0, 0, 1 };
+		vec3_t      sprVel = { 0, 0, 48 };
+		vec4_t      projection = { 0, 0, -1, 72 }, color = { 1, 1, 1, 1 };
+		sfxHandle_t glassSnd;
+		DEBUGNAME("EV_MOLOTOV_SHATTER");
+		if (fxSounds[FXTYPE_GLASS].sound == -1)
+		{
+			CG_PrecacheFXSounds();
+		}
+		glassSnd = fxSounds[FXTYPE_GLASS].sound[rand() % 3];
+		if (glassSnd && tceEventVolume)
+		{
+			trap_S_StartSoundVControl(position, -1, CHAN_AUTO, glassSnd, tceEventVolume);
+		}
+		if (cgs.media.sfx_rockexp && tceEventVolume)
+		{
+			trap_S_StartSoundVControl(position, -1, CHAN_AUTO, cgs.media.sfx_rockexp, tceEventVolume / 2);
+		}
+		CG_Explodef(position, up, 80, FXTYPE_GLASS, 0, qfalse, 0);
+		CG_ParticleExplosion("explode1", position, sprVel, 500, 16, 96, qtrue);
+		trap_R_ProjectDecal(cgs.media.burnMarkShader, 1, (vec3_t *)position, projection, color,
+		                    cg_markTime.integer, cg_markTime.integer >> 4);
+		break;
+	}
+
+	case EV_SHIELD_MOLOTOV_DEFLECT:
+		DEBUGNAME("EV_SHIELD_MOLOTOV_DEFLECT");
+		if (tceEventVolume)
+		{
+			trap_S_StartSoundVControl(position, es->number, CHAN_AUTO,
+			                          cgs.media.grenadebounce[SURF_METAL], tceEventVolume);
+		}
+		CG_AddSparks(position, tv(0, 0, 1), 180, 450, 10, 0.6f);
+		break; // Line 2604
 
     /*	case EV_FLAMEBARREL_BOUNCE:
 			DEBUGNAME("EV_FLAMEBARREL_BOUNCE");
