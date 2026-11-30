@@ -14,7 +14,8 @@
 #include "tce_smoke_grenade.h"
 #include "tce_weapon_media.h"
 #include "tce_fragment_sound.h"
-#include "tce_flash.h"
+#include "tce_flash.h" // Line 16
+#include "../game/tce_weapon_ids.h" // Line 17
 
 /*
 ==========================================================================
@@ -374,6 +375,89 @@ static void CG_EntityEffects(centity_t *cent)
 }
 
 void CG_RailTrail2(clientInfo_t *ci, vec3_t start, vec3_t end, int highlighted);
+static void CG_MolotovFirePool(centity_t *cent)
+{
+	entityState_t *s1 = &cent->currentState;
+	float         radius = 112.0f * (s1->angles2[0] > 0.1f ? s1->angles2[0] : 1.0f);
+	float         lifeFrac = 1.0f;
+	vec3_t        flamePos, flameAngles, smokeVel;
+	int           i, count;
+
+	if (s1->time2 > s1->time)
+	{
+		lifeFrac = (float)(s1->time2 - cg.time) / (float)(s1->time2 - s1->time);
+		if (lifeFrac < 0.15f)
+		{
+			lifeFrac = 0.15f;
+		}
+		else if (lifeFrac > 1.0f)
+		{
+			lifeFrac = 1.0f;
+		}
+	}
+
+	if (!cg.tcePortalScopeRendering)
+	{
+		trap_S_AddLoopingSound(cent->lerpOrigin, vec3_origin, cgs.media.flameSound,
+		                       (int)(190.0f * lifeFrac), 0);
+		trap_R_AddLightToScene(cent->lerpOrigin, (160.0f + (rand() & 31)) * lifeFrac,
+		                       1.1f * lifeFrac, 1.0f, 0.45f, 0.12f, 0, 0);
+	}
+
+	if (cg.time < cent->lastTrailTime)
+	{
+		return;
+	}
+	cent->lastTrailTime = cg.time + 75;
+
+	// Ground fuel pool flames
+	count = (int)(4.0f * lifeFrac) + 1;
+	VectorSet(flameAngles, -90.0f, 0.0f, 0.0f);
+	for (i = 0; i < count; i++)
+	{
+		float ang  = random() * 6.283185f;
+		float dist = sqrt(random()) * (radius * 0.85f);
+		flamePos[0] = cent->lerpOrigin[0] + cos(ang) * dist;
+		flamePos[1] = cent->lerpOrigin[1] + sin(ang) * dist;
+		flamePos[2] = cent->lerpOrigin[2] + 4.0f;
+		CG_FireFlameChunks(cent, flamePos, flameAngles, 0.45f * lifeFrac, qfalse);
+	}
+
+	// Rising black smoke from pool
+	if (!(rand() & 1))
+	{
+		VectorSet(smokeVel, crandom() * 14.0f, crandom() * 14.0f, 38.0f + random() * 24.0f);
+		VectorCopy(cent->lerpOrigin, flamePos);
+		flamePos[0] += crandom() * (radius * 0.45f);
+		flamePos[1] += crandom() * (radius * 0.45f);
+		flamePos[2] += 12.0f;
+		CG_SmokePuff(flamePos, smokeVel, 28.0f * lifeFrac, 0.12f, 0.12f, 0.12f, 0.45f * lifeFrac,
+		             1400, cg.time, cg.time + 400, 0, cgs.media.smokePuffShaderdirty);
+	}
+
+	// Vertical wall-drip flame ribbon when shattered on a wall
+	if (s1->dl_intensity == 1)
+	{
+		float dropZ = s1->origin2[2] - cent->lerpOrigin[2];
+		if (dropZ > 8.0f && dropZ < 512.0f)
+		{
+			int steps = (int)(dropZ / 28.0f) + 1;
+			if (steps > 12)
+			{
+				steps = 12;
+			}
+			for (i = 0; i <= steps; i++)
+			{
+				float frac = (float)i / (float)steps;
+				VectorMA(s1->origin2, 4.0f, s1->angles, flamePos);
+				flamePos[2] -= dropZ * frac;
+				flamePos[0] += crandom() * 3.0f;
+				flamePos[1] += crandom() * 3.0f;
+				CG_FireFlameChunks(cent, flamePos, flameAngles, 0.30f * lifeFrac, qfalse);
+			}
+		}
+	}
+}
 
 /*
 ==================
@@ -386,6 +470,15 @@ static void CG_General(centity_t *cent)
 	entityState_t *s1;
 
 	s1 = &cent->currentState;
+
+	if (s1->weapon == TCE_WP_G7 && s1->time2 > 0)
+	{
+		CG_MolotovFirePool(cent);
+		return;
+	}
+
+	// if set to invisible, skip
+
 
 	// if set to invisible, skip
 	if (!s1->modelindex)
