@@ -284,7 +284,7 @@ void BG_InitializeWeaponCollisionBounds(void)
 	tce_weaponCollisionBoundsInitialized = qtrue;
 }
 
-int BG_GetMD3CollisionBounds(int weapon, vec3_t mins, vec3_t maxs)
+int BG_GetMD3CollisionBounds(int weapon, float *mins, float *maxs)
 {
 	const tce_weaponCollisionBounds_t *cache;
 	if (weapon < 0 || weapon >= TCE_MAX_WEAPONS)
