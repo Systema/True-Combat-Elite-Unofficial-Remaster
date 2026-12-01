@@ -189,10 +189,6 @@ static qboolean TCE_BG_ReadMD3Bounds(const char *filename, vec3_t mins, vec3_t m
 	memcpy(&version, header + 4, sizeof(version));
 	memcpy(&numFrames, header + 76, sizeof(numFrames));
 	memcpy(&frameOffset, header + 92, sizeof(frameOffset));
-	ident = LittleLong(ident);
-	version = LittleLong(version);
-	numFrames = LittleLong(numFrames);
-	frameOffset = LittleLong(frameOffset);
 	if (ident != MD3_IDENT || version != MD3_VERSION || numFrames < 1 ||
 	    frameOffset < TCE_MD3_HEADER_SIZE ||
 	    frameOffset > length - TCE_MD3_FRAME_SIZE)
@@ -213,8 +209,6 @@ static qboolean TCE_BG_ReadMD3Bounds(const char *filename, vec3_t mins, vec3_t m
 	{
 		memcpy(&frameMins[i], frame + i * sizeof(float), sizeof(float));
 		memcpy(&frameMaxs[i], frame + (i + 3) * sizeof(float), sizeof(float));
-		frameMins[i] = LittleFloat(frameMins[i]);
-		frameMaxs[i] = LittleFloat(frameMaxs[i]);
 		if (!(frameMins[i] == frameMins[i]) || !(frameMaxs[i] == frameMaxs[i]) ||
 		    frameMins[i] > frameMaxs[i])
 		{
