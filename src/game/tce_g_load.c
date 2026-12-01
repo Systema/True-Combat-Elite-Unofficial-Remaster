@@ -55,4 +55,5 @@ void G_LoadWeaponDef(void)
 			G_Printf("^1WARNING: Server failed to initialize weapon %i according to %s\n", i, filename);
 		}
 	}
+	BG_InitializeWeaponCollisionBounds();
 }

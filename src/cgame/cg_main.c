@@ -3234,6 +3234,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	memset(weaponDef, 0, sizeof(weaponDef));
 	memset(tce_cg_weapons, 0, sizeof(tce_cg_weapons));
 	CG_LoadGearDef();
+	BG_InitializeWeaponCollisionBounds();
 	TCE_CG_InitLightSine();
 
 	CG_LoadingString("sounds");

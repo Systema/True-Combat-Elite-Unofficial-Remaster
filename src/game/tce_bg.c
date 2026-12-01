@@ -1,6 +1,312 @@
 /* Reconstructed shared TC:E functions; see reconstruction/STATUS.md. */
 #include "q_shared.h"
 #include "tce_bg.h"
+#include <stdlib.h>
+
+#define MD3_IDENT  (('3' << 24) + ('P' << 16) + ('D' << 8) + 'I')
+#define MD3_VERSION 15
+#define TCE_MD3_HEADER_SIZE 108
+#define TCE_MD3_FRAME_SIZE 56
+#define TCE_WEAPON_CONFIG_MAX 65536
+#define TCE_FS_READ 0
+
+extern int trap_FS_FOpenFile(const char *qpath, fileHandle_t *file, int mode);
+extern void trap_FS_Read(void *buffer, int length, fileHandle_t file);
+extern void trap_FS_FCloseFile(fileHandle_t file);
+
+typedef struct
+{
+	vec3_t mins, maxs;
+	float reach;
+	qboolean boundsValid;
+} tce_weaponCollisionBounds_t;
+
+static tce_weaponCollisionBounds_t tce_weaponCollisionBounds[TCE_MAX_WEAPONS];
+static qboolean tce_weaponCollisionBoundsInitialized;
+
+static int TCE_BG_NextCollisionToken(char **cursor, char *token, size_t tokenSize)
+{
+	char *p = *cursor;
+	size_t length = 0;
+	while (*p)
+	{
+		if (*p <= ' ')
+		{
+			++p;
+			continue;
+		}
+		if (p[0] == '/' && p[1] == '/')
+		{
+			while (*p && *p != '\n')
+			{
+				++p;
+			}
+			continue;
+		}
+		if (p[0] == '/' && p[1] == '*')
+		{
+			p += 2;
+			while (*p && !(p[0] == '*' && p[1] == '/'))
+			{
+				++p;
+			}
+			if (*p)
+			{
+				p += 2;
+			}
+			continue;
+		}
+		break;
+	}
+	if (!*p)
+	{
+		*cursor = p;
+		return 0;
+	}
+	if (*p == '"' || *p == '{' || *p == '}')
+	{
+		char quote = *p++;
+		if (quote == '{' || quote == '}')
+		{
+			token[length++] = quote;
+		}
+		else
+		{
+			while (*p && *p != quote)
+			{
+				if (length + 1 < tokenSize)
+				{
+					token[length++] = *p;
+				}
+				++p;
+			}
+			if (*p == quote)
+			{
+				++p;
+			}
+		}
+	}
+	else
+	{
+		while (*p && *p > ' ' && *p != '{' && *p != '}')
+		{
+			if (length + 1 < tokenSize)
+			{
+				token[length++] = *p;
+			}
+			++p;
+		}
+	}
+	token[length] = '\0';
+	*cursor = p;
+	return 1;
+}
+
+static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
+                                                  char *modelName, size_t modelNameSize,
+                                                  float *explicitReach,
+                                                  qboolean *hasExplicitReach)
+{
+	fileHandle_t file = 0;
+	int length, depth = 0;
+	char *text, *cursor, token[128], value[128];
+	length = trap_FS_FOpenFile(filename, &file, TCE_FS_READ);
+	if (length <= 0 || !file || length > TCE_WEAPON_CONFIG_MAX)
+	{
+		if (file)
+		{
+			trap_FS_FCloseFile(file);
+		}
+		return qfalse;
+	}
+	text = (char *)malloc((size_t)length + 1);
+	if (!text)
+	{
+		trap_FS_FCloseFile(file);
+		return qfalse;
+	}
+	trap_FS_Read(text, length, file);
+	trap_FS_FCloseFile(file);
+	text[length] = '\0';
+	cursor = text;
+	*hasExplicitReach = qfalse;
+	while (TCE_BG_NextCollisionToken(&cursor, token, sizeof(token)))
+	{
+		if (!Q_stricmp(token, "thirdPerson") &&
+		    TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)) &&
+		    !Q_stricmp(value, "{"))
+		{
+			depth = 1;
+			while (depth && TCE_BG_NextCollisionToken(&cursor, token, sizeof(token)))
+			{
+				if (!Q_stricmp(token, "{"))
+				{
+					++depth;
+				}
+				else if (!Q_stricmp(token, "}"))
+				{
+					--depth;
+				}
+				else if (depth == 1 && !Q_stricmp(token, "collisionModel"))
+				{
+					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					{
+						Q_strncpyz(modelName, value, (int)modelNameSize);
+					}
+				}
+				else if (depth == 1 && !Q_stricmp(token, "collisionReach"))
+				{
+					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					{
+						*explicitReach = (float)atof(value);
+						*hasExplicitReach = qtrue;
+					}
+				}
+			}
+		}
+	}
+	free(text);
+	return qtrue;
+}
+
+static qboolean TCE_BG_ReadMD3Bounds(const char *filename, vec3_t mins, vec3_t maxs)
+{
+	fileHandle_t file = 0;
+	unsigned char header[TCE_MD3_HEADER_SIZE], frame[TCE_MD3_FRAME_SIZE], discard[512];
+	int length, ident, version, numFrames, frameOffset, remaining, i;
+	float frameMins[3], frameMaxs[3];
+	length = trap_FS_FOpenFile(filename, &file, TCE_FS_READ);
+	if (length < TCE_MD3_HEADER_SIZE + TCE_MD3_FRAME_SIZE || !file)
+	{
+		if (file)
+		{
+			trap_FS_FCloseFile(file);
+		}
+		return qfalse;
+	}
+	trap_FS_Read(header, sizeof(header), file);
+	memcpy(&ident, header, sizeof(ident));
+	memcpy(&version, header + 4, sizeof(version));
+	memcpy(&numFrames, header + 76, sizeof(numFrames));
+	memcpy(&frameOffset, header + 92, sizeof(frameOffset));
+	ident = LittleLong(ident);
+	version = LittleLong(version);
+	numFrames = LittleLong(numFrames);
+	frameOffset = LittleLong(frameOffset);
+	if (ident != MD3_IDENT || version != MD3_VERSION || numFrames < 1 ||
+	    frameOffset < TCE_MD3_HEADER_SIZE ||
+	    frameOffset > length - TCE_MD3_FRAME_SIZE)
+	{
+		trap_FS_FCloseFile(file);
+		return qfalse;
+	}
+	remaining = frameOffset - TCE_MD3_HEADER_SIZE;
+	while (remaining > 0)
+	{
+		int chunk = remaining > (int)sizeof(discard) ? (int)sizeof(discard) : remaining;
+		trap_FS_Read(discard, chunk, file);
+		remaining -= chunk;
+	}
+	trap_FS_Read(frame, sizeof(frame), file);
+	trap_FS_FCloseFile(file);
+	for (i = 0; i < 3; ++i)
+	{
+		memcpy(&frameMins[i], frame + i * sizeof(float), sizeof(float));
+		memcpy(&frameMaxs[i], frame + (i + 3) * sizeof(float), sizeof(float));
+		frameMins[i] = LittleFloat(frameMins[i]);
+		frameMaxs[i] = LittleFloat(frameMaxs[i]);
+		if (!(frameMins[i] == frameMins[i]) || !(frameMaxs[i] == frameMaxs[i]) ||
+		    frameMins[i] > frameMaxs[i])
+		{
+			return qfalse;
+		}
+	}
+	VectorCopy(frameMins, mins);
+	VectorCopy(frameMaxs, maxs);
+	return qtrue;
+}
+
+void BG_InitializeWeaponCollisionBounds(void)
+{
+	int weapon;
+	for (weapon = 0; weapon < TCE_MAX_WEAPONS; ++weapon)
+	{
+		tce_weaponCollisionBounds_t *cache = &tce_weaponCollisionBounds[weapon];
+		char config[MAX_QPATH], model[MAX_QPATH];
+		float explicitReach = 48.f;
+		qboolean hasExplicitReach = qfalse;
+		qboolean configLoaded;
+		const char *group;
+		memset(cache, 0, sizeof(*cache));
+		cache->reach = 48.f;
+		if (!gearDef.weaponFile[weapon][0])
+		{
+			continue;
+		}
+		group = gearDef.customWeaponGroup[0] ? gearDef.customWeaponGroup : "default";
+		Com_sprintf(config, sizeof(config), "custom/%s/weapons/%s.weap",
+		            group, gearDef.weaponFile[weapon]);
+		model[0] = '\0';
+		configLoaded = TCE_BG_ReadWeaponCollisionConfig(config, model, sizeof(model),
+		                                                &explicitReach, &hasExplicitReach);
+		if ((!configLoaded || !model[0]) && Q_stricmp(group, "default"))
+		{
+			char fallbackModel[MAX_QPATH] = "";
+			float fallbackReach = 48.f;
+			qboolean fallbackHasReach = qfalse;
+			Com_sprintf(config, sizeof(config), "custom/default/weapons/%s.weap",
+			            gearDef.weaponFile[weapon]);
+			(void)TCE_BG_ReadWeaponCollisionConfig(config, fallbackModel, sizeof(fallbackModel),
+			                                       &fallbackReach, &fallbackHasReach);
+			if (!model[0] && fallbackModel[0])
+			{
+				Q_strncpyz(model, fallbackModel, sizeof(model));
+			}
+			if (!hasExplicitReach && fallbackHasReach)
+			{
+				explicitReach = fallbackReach;
+				hasExplicitReach = qtrue;
+			}
+		}
+		if (model[0] && TCE_BG_ReadMD3Bounds(model, cache->mins, cache->maxs))
+		{
+			cache->boundsValid = qtrue;
+		}
+		if (hasExplicitReach)
+		{
+			cache->reach = explicitReach;
+		}
+		else if (cache->boundsValid)
+		{
+			cache->reach = cache->maxs[0] + 18.f;
+		}
+	}
+	tce_weaponCollisionBoundsInitialized = qtrue;
+}
+
+int BG_GetMD3CollisionBounds(int weapon, vec3_t mins, vec3_t maxs)
+{
+	const tce_weaponCollisionBounds_t *cache;
+	if (weapon < 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		return 0;
+	}
+	cache = &tce_weaponCollisionBounds[weapon];
+	if (!cache->boundsValid)
+	{
+		return 0;
+	}
+	VectorCopy(cache->mins, mins);
+	VectorCopy(cache->maxs, maxs);
+	return 1;
+}
+
+float BG_GetMD3CollisionReach(int weapon)
+{
+	return tce_weaponCollisionBoundsInitialized &&
+	       weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
+	       tce_weaponCollisionBounds[weapon].reach : 48.f;
+}
 
 tce_weaponDef_t   weaponDef[TCE_MAX_WEAPONS];
 tce_gearDef_t     gearDef;

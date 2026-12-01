@@ -1,6 +1,7 @@
 /* Shared prediction/server wall clearance. No client setting or engine ABI change. */
 #ifndef TCE_WEAPON_WALL_H
 #define TCE_WEAPON_WALL_H
+#include "tce_bg.h"
 #include "tce_weapon_wall_state.h"
 static float TCE_WeaponWallFraction(const playerState_t *ps, int leanMode,
     void (*trace)(trace_t *, const vec3_t, const vec3_t, const vec3_t,
@@ -12,7 +13,8 @@ static float TCE_WeaponWallFraction(const playerState_t *ps, int leanMode,
     if (!TCE_WeaponWallFirearm(ps->weapon))
         return 1.f;
     {
-        vec3_t angles; float lean=ps->leanf, fraction=1.f; int probe;
+        vec3_t angles; float lean=ps->leanf, fraction=1.f;
+        float reach=BG_GetMD3CollisionReach(ps->weapon); int probe;
         VectorCopy(ps->viewangles,angles);
         if (leanMode) lean /= lean<0.f ? 3.3f : 1.8f;
         angles[ROLL] += leanMode ? lean : lean*.5f;
@@ -24,7 +26,7 @@ static float TCE_WeaponWallFraction(const playerState_t *ps, int leanMode,
                 if (!(ps->eFlags&EF_PRONE)) start[2]-=probe==1?10.f:18.f;
                 VectorMA(start,probe==1?6.f:8.f,right,start);
             }
-            VectorMA(start,48.f,forward,end);
+            VectorMA(start,reach,forward,end);
             trace(&hit,start,mins,maxs,end,ps->clientNum,MASK_SOLID);
             /* Ground is not a wall; a prone view must not holster merely
              * because its low shoulder probe touches the floor. */

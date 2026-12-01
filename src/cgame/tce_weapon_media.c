@@ -141,6 +141,14 @@ int TCE_CG_RW_ParseViewType(int handle, tce_weaponInfo_t *info, int view)
 				return 0;
 			}
 		}
+		else if (!view && !Q_stricmp(token.string, "collisionModel"))
+		{
+			if (!PC_String_ParseNoAlloc(handle, filename, sizeof(filename)))
+			{
+				return TCE_CG_RW_ParseError(handle, "expected collisionModel filename");
+			}
+			info->collisionModel = trap_R_RegisterModel(filename);
+		}
 		else if (!Q_stricmp(token.string, "model") || !Q_stricmp(token.string, "flashModel"))
 		{
 			int flash = !Q_stricmp(token.string, "flashModel");

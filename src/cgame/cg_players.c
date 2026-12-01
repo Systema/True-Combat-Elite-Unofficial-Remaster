@@ -2276,9 +2276,13 @@ void CG_CalcEntityVisibility(centity_t *cent)
 
 static qhandle_t tceWallHighReadyModel;
 void CG_TCEWeaponWallPoseInit(void) { tceWallHighReadyModel=trap_R_RegisterModel("models/players/tce2/wall_high_ready.mdx"); }
-void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character, float pitch)
+void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
+                          int eFlags, float pitch, float wallAmount)
 {
-    int index,frame,model; const animation_t *low; float blend=fabsf(pitch)/78.f;
+    int index,frame,model; const animation_t *low; float blend=wallAmount;
+    if (eFlags & EF_PRONE) return; /* A prone-specific collision animation can plug in here. */
+    if (blend < 0.f) blend = 0.f;
+    if (blend > 1.f) blend = 1.f;
     if (!(blend>0.f && blend<=1.f) || !character) return;
     if (pitch<0.f) { frame=0;model=tceWallHighReadyModel;if(!model)return; }
     else {
@@ -2305,6 +2309,13 @@ static float CG_TCEWeaponWallEntityPitch(const centity_t *cent)
         pitch=TCE_WeaponWallPoseBlend(cent->currentState.eFlags,pitch,cent->nextState.angles2[PITCH],cg.frameInterpolation);
     return pitch>=-78.f && pitch<=78.f ? pitch : 0.f;
 }
+static float CG_TCEWeaponWallEntityAmount(const centity_t *cent, float pitch)
+{
+    float amount=fabsf(pitch)/((cent->currentState.eFlags&EF_PRONE)?70.5f:78.f);
+    if(amount<0.f)amount=0.f;
+    if(amount>1.f)amount=1.f;
+    return amount;
+}
 void CG_Player(centity_t *cent)
 {
 	clientInfo_t *ci;
@@ -2326,6 +2337,7 @@ void CG_Player(centity_t *cent)
 	tcePresentationOriginScope_t presentationOrigin = { { 0, 0, 0 }, 0, 0, 0 };
 
 	cent->tceWeaponWallPitch=CG_TCEWeaponWallEntityPitch(cent);
+	cent->tceWeaponWallAmount=CG_TCEWeaponWallEntityAmount(cent,cent->tceWeaponWallPitch);
 	cgsnap = &cg_entities[cg.snap->ps.clientNum];
 
 	shadow      = qfalse;                                           // gjd added to make sure it was initialized
@@ -2563,7 +2575,9 @@ void CG_Player(centity_t *cent)
 	{
 		CG_PlayerAnimation(cent, &body);
 		cent->tceWeaponWallPitch=CG_TCEWeaponWallEntityPitch(cent);
-		if (!(cent->currentState.eFlags&EF_PRONE)) CG_TCEWeaponWallPose(&body,character,cent->tceWeaponWallPitch);
+		cent->tceWeaponWallAmount=CG_TCEWeaponWallEntityAmount(cent,cent->tceWeaponWallPitch);
+		CG_TCEWeaponWallPose(&body,character,cent->currentState.eFlags,
+		                     cent->tceWeaponWallPitch,cent->tceWeaponWallAmount);
 	}
 
 	// forcibly set binoc animation

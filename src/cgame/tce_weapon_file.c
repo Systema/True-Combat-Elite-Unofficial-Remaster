@@ -21,14 +21,16 @@ static void TCE_RecordCustomWeaponIcon(tce_weaponInfo_t *info, const char *name,
 		if (info == &tce_cg_weapons[i]) { tce_customWeaponIcons[i] = shader; return; }
 }
 
-typedef enum { MODEL, SKIN, SHADER, SOUND, VECTOR, FLOAT_VALUE, INT_VALUE, TEXT } fieldKind_t;
-typedef struct { const char *key; fieldKind_t kind; size_t offset; const char *error; } mediaField_t;
-#define FIELD(key, kind, member, error) { key, kind, offsetof(tce_weaponInfo_t, member), error }
+typedef enum { MODEL, SKIN, SHADER, SOUND, VECTOR, OPTIONAL_VECTOR, FLOAT_VALUE, INT_VALUE, TEXT } fieldKind_t;
+typedef struct { const char *key; fieldKind_t kind; size_t offset, hasOffset; const char *error; } mediaField_t;
+#define FIELD(key, kind, member, error) { key, kind, offsetof(tce_weaponInfo_t, member), 0, error }
+#define OPTIONAL_FIELD(key, member, hasMember, error) \
+	{ key, OPTIONAL_VECTOR, offsetof(tce_weaponInfo_t, member), offsetof(tce_weaponInfo_t, hasMember), error }
 #define FILE_FIELD(key, kind, member) FIELD(key, kind, member, "expected " key " filename")
 static const mediaField_t fields[] =
 {
 	FILE_FIELD("standModel",       MODEL,       standModel),
-	{ "pickupModel",               MODEL,       offsetof(tce_weaponInfo_t,weaponModel) + 2 * sizeof(tce_weaponModel_t), "expected pickupModel filename" },
+	{ "pickupModel",               MODEL,       offsetof(tce_weaponInfo_t,weaponModel) + 2 * sizeof(tce_weaponModel_t), 0, "expected pickupModel filename" },
 	FILE_FIELD("handsModel",       MODEL,       handsModel),
 	FIELD("flashDlightColor",      VECTOR,      flashDlightColor,         "expected flashDlightColor as r g b"),
 	FILE_FIELD("readySound",       SOUND,       readySound),              FILE_FIELD("firingSound",                     SOUND, firingSound),
@@ -45,6 +47,25 @@ static const mediaField_t fields[] =
 	FIELD("gunViewAimOffset",      VECTOR,      gunViewAimOffset,         "expected gunViewAimOffset as x y z"),
 	FIELD("gunViewAngles",         VECTOR,      gunViewAngles,            "expected gunViewAngles as PITCH YAW ROLL"),
 	FIELD("foreShorten",           FLOAT_VALUE, foreShorten,              "expected foreShorten value"),
+	FIELD("foreshortenCollisionMax", FLOAT_VALUE, foreshortenCollisionMax, "expected foreshortenCollisionMax value"),
+	OPTIONAL_FIELD("StandRotationCollisionOffset", standRotationCollisionOffset, hasStandRotationCollisionOffset,
+	               "expected StandRotationCollisionOffset as x y z"),
+	OPTIONAL_FIELD("StandRotationCollisionOffsetAngle", standRotationCollisionOffsetAngle, hasStandRotationCollisionOffsetAngle,
+	               "expected StandRotationCollisionOffsetAngle as pitch yaw roll"),
+	OPTIONAL_FIELD("CrouchRotationCollisionOffset", crouchRotationCollisionOffset, hasCrouchRotationCollisionOffset,
+	               "expected CrouchRotationCollisionOffset as x y z"),
+	OPTIONAL_FIELD("CrouchRotationCollisionOffsetAngle", crouchRotationCollisionOffsetAngle, hasCrouchRotationCollisionOffsetAngle,
+	               "expected CrouchRotationCollisionOffsetAngle as pitch yaw roll"),
+	OPTIONAL_FIELD("ProneRotationCollisionOffset", proneRotationCollisionOffset, hasProneRotationCollisionOffset,
+	               "expected ProneRotationCollisionOffset as x y z"),
+	OPTIONAL_FIELD("ProneRotationCollisionOffsetAngle", proneRotationCollisionOffsetAngle, hasProneRotationCollisionOffsetAngle,
+	               "expected ProneRotationCollisionOffsetAngle as pitch yaw roll"),
+	OPTIONAL_FIELD("StandCollisionReloadOffset", standCollisionReloadOffset, hasStandCollisionReloadOffset,
+	               "expected StandCollisionReloadOffset as x y z"),
+	OPTIONAL_FIELD("CrouchCollisionReloadOffset", crouchCollisionReloadOffset, hasCrouchCollisionReloadOffset,
+	               "expected CrouchCollisionReloadOffset as x y z"),
+	OPTIONAL_FIELD("ProneCollisionReloadOffset", proneCollisionReloadOffset, hasProneCollisionReloadOffset,
+	               "expected ProneCollisionReloadOffset as x y z"),
 	FIELD("tagsInMain",            INT_VALUE,   tagsInMain,               "expected tagInMain value"),
 	FIELD("flashReverbVolume",     INT_VALUE,   flashReverbVolume,        "expected flashReverbVolume value"),
 	FIELD("portalScopeWidth",      INT_VALUE,   portalScopeWidth,         "expected portalScopeWidth value"),
@@ -76,7 +97,14 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 			int                ok     = 1;
 			switch (field->kind)
 			{
-			case VECTOR: ok      = PC_Vec_Parse(handle, (vec3_t *)out); break;
+			case VECTOR:
+			case OPTIONAL_VECTOR:
+				ok = PC_Vec_Parse(handle, (vec3_t *)out);
+				if (ok && field->kind == OPTIONAL_VECTOR)
+				{
+					*(qboolean *)((char *)info + field->hasOffset) = qtrue;
+				}
+				break;
 			case FLOAT_VALUE: ok = PC_Float_Parse(handle, (float *)out); break;
 			case INT_VALUE: ok   = PC_Int_Parse(handle, (int *)out); break;
 			default:

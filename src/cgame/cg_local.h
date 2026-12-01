@@ -364,6 +364,7 @@ typedef struct centity_s
 	// TC:E smoke lighting cache; separate from unrelated SDK entity fields.
 	vec3_t tceSmokeColor;
 	float tceWeaponWallPitch; /* Actual rendered low-ready pose, mod-private. */
+	float tceWeaponWallAmount; /* Progressive wall-collision blend, mod-private. */
 	vec3_t tceEntityMotion; /* Original cent+0xa84: lerp/trajectory motion, jet loops. */
 	int tceEjectPending; /* original centity +0xa7c; consumed after animated tags */
 	int tceFireEffectPending; /* original centity +0xa80. */
@@ -3785,6 +3786,7 @@ void OmnibotResetClient(void);
 
 void CG_ClearCorpseAnimationCache(void);
 
-void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character, float pitch);
+void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
+                          int eFlags, float pitch, float wallAmount);
 
 void CG_TCEWeaponWallPoseInit(void);

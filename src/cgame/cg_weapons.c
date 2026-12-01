@@ -1235,15 +1235,78 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
 {
     float amount;
     vec3_t forward, right, up;
+    const tce_weaponInfo_t *media;
+    const vec3_t *rotationOffset, *rotationOffsetAngle, *reloadOffset;
+    qboolean hasRotationOffset, hasRotationOffsetAngle, hasReloadOffset;
+    qboolean prone, crouched, reloading;
     if (cg.renderingThirdPerson || !cgs.tceWeaponWallAvoidance || !TCE_WeaponWallFirearm(weapon)) return;
-    amount = cgs.tceWeaponWallAvoidance ? cg.pmext.tceWeaponWallAmount : 0.f;
-    if(cg.predictedPlayerState.eFlags&EF_PRONE) {
-        angles[YAW]+=cg.pmext.tceWeaponWallProneYaw;return;
+    amount = cg.pmext.tceWeaponWallAmount;
+    if (amount < 0.f) amount = 0.f;
+    if (amount > 1.f) amount = 1.f;
+    media = weapon >= 0 && weapon < TCE_MAX_WEAPONS ? &tce_cg_weapons[weapon] : NULL;
+    prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
+    crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
+    reloading = cg.predictedPlayerState.weaponstate == WEAPON_RELOADING && amount > 0.f;
+    rotationOffset = NULL;
+    rotationOffsetAngle = NULL;
+    reloadOffset = NULL;
+    hasRotationOffset = hasRotationOffsetAngle = hasReloadOffset = qfalse;
+    if (media)
+    {
+        if (prone)
+        {
+            rotationOffset = &media->proneRotationCollisionOffset;
+            rotationOffsetAngle = &media->proneRotationCollisionOffsetAngle;
+            reloadOffset = &media->proneCollisionReloadOffset;
+            hasRotationOffset = media->hasProneRotationCollisionOffset;
+            hasRotationOffsetAngle = media->hasProneRotationCollisionOffsetAngle;
+            hasReloadOffset = media->hasProneCollisionReloadOffset;
+        }
+        else if (crouched)
+        {
+            rotationOffset = &media->crouchRotationCollisionOffset;
+            rotationOffsetAngle = &media->crouchRotationCollisionOffsetAngle;
+            reloadOffset = &media->crouchCollisionReloadOffset;
+            hasRotationOffset = media->hasCrouchRotationCollisionOffset;
+            hasRotationOffsetAngle = media->hasCrouchRotationCollisionOffsetAngle;
+            hasReloadOffset = media->hasCrouchCollisionReloadOffset;
+        }
+        else
+        {
+            rotationOffset = &media->standRotationCollisionOffset;
+            rotationOffsetAngle = &media->standRotationCollisionOffsetAngle;
+            reloadOffset = &media->standCollisionReloadOffset;
+            hasRotationOffset = media->hasStandRotationCollisionOffset;
+            hasRotationOffsetAngle = media->hasStandRotationCollisionOffsetAngle;
+            hasReloadOffset = media->hasStandCollisionReloadOffset;
+        }
+    }
+    if (hasRotationOffsetAngle)
+    {
+        int i;
+        for (i = 0; i < 3; ++i) angles[i] += (*rotationOffsetAngle)[i] * amount;
+    }
+    if (prone)
+    {
+        angles[YAW] += cg.pmext.tceWeaponWallProneYaw;
+        if (reloading && hasReloadOffset) VectorMA(origin, amount, *reloadOffset, origin);
+        else if (hasRotationOffset) VectorMA(origin, amount, *rotationOffset, origin);
+        return;
     }
     AngleVectors(cg.predictedPlayerState.viewangles, forward, right, up);
     angles[PITCH] = TCE_WeaponWallAimPitch(angles[PITCH],
         TCE_WeaponWallPosturePitch(cg.predictedPlayerState.eFlags,cg.predictedPlayerState.pm_flags,
             TCE_WeaponWallPitch(cgs.tceWeaponWallAvoidance, weapon, amount)));
+    if (reloading && hasReloadOffset)
+    {
+        VectorMA(origin, amount, *reloadOffset, origin);
+        return;
+    }
+    if (hasRotationOffset)
+    {
+        VectorMA(origin, amount, *rotationOffset, origin);
+        return;
+    }
     if((cg.predictedPlayerState.pm_flags&PMF_DUCKED) && amount>0.f && TCE_WeaponWallFirearm(weapon)) {
         float blend=amount*2.f;if(blend>1.f)blend=1.f;
         /* High-ready view model: keep open sleeve ends below the camera and
@@ -1864,6 +1927,19 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		CG_PositionEntityOnTag(&gun, parent, "tag_weapon", 0, NULL);
 	}
 
+	if (!ps && developer.integer > 1 && weaponNum > 0 && weaponNum < TCE_MAX_WEAPONS &&
+	    tce_cg_weapons[weaponNum].collisionModel)
+	{
+		refEntity_t collisionModel;
+		memset(&collisionModel, 0, sizeof(collisionModel));
+		collisionModel.hModel = tce_cg_weapons[weaponNum].collisionModel;
+		collisionModel.renderfx = parent->renderfx;
+		collisionModel.shadowPlane = parent->shadowPlane;
+		VectorCopy(parent->lightingOrigin, collisionModel.lightingOrigin);
+		CG_PositionEntityOnTag(&collisionModel, parent, "tag_weapon", 0, NULL);
+		trap_R_AddRefEntityToScene(&collisionModel);
+	}
+
 	if (!ps) CG_TCEWorldWallWeaponAxis(&gun,cent);
 
 /*	playerScaled = (qboolean)(cgs.clientinfo[ cent->currentState.clientNum ].playermodelScale[0] != 0);
@@ -1983,16 +2059,20 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			cg.tceTacticalScale = tactical;
 			if (BG_CheckUTWeapon(weaponNum))
 			{
+				float wallAmount = cg.pmext.tceWeaponWallAmount;
 #if defined(__linux__)
 				/* Native FCOM/JE retains the default for zero and NaN. */
 				float shorten = media->foreShorten > 0.f || media->foreShorten < 0.f ? media->foreShorten : 1.f;
 #else
 				float shorten = media->foreShorten != 0?media->foreShorten:1.f;
 #endif
+				if (wallAmount < 0.f) wallAmount = 0.f;
+				if (wallAmount > 1.f) wallAmount = 1.f;
 				if (cg_gun_foreshorten.value > 0.f)
 				{
 					shorten = cg_gun_foreshorten.value;
 				}
+				shorten *= 1.f + (media->foreshortenCollisionMax - 1.f) * wallAmount;
 				VectorScale(gun.axis[0], shorten, gun.axis[0]); gun.nonNormalizedAxes = qtrue;
 			}
 			else
@@ -3061,10 +3141,14 @@ void CG_AddViewWeapon(playerState_t *ps)
 #else
 			float            shorten = media->foreShorten != 0?media->foreShorten:1.f;
 #endif
+			float wallAmount = cg.pmext.tceWeaponWallAmount;
+			if (wallAmount < 0.f) wallAmount = 0.f;
+			if (wallAmount > 1.f) wallAmount = 1.f;
 			if (cg_gun_foreshorten.value > 0.f)
 			{
 				shorten = cg_gun_foreshorten.value;
 			}
+			shorten *= 1.f + (media->foreshortenCollisionMax - 1.f) * wallAmount;
 			VectorScale(hand.axis[0], shorten, hand.axis[0]); hand.nonNormalizedAxes = qtrue;
 		}
 		hand.hModel   = weapon->handsModel;
