@@ -365,6 +365,9 @@ typedef struct centity_s
 	vec3_t tceSmokeColor;
 	float tceWeaponWallPitch; /* Actual rendered low-ready pose, mod-private. */
 	float tceWeaponWallAmount; /* Progressive wall-collision blend, mod-private. */
+	float tceWeaponWallReloadBlend;
+	int tceWeaponWallReloadLastTime;
+	qboolean tceWeaponWallReloadStateKnown;
 	vec3_t tceEntityMotion; /* Original cent+0xa84: lerp/trajectory motion, jet loops. */
 	int tceEjectPending; /* original centity +0xa7c; consumed after animated tags */
 	int tceFireEffectPending; /* original centity +0xa80. */
@@ -1016,6 +1019,17 @@ typedef struct
 	int tceFiremodeAnimationTime; /* TC340a49f8, distinct from command timer49f4. */
 	int weaponAnimation;
 	int weaponAnimationTime;
+	float tceWeaponReloadCollisionBlend;
+	int tceWeaponReloadCollisionLastTime;
+	qboolean tceWeaponReloadCollisionStateKnown;
+	int tceWeaponContactLastTime;
+	int tceWeaponContactLastSoundTime;
+	int tceWeaponContactLastStrikeTime;
+	int tceWeaponContactMaterial;
+	float tceWeaponContactDistance;
+	qboolean tceWeaponContactInitialized;
+	vec3_t tceWeaponContactSpring;
+	vec3_t tceWeaponContactSpringVelocity;
 
 	// blend blobs
 	viewDamage_t viewDamage[MAX_VIEWDAMAGE];
@@ -1635,6 +1649,7 @@ typedef struct
 	sfxHandle_t sfx_bullet_glasshit[5];
 	sfxHandle_t sfx_bullet_stonehit[5];
 	sfxHandle_t sfx_bullet_waterhit[5];
+	sfxHandle_t tceWeaponContact[4][2];
 
 	sfxHandle_t sfx_dynamiteexp;
 	sfxHandle_t sfx_dynamiteexpDist;
@@ -3787,6 +3802,4 @@ void OmnibotResetClient(void);
 void CG_ClearCorpseAnimationCache(void);
 
 void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
-                          int eFlags, float pitch, float wallAmount);
-
-void CG_TCEWeaponWallPoseInit(void);
+                          centity_t *cent, float wallAmount);

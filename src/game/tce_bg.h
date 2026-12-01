@@ -82,6 +82,7 @@ int BG_InitializeWeaponDef(tce_weaponDef_t *definition);
 void BG_InitializeWeaponCollisionBounds(void);
 int BG_GetMD3CollisionBounds(int weapon, float *mins, float *maxs);
 float BG_GetMD3CollisionReach(int weapon);
+int TCE_BG_AnimWeaponType(int weapon);
 
 int BG_WolfClassToTCE(int playerClass);
 int TCE_BG_IsHeavyWeapon(int weapon);

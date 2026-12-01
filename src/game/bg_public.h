@@ -1824,6 +1824,8 @@ typedef enum
 	ANIM_MT_IDLECRTURNRIGHT,
 	ANIM_MT_IDLECRTURNLEFT,
 
+	ANIM_MT_SPRINTFORWARD,
+
 	NUM_ANIM_MOVETYPES
 } scriptAnimMoveTypes_t;
 
@@ -1902,9 +1904,19 @@ typedef enum
 	ANIM_COND_FLAILING_TYPE,
 	ANIM_COND_GEN_BITFLAG,      // xkan 1/15/2003 - general bit flags (to save some space)
 	ANIM_COND_AISTATE,          // xkan 1/17/2003 - our current ai state (sometimes more convenient than creating a separate section)
+	ANIM_COND_WEAPTYPE,
 
 	NUM_ANIM_CONDITIONS
 } scriptAnimConditions_t;
+
+typedef enum
+{
+	ANIM_WEAPTYPE_MACHINEGUN,
+	ANIM_WEAPTYPE_PISTOLS,
+	ANIM_WEAPTYPE_TWO_HANDED_WEAPONS,
+	ANIM_WEAPTYPE_AKIMBO,
+	NUM_ANIM_WEAPTYPES
+} animWeaponType_t;
 
 //-------------------------------------------------------------------
 

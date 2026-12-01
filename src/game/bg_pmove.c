@@ -4741,10 +4741,23 @@ static void PM_Footsteps(void)
 			/* Native branches re-read tactical/lean state after a failed strafe animation. */
 			quiet = PM_TCEFootstepQuiet((pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) ||
 			                            !TCE_FloatIsZeroOrNaN(pm->ps->leanf));
-			moveType = quiet ? (backwards ? ANIM_MT_WALKBK : ANIM_MT_WALK) :
-			           (backwards ? ANIM_MT_RUNBK : ANIM_MT_RUN);
+			if (!quiet && !backwards && pm->cmd.forwardmove > 0 &&
+			    (pm->cmd.buttons & BUTTON_SPRINT))
+			{
+				moveType = ANIM_MT_SPRINTFORWARD;
+			}
+			else
+			{
+				moveType = quiet ? (backwards ? ANIM_MT_WALKBK : ANIM_MT_WALK) :
+				           (backwards ? ANIM_MT_RUNBK : ANIM_MT_RUN);
+			}
 		}
 		animResult = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
+		if (animResult < 0 && moveType == ANIM_MT_SPRINTFORWARD)
+		{
+			animResult = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo,
+			                                    ANIM_MT_RUN, qtrue);
+		}
 	}
 	if (animResult < 0)
 	{
@@ -4938,8 +4951,16 @@ static void PM_Footsteps(void)
 			{
 				soundClass = 0;
 			}
-			moveType = quiet ? (backwards ? ANIM_MT_WALKBK : ANIM_MT_WALK) :
-			           (backwards ? ANIM_MT_RUNBK : ANIM_MT_RUN);
+			if (!quiet && !backwards && pm->cmd.forwardmove > 0 &&
+			    (pm->cmd.buttons & BUTTON_SPRINT))
+			{
+				moveType = ANIM_MT_SPRINTFORWARD;
+			}
+			else
+			{
+				moveType = quiet ? (backwards ? ANIM_MT_WALKBK : ANIM_MT_WALK) :
+				           (backwards ? ANIM_MT_RUNBK : ANIM_MT_RUN);
+			}
 		}
 		if (pm->cmd.rightmove && !pm->cmd.forwardmove)
 		{
@@ -4950,6 +4971,11 @@ static void PM_Footsteps(void)
 	if (animResult < 0)
 	{
 		animResult = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
+		if (animResult < 0 && moveType == ANIM_MT_SPRINTFORWARD)
+		{
+			animResult = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo,
+			                                    ANIM_MT_RUN, qtrue);
+		}
 		if (animResult < 0)
 		{
 			BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, ANIM_MT_IDLE, qtrue);

@@ -1,5 +1,6 @@
 /* Reconstructed shared TC:E functions; see reconstruction/STATUS.md. */
 #include "q_shared.h"
+#include "bg_public.h"
 #include "tce_bg.h"
 #include <stdlib.h>
 
@@ -300,6 +301,41 @@ float BG_GetMD3CollisionReach(int weapon)
 	return tce_weaponCollisionBoundsInitialized &&
 	       weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
 	       tce_weaponCollisionBounds[weapon].reach : 48.f;
+}
+
+int TCE_BG_AnimWeaponType(int weapon)
+{
+	const char *type;
+	if (weapon < 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		return -1;
+	}
+	if (weapon == 37 || weapon == 38 || weapon == 53 || weapon == 54)
+	{
+		return ANIM_WEAPTYPE_AKIMBO;
+	}
+	if (!weaponDef[weapon].parsed)
+	{
+		return -1;
+	}
+	type = weaponDef[weapon].weapClass;
+	if (!Q_stricmp(type, "machinegun"))
+	{
+		return ANIM_WEAPTYPE_MACHINEGUN;
+	}
+	if (!Q_stricmp(type, "pistols"))
+	{
+		return ANIM_WEAPTYPE_PISTOLS;
+	}
+	if (!Q_stricmp(type, "two_handed_weapons"))
+	{
+		return ANIM_WEAPTYPE_TWO_HANDED_WEAPONS;
+	}
+	if (!Q_stricmp(type, "akimbo"))
+	{
+		return ANIM_WEAPTYPE_AKIMBO;
+	}
+	return -1;
 }
 
 tce_weaponDef_t   weaponDef[TCE_MAX_WEAPONS];

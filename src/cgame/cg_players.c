@@ -16,6 +16,7 @@
 #include "tce_smoke_grenade.h"
 #include "tce_weapon_media.h"
 #include "tce_player_animation_precision.h"
+#include "../game/tce_bg.h"
 
 #define SWING_RIGHT 1
 #define SWING_LEFT  2
@@ -2103,6 +2104,8 @@ void CG_AnimPlayerConditions(bg_character_t *character, centity_t *cent)
 	{
 		BG_UpdateConditionValue(es->clientNum, ANIM_COND_WEAPON, es->weapon, qtrue);
 	}
+	BG_UpdateConditionValue(es->clientNum, ANIM_COND_WEAPTYPE,
+	                        TCE_BG_AnimWeaponType(es->weapon), qtrue);
 
 	// MOUNTED
 	if ((es->eFlags & EF_MG42_ACTIVE) || (es->eFlags & EF_MOUNTEDTANK))
@@ -2274,28 +2277,154 @@ void CG_CalcEntityVisibility(centity_t *cent)
 	cent->tceVisible = qfalse;
 }
 
-static qhandle_t tceWallHighReadyModel;
-void CG_TCEWeaponWallPoseInit(void) { tceWallHighReadyModel=trap_R_RegisterModel("models/players/tce2/wall_high_ready.mdx"); }
-void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
-                          int eFlags, float pitch, float wallAmount)
+static animation_t *CG_TCEWallPoseAnimation(const animModelInfo_t *model,
+                                            const char *stance,
+                                            const char *pose,
+                                            const char *weaponType)
 {
-    int index,frame,model; const animation_t *low; float blend=wallAmount;
-    if (eFlags & EF_PRONE) return; /* A prone-specific collision animation can plug in here. */
-    if (blend < 0.f) blend = 0.f;
-    if (blend > 1.f) blend = 1.f;
-    if (!(blend>0.f && blend<=1.f) || !character) return;
-    if (pitch<0.f) { frame=0;model=tceWallHighReadyModel;if(!model)return; }
-    else {
-        index=TCE_WeaponWallLowAnimation(character->animModelInfo);
-        if (index<0) return;
-        low=character->animModelInfo->animations[index];frame=TCE_WeaponWallLowFrame(low);model=low->mdxFile;
-    }
-    if (body->torsoBacklerp<=.5f) {
-        body->oldTorsoFrame=body->torsoFrame;
-        body->oldTorsoFrameModel=body->torsoFrameModel;
-    }
-    body->torsoFrame=frame;body->torsoFrameModel=model;
-    body->torsoBacklerp=1.f-blend;
+	char name[MAX_QPATH];
+	int i;
+	if (!model || !stance || !pose || !weaponType)
+	{
+		return NULL;
+	}
+	Com_sprintf(name, sizeof(name), "tce_wall_%s_%s_%s", stance, pose, weaponType);
+	for (i = 0; i < model->numAnimations && i < MAX_MODEL_ANIMATIONS; ++i)
+	{
+		animation_t *animation = model->animations[i];
+		if (animation && animation->numFrames > 0 && animation->mdxFile &&
+		    !Q_stricmp(animation->name, name))
+		{
+			return animation;
+		}
+	}
+	return NULL;
+}
+
+static qboolean CG_TCEPlayerIsReloading(const centity_t *cent)
+{
+	int torsoAnimation;
+	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
+	{
+		return cg.predictedPlayerState.weaponstate == WEAPON_RELOADING;
+	}
+	torsoAnimation = cent->currentState.torsoAnim & ~ANIM_TOGGLEBIT;
+	return torsoAnimation >= TORSO_RELOAD1 && torsoAnimation <= TORSO_RELOAD4;
+}
+
+void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
+                          centity_t *cent, float wallAmount)
+{
+	static const char *weaponTypes[NUM_ANIM_WEAPTYPES] =
+		{ "machinegun", "pistols", "two_handed_weapons", "akimbo" };
+	const char *stance, *pose, *weaponType;
+	animation_t *animation = NULL;
+	float blend, step;
+	int type, torsoFrame;
+	qboolean reloading, ads;
+
+	if (!character || !character->animModelInfo || !cent)
+	{
+		return;
+	}
+	reloading = CG_TCEPlayerIsReloading(cent);
+	if (!cent->tceWeaponWallReloadStateKnown)
+	{
+		cent->tceWeaponWallReloadBlend = 1.f;
+		cent->tceWeaponWallReloadLastTime = cg.time;
+		cent->tceWeaponWallReloadStateKnown = qtrue;
+	}
+	else
+	{
+		int elapsed = cg.time - cent->tceWeaponWallReloadLastTime;
+		if (elapsed < 0)
+		{
+			elapsed = 0;
+		}
+		if (elapsed > 50)
+		{
+			elapsed = 50;
+		}
+		cent->tceWeaponWallReloadLastTime = cg.time;
+		step = (float)elapsed / 130.f;
+		if (reloading)
+		{
+			cent->tceWeaponWallReloadBlend -= step;
+			if (cent->tceWeaponWallReloadBlend < 0.f)
+			{
+				cent->tceWeaponWallReloadBlend = 0.f;
+			}
+		}
+		else
+		{
+			cent->tceWeaponWallReloadBlend += step;
+			if (cent->tceWeaponWallReloadBlend > 1.f)
+			{
+				cent->tceWeaponWallReloadBlend = 1.f;
+			}
+		}
+	}
+	blend = wallAmount * cent->tceWeaponWallReloadBlend;
+	if (blend < 0.f)
+	{
+		blend = 0.f;
+	}
+	if (blend > 1.f)
+	{
+		blend = 1.f;
+	}
+	if (!(blend > 0.f))
+	{
+		return;
+	}
+
+	type = TCE_BG_AnimWeaponType(cent->currentState.weapon);
+	if (type < 0 || type >= NUM_ANIM_WEAPTYPES)
+	{
+		return;
+	}
+	weaponType = weaponTypes[type];
+	if (cent->currentState.eFlags & EF_PRONE)
+	{
+		stance = "prone";
+		pose = "prone";
+	}
+	else
+	{
+		stance = (cent->currentState.eFlags & EF_CROUCHING) ? "crouch" : "stand";
+		ads = (cent->currentState.eFlags & EF_ZOOMING) != 0;
+		if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
+		{
+			ads = (cg.predictedPlayerState.stats[STAT_TCE_WEAPON_FLAGS] & 4) != 0;
+		}
+		pose = ads ? "ads" : "idle";
+		animation = CG_TCEWallPoseAnimation(character->animModelInfo,
+		                                    stance, pose, weaponType);
+		if (!animation && ads)
+		{
+			pose = "idle";
+			animation = CG_TCEWallPoseAnimation(character->animModelInfo,
+			                                    stance, pose, weaponType);
+		}
+	}
+	if (cent->currentState.eFlags & EF_PRONE)
+	{
+		animation = CG_TCEWallPoseAnimation(character->animModelInfo,
+		                                    stance, pose, weaponType);
+	}
+	if (!animation)
+	{
+		return;
+	}
+	torsoFrame = TCE_WeaponWallLowFrame(animation);
+	if (body->torsoBacklerp <= .5f)
+	{
+		body->oldTorsoFrame = body->torsoFrame;
+		body->oldTorsoFrameModel = body->torsoFrameModel;
+	}
+	body->torsoFrame = torsoFrame;
+	body->torsoFrameModel = animation->mdxFile;
+	body->torsoBacklerp = 1.f - blend;
 }
 static float CG_TCEWeaponWallEntityPitch(const centity_t *cent)
 {
@@ -2576,8 +2705,7 @@ void CG_Player(centity_t *cent)
 		CG_PlayerAnimation(cent, &body);
 		cent->tceWeaponWallPitch=CG_TCEWeaponWallEntityPitch(cent);
 		cent->tceWeaponWallAmount=CG_TCEWeaponWallEntityAmount(cent,cent->tceWeaponWallPitch);
-		CG_TCEWeaponWallPose(&body,character,cent->currentState.eFlags,
-		                     cent->tceWeaponWallPitch,cent->tceWeaponWallAmount);
+		CG_TCEWeaponWallPose(&body,character,cent,cent->tceWeaponWallAmount);
 	}
 
 	// forcibly set binoc animation

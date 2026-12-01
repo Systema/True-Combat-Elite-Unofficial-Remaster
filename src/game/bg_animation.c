@@ -11,6 +11,7 @@
 
 #include "q_shared.h"
 #include "bg_public.h"
+#include "tce_bg.h"
 
 // JPW NERVE -- added because I need to check single/multiplayer instances and branch accordingly
 #ifdef CGAMEDLL
@@ -239,8 +240,18 @@ static animStringItem_t animConditionsStr[] =
 	{ "FLAILING_TYPE",  -1 },
 	{ "GEN_BITFLAG",    -1 },
 	{ "AISTATE",        -1 },
+	{ "WEAPTYPE",       -1 },
 
 	{ NULL,             -1 },
+};
+
+static animStringItem_t animWeaponTypesStr[] =
+{
+	{ "machinegun",         -1 },
+	{ "pistols",            -1 },
+	{ "two_handed_weapons", -1 },
+	{ "akimbo",             -1 },
+	{ NULL,                 -1 },
 };
 
 static animConditionTable_t animConditionsTable[NUM_ANIM_CONDITIONS] =
@@ -266,6 +277,7 @@ static animConditionTable_t animConditionsTable[NUM_ANIM_CONDITIONS] =
 	{ ANIM_CONDTYPE_VALUE,    animFlailTypeStr             },
 	{ ANIM_CONDTYPE_BITFLAGS, animGenBitFlagStr            },
 	{ ANIM_CONDTYPE_VALUE,    animAIStateStr               },
+	{ ANIM_CONDTYPE_VALUE,    animWeaponTypesStr           },
 };
 
 //------------------------------------------------------------
@@ -1943,6 +1955,8 @@ void BG_AnimUpdatePlayerStateConditions(pmove_t *pmove)
 		BG_UpdateConditionValue(ps->clientNum, ANIM_COND_WEAPON, ps->weapon, qtrue);
 		BG_ClearConditionBitFlag(ps->clientNum, ANIM_COND_GEN_BITFLAG, ANIM_BITFLAG_ZOOMING);
 	}
+	BG_UpdateConditionValue(ps->clientNum, ANIM_COND_WEAPTYPE,
+	                        TCE_BG_AnimWeaponType(ps->weapon), qtrue);
 
 	// MOUNTED
 	if (ps->eFlags & EF_MG42_ACTIVE || ps->eFlags & EF_MOUNTEDTANK)

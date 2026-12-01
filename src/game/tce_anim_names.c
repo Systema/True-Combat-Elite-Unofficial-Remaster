@@ -95,5 +95,6 @@ animStringItem_t animMoveTypesStr[] =
 	{ "IDLETURNLEFT",    -1 },
 	{ "IDLECRTURNRIGHT", -1 },
 	{ "IDLECRTURNLEFT",  -1 },
+	{ "SPRINTFORWARD",   -1 },
 	{ NULL,              -1 },
 };

@@ -62,10 +62,16 @@ static const mediaField_t fields[] =
 	               "expected ProneRotationCollisionOffsetAngle as pitch yaw roll"),
 	OPTIONAL_FIELD("StandCollisionReloadOffset", standCollisionReloadOffset, hasStandCollisionReloadOffset,
 	               "expected StandCollisionReloadOffset as x y z"),
+	OPTIONAL_FIELD("StandCollisionReloadOffsetAngle", standCollisionReloadOffsetAngle, hasStandCollisionReloadOffsetAngle,
+	               "expected StandCollisionReloadOffsetAngle as pitch yaw roll"),
 	OPTIONAL_FIELD("CrouchCollisionReloadOffset", crouchCollisionReloadOffset, hasCrouchCollisionReloadOffset,
 	               "expected CrouchCollisionReloadOffset as x y z"),
+	OPTIONAL_FIELD("CrouchCollisionReloadOffsetAngle", crouchCollisionReloadOffsetAngle, hasCrouchCollisionReloadOffsetAngle,
+	               "expected CrouchCollisionReloadOffsetAngle as pitch yaw roll"),
 	OPTIONAL_FIELD("ProneCollisionReloadOffset", proneCollisionReloadOffset, hasProneCollisionReloadOffset,
 	               "expected ProneCollisionReloadOffset as x y z"),
+	OPTIONAL_FIELD("ProneCollisionReloadOffsetAngle", proneCollisionReloadOffsetAngle, hasProneCollisionReloadOffsetAngle,
+	               "expected ProneCollisionReloadOffsetAngle as pitch yaw roll"),
 	FIELD("tagsInMain",            INT_VALUE,   tagsInMain,               "expected tagInMain value"),
 	FIELD("flashReverbVolume",     INT_VALUE,   flashReverbVolume,        "expected flashReverbVolume value"),
 	FIELD("portalScopeWidth",      INT_VALUE,   portalScopeWidth,         "expected portalScopeWidth value"),
@@ -73,6 +79,90 @@ static const mediaField_t fields[] =
 	FIELD("deployMenuDescription", TEXT,        deployMenuDescription,    "deployMenuDescription"),
 	FIELD("deployMenuType",        TEXT,        deployMenuType,           "deployMenuType")
 };
+
+static int TCE_CG_RW_ParseCollisionPose(int handle, tce_weaponInfo_t *info,
+                                        const char *key)
+{
+	vec3_t *offset, *angle;
+	qboolean *hasOffset, *hasAngle;
+	float *scale = NULL;
+	if (!Q_stricmp(key, "collisionPose"))
+	{
+		offset = &info->standRotationCollisionOffset;
+		angle = &info->standRotationCollisionOffsetAngle;
+		hasOffset = &info->hasStandRotationCollisionOffset;
+		hasAngle = &info->hasStandRotationCollisionOffsetAngle;
+		scale = &info->standCollisionScale;
+	}
+	else if (!Q_stricmp(key, "crouchCollisionPose"))
+	{
+		offset = &info->crouchRotationCollisionOffset;
+		angle = &info->crouchRotationCollisionOffsetAngle;
+		hasOffset = &info->hasCrouchRotationCollisionOffset;
+		hasAngle = &info->hasCrouchRotationCollisionOffsetAngle;
+		scale = &info->crouchCollisionScale;
+	}
+	else if (!Q_stricmp(key, "proneCollisionPose"))
+	{
+		offset = &info->proneRotationCollisionOffset;
+		angle = &info->proneRotationCollisionOffsetAngle;
+		hasOffset = &info->hasProneRotationCollisionOffset;
+		hasAngle = &info->hasProneRotationCollisionOffsetAngle;
+		scale = &info->proneCollisionScale;
+	}
+	else
+	{
+		return -1;
+	}
+	if (!PC_Vec_Parse(handle, offset) || !PC_Vec_Parse(handle, angle) ||
+	    !PC_Float_Parse(handle, scale))
+	{
+		return TCE_CG_RW_ParseError(handle,
+		                            "expected %s as X Y Z P Y R Scale", key);
+	}
+	*hasOffset = *hasAngle = qtrue;
+	return 1;
+}
+
+static int TCE_CG_RW_ParseCollisionReloadPose(int handle,
+                                               tce_weaponInfo_t *info,
+                                               const char *key)
+{
+	vec3_t *offset, *angle;
+	qboolean *hasOffset, *hasAngle;
+	if (!Q_stricmp(key, "collisionReloadPose"))
+	{
+		offset = &info->standCollisionReloadOffset;
+		angle = &info->standCollisionReloadOffsetAngle;
+		hasOffset = &info->hasStandCollisionReloadOffset;
+		hasAngle = &info->hasStandCollisionReloadOffsetAngle;
+	}
+	else if (!Q_stricmp(key, "crouchCollisionReloadPose"))
+	{
+		offset = &info->crouchCollisionReloadOffset;
+		angle = &info->crouchCollisionReloadOffsetAngle;
+		hasOffset = &info->hasCrouchCollisionReloadOffset;
+		hasAngle = &info->hasCrouchCollisionReloadOffsetAngle;
+	}
+	else if (!Q_stricmp(key, "proneCollisionReloadPose"))
+	{
+		offset = &info->proneCollisionReloadOffset;
+		angle = &info->proneCollisionReloadOffsetAngle;
+		hasOffset = &info->hasProneCollisionReloadOffset;
+		hasAngle = &info->hasProneCollisionReloadOffsetAngle;
+	}
+	else
+	{
+		return -1;
+	}
+	if (!PC_Vec_Parse(handle, offset) || !PC_Vec_Parse(handle, angle))
+	{
+		return TCE_CG_RW_ParseError(handle,
+		                            "expected %s as X Y Z P Y R", key);
+	}
+	*hasOffset = *hasAngle = qtrue;
+	return 1;
+}
 
 int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 {
@@ -134,6 +224,24 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 		else if (!Q_stricmp(token.string, "droppedAnglesHack"))
 		{
 			info->droppedAnglesHack = 1;
+		}
+		else if (!Q_stricmp(token.string, "collisionPose") ||
+		         !Q_stricmp(token.string, "crouchCollisionPose") ||
+		         !Q_stricmp(token.string, "proneCollisionPose"))
+		{
+			if (!TCE_CG_RW_ParseCollisionPose(handle, info, token.string))
+			{
+				return 0;
+			}
+		}
+		else if (!Q_stricmp(token.string, "collisionReloadPose") ||
+		         !Q_stricmp(token.string, "crouchCollisionReloadPose") ||
+		         !Q_stricmp(token.string, "proneCollisionReloadPose"))
+		{
+			if (!TCE_CG_RW_ParseCollisionReloadPose(handle, info, token.string))
+			{
+				return 0;
+			}
 		}
 		else if (!Q_stricmp(token.string, "pickupSound") || !Q_stricmp(token.string, "weaponConfig"))
 		{

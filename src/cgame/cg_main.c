@@ -1428,6 +1428,15 @@ static void CG_RegisterSounds(void)
 		cgs.media.tceBulletFoliage[i]    = trap_S_RegisterSound(va("sound/weapons/impact/bullethit_foliage%i.wav", i + 1), qfalse);
 	}
 
+	cgs.media.tceWeaponContact[0][0] = trap_S_RegisterSound("sound/weapons/contact/metal_slow.wav", qfalse);
+	cgs.media.tceWeaponContact[0][1] = trap_S_RegisterSound("sound/weapons/contact/metal_fast.wav", qfalse);
+	cgs.media.tceWeaponContact[1][0] = trap_S_RegisterSound("sound/weapons/contact/wood_slow.wav", qfalse);
+	cgs.media.tceWeaponContact[1][1] = trap_S_RegisterSound("sound/weapons/contact/wood_fast.wav", qfalse);
+	cgs.media.tceWeaponContact[2][0] = trap_S_RegisterSound("sound/weapons/contact/glass_slow.wav", qfalse);
+	cgs.media.tceWeaponContact[2][1] = trap_S_RegisterSound("sound/weapons/contact/glass_fast.wav", qfalse);
+	cgs.media.tceWeaponContact[3][0] = trap_S_RegisterSound("sound/weapons/contact/concrete_slow.wav", qfalse);
+	cgs.media.tceWeaponContact[3][1] = trap_S_RegisterSound("sound/weapons/contact/concrete_fast.wav", qfalse);
+
 	cgs.media.uniformPickup     = 0;
 	cgs.media.buildDecayedSound = 0;
 
@@ -3110,7 +3119,6 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	CG_TCEHitDebugReset();
 	CG_TCEPresentationInit();
 	CG_ClearCorpseAnimationCache();
-	CG_TCEWeaponWallPoseInit();
 	TCE_ModernUIReset();
 
 	cgs.initing = qtrue;

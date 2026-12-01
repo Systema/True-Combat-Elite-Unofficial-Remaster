@@ -1236,9 +1236,10 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     float amount;
     vec3_t forward, right, up;
     const tce_weaponInfo_t *media;
-    const vec3_t *rotationOffset, *rotationOffsetAngle, *reloadOffset;
-    qboolean hasRotationOffset, hasRotationOffsetAngle, hasReloadOffset;
+    const vec3_t *rotationOffset, *rotationOffsetAngle, *reloadOffset, *reloadOffsetAngle;
+    qboolean hasRotationOffset, hasRotationOffsetAngle, hasReloadOffset, hasReloadOffsetAngle;
     qboolean prone, crouched, reloading;
+    float reloadBlend, collisionBlend, reloadPoseBlend;
     if (cg.renderingThirdPerson || !cgs.tceWeaponWallAvoidance || !TCE_WeaponWallFirearm(weapon)) return;
     amount = cg.pmext.tceWeaponWallAmount;
     if (amount < 0.f) amount = 0.f;
@@ -1247,10 +1248,37 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
     crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
     reloading = cg.predictedPlayerState.weaponstate == WEAPON_RELOADING && amount > 0.f;
+    if (!cg.tceWeaponReloadCollisionStateKnown)
+    {
+        cg.tceWeaponReloadCollisionBlend = 0.f;
+        cg.tceWeaponReloadCollisionLastTime = cg.time;
+        cg.tceWeaponReloadCollisionStateKnown = qtrue;
+    }
+    else
+    {
+        int elapsed = cg.time - cg.tceWeaponReloadCollisionLastTime;
+        float step;
+        if (elapsed < 0) elapsed = 0;
+        if (elapsed > 50) elapsed = 50;
+        cg.tceWeaponReloadCollisionLastTime = cg.time;
+        step = (float)elapsed / 130.f;
+        if (reloading)
+        {
+            cg.tceWeaponReloadCollisionBlend += step;
+            if (cg.tceWeaponReloadCollisionBlend > 1.f) cg.tceWeaponReloadCollisionBlend = 1.f;
+        }
+        else
+        {
+            cg.tceWeaponReloadCollisionBlend -= step;
+            if (cg.tceWeaponReloadCollisionBlend < 0.f) cg.tceWeaponReloadCollisionBlend = 0.f;
+        }
+    }
+    reloadBlend = cg.tceWeaponReloadCollisionBlend;
     rotationOffset = NULL;
     rotationOffsetAngle = NULL;
     reloadOffset = NULL;
-    hasRotationOffset = hasRotationOffsetAngle = hasReloadOffset = qfalse;
+    reloadOffsetAngle = NULL;
+    hasRotationOffset = hasRotationOffsetAngle = hasReloadOffset = hasReloadOffsetAngle = qfalse;
     if (media)
     {
         if (prone)
@@ -1258,65 +1286,121 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
             rotationOffset = &media->proneRotationCollisionOffset;
             rotationOffsetAngle = &media->proneRotationCollisionOffsetAngle;
             reloadOffset = &media->proneCollisionReloadOffset;
+            reloadOffsetAngle = &media->proneCollisionReloadOffsetAngle;
             hasRotationOffset = media->hasProneRotationCollisionOffset;
             hasRotationOffsetAngle = media->hasProneRotationCollisionOffsetAngle;
             hasReloadOffset = media->hasProneCollisionReloadOffset;
+            hasReloadOffsetAngle = media->hasProneCollisionReloadOffsetAngle;
         }
         else if (crouched)
         {
             rotationOffset = &media->crouchRotationCollisionOffset;
             rotationOffsetAngle = &media->crouchRotationCollisionOffsetAngle;
             reloadOffset = &media->crouchCollisionReloadOffset;
+            reloadOffsetAngle = &media->crouchCollisionReloadOffsetAngle;
             hasRotationOffset = media->hasCrouchRotationCollisionOffset;
             hasRotationOffsetAngle = media->hasCrouchRotationCollisionOffsetAngle;
             hasReloadOffset = media->hasCrouchCollisionReloadOffset;
+            hasReloadOffsetAngle = media->hasCrouchCollisionReloadOffsetAngle;
         }
         else
         {
             rotationOffset = &media->standRotationCollisionOffset;
             rotationOffsetAngle = &media->standRotationCollisionOffsetAngle;
             reloadOffset = &media->standCollisionReloadOffset;
+            reloadOffsetAngle = &media->standCollisionReloadOffsetAngle;
             hasRotationOffset = media->hasStandRotationCollisionOffset;
             hasRotationOffsetAngle = media->hasStandRotationCollisionOffsetAngle;
             hasReloadOffset = media->hasStandCollisionReloadOffset;
+            hasReloadOffsetAngle = media->hasStandCollisionReloadOffsetAngle;
         }
     }
+    reloadPoseBlend = (hasReloadOffset || hasReloadOffsetAngle) ? reloadBlend : 0.f;
+    collisionBlend = amount * (1.f - reloadPoseBlend);
     if (hasRotationOffsetAngle)
     {
         int i;
-        for (i = 0; i < 3; ++i) angles[i] += (*rotationOffsetAngle)[i] * amount;
+        for (i = 0; i < 3; ++i) angles[i] += (*rotationOffsetAngle)[i] * collisionBlend;
+    }
+    if (hasReloadOffsetAngle)
+    {
+        int i;
+        for (i = 0; i < 3; ++i) angles[i] += (*reloadOffsetAngle)[i] * reloadPoseBlend;
     }
     if (prone)
     {
         angles[YAW] += cg.pmext.tceWeaponWallProneYaw;
-        if (reloading && hasReloadOffset) VectorMA(origin, amount, *reloadOffset, origin);
-        else if (hasRotationOffset) VectorMA(origin, amount, *rotationOffset, origin);
+        if (hasReloadOffset) VectorMA(origin, reloadPoseBlend, *reloadOffset, origin);
+        if (hasRotationOffset) VectorMA(origin, collisionBlend, *rotationOffset, origin);
         return;
     }
     AngleVectors(cg.predictedPlayerState.viewangles, forward, right, up);
     angles[PITCH] = TCE_WeaponWallAimPitch(angles[PITCH],
         TCE_WeaponWallPosturePitch(cg.predictedPlayerState.eFlags,cg.predictedPlayerState.pm_flags,
-            TCE_WeaponWallPitch(cgs.tceWeaponWallAvoidance, weapon, amount)));
-    if (reloading && hasReloadOffset)
-    {
-        VectorMA(origin, amount, *reloadOffset, origin);
-        return;
-    }
+            TCE_WeaponWallPitch(cgs.tceWeaponWallAvoidance, weapon, collisionBlend)));
     if (hasRotationOffset)
     {
-        VectorMA(origin, amount, *rotationOffset, origin);
+        VectorMA(origin, collisionBlend, *rotationOffset, origin);
+    }
+    if (hasReloadOffset)
+    {
+        VectorMA(origin, reloadPoseBlend, *reloadOffset, origin);
+    }
+    if (hasRotationOffset || (reloadPoseBlend > 0.f && hasReloadOffset))
+    {
         return;
     }
-    if((cg.predictedPlayerState.pm_flags&PMF_DUCKED) && amount>0.f && TCE_WeaponWallFirearm(weapon)) {
-        float blend=amount*2.f;if(blend>1.f)blend=1.f;
+    if((cg.predictedPlayerState.pm_flags&PMF_DUCKED) && collisionBlend>0.f && TCE_WeaponWallFirearm(weapon)) {
+        float blend=collisionBlend*2.f;if(blend>1.f)blend=1.f;
         /* High-ready view model: keep open sleeve ends below the camera and
          * move the raised rifle out of the center of the aiming view. */
         VectorMA(origin,10.f*blend,forward,origin);
         VectorMA(origin,8.f*blend,right,origin);
         VectorMA(origin,-35.f*blend,up,origin);return;
     }
-    VectorMA(origin, -6.f * amount, forward, origin);
-    VectorMA(origin, -4.f * amount, up, origin);
+    VectorMA(origin, -6.f * collisionBlend, forward, origin);
+    VectorMA(origin, -4.f * collisionBlend, up, origin);
+}
+
+static float CG_TCEWeaponWallViewScale(int weapon)
+{
+	const tce_weaponInfo_t *media;
+	float amount, scale;
+	qboolean prone, crouched, hasReloadPose;
+	if (cg.renderingThirdPerson || !cgs.tceWeaponWallAvoidance ||
+	    !TCE_WeaponWallFirearm(weapon) || weapon < 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		return 1.f;
+	}
+	media = &tce_cg_weapons[weapon];
+	prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
+	crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
+	if (prone)
+	{
+		scale = media->proneCollisionScale;
+		hasReloadPose = media->hasProneCollisionReloadOffset ||
+		                media->hasProneCollisionReloadOffsetAngle;
+	}
+	else if (crouched)
+	{
+		scale = media->crouchCollisionScale;
+		hasReloadPose = media->hasCrouchCollisionReloadOffset ||
+		                media->hasCrouchCollisionReloadOffsetAngle;
+	}
+	else
+	{
+		scale = media->standCollisionScale;
+		hasReloadPose = media->hasStandCollisionReloadOffset ||
+		                media->hasStandCollisionReloadOffsetAngle;
+	}
+	amount = cg.pmext.tceWeaponWallAmount;
+	if (amount < 0.f) amount = 0.f;
+	if (amount > 1.f) amount = 1.f;
+	if (hasReloadPose)
+	{
+		amount *= 1.f - cg.tceWeaponReloadCollisionBlend;
+	}
+	return 1.f + (scale - 1.f) * amount;
 }
 
 static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
@@ -1636,21 +1720,6 @@ static float CG_WeaponSmokeAlpha(int elapsed, float reciprocal)
 }
 #endif
 
-static void CG_TCEWorldWallWeaponAxis(refEntity_t *gun, const centity_t *cent)
-{
-    vec3_t angles,scale; int i;
-    if (!cgs.tceWeaponWallAvoidance || cent->tceWeaponWallPitch==0.f) return;
-    for (i=0;i<3;++i) scale[i]=VectorLength(gun->axis[i]);
-    AxisToAngles(gun->axis,angles);
-    if(cent->currentState.eFlags&EF_PRONE) {
-        angles[PITCH]=cent->lerpAngles[PITCH];angles[YAW]=cent->lerpAngles[YAW]+cent->tceWeaponWallPitch;
-    } else {
-        angles[PITCH]=TCE_WeaponWallAimPitch(cent->lerpAngles[PITCH],cent->tceWeaponWallPitch);
-        angles[YAW]=cent->lerpAngles[YAW];
-    }
-    AnglesToAxis(angles,gun->axis);
-    for (i=0;i<3;++i) VectorScale(gun->axis[i],scale[i],gun->axis[i]);
-}
 void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 {
 	refEntity_t tceBrassParent;
@@ -1940,8 +2009,6 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		trap_R_AddRefEntityToScene(&collisionModel);
 	}
 
-	if (!ps) CG_TCEWorldWallWeaponAxis(&gun,cent);
-
 /*	playerScaled = (qboolean)(cgs.clientinfo[ cent->currentState.clientNum ].playermodelScale[0] != 0);
 	if(!ps && playerScaled) {	// don't "un-scale" weap up in 1st person
 		for(i=0;i<3;i++) {	// scale weapon back up so it doesn't pick up the adjusted scale of the character models.
@@ -2192,7 +2259,6 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	{
 		// add to other hand as well
 		CG_PositionEntityOnTag(&gun, parent, "tag_weapon2", 0, NULL);
-		if (!ps) CG_TCEWorldWallWeaponAxis(&gun,cent);
 		CG_AddWeaponWithPowerups(&gun, cent->currentState.powerups, ps, cent);
 	}
 
@@ -2822,6 +2888,154 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	}
 }
 
+enum
+{
+	TCE_WEAPON_CONTACT_METAL,
+	TCE_WEAPON_CONTACT_WOOD,
+	TCE_WEAPON_CONTACT_GLASS,
+	TCE_WEAPON_CONTACT_CONCRETE
+};
+
+enum
+{
+	TCE_WEAPON_CONTACT_SLOW,
+	TCE_WEAPON_CONTACT_FAST
+};
+
+static int CG_TCEWeaponContactMaterial(int surfaceFlags)
+{
+	if (surfaceFlags & SURF_METAL) return TCE_WEAPON_CONTACT_METAL;
+	if (surfaceFlags & SURF_WOOD) return TCE_WEAPON_CONTACT_WOOD;
+	if (surfaceFlags & SURF_GLASS) return TCE_WEAPON_CONTACT_GLASS;
+	return TCE_WEAPON_CONTACT_CONCRETE;
+}
+
+static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
+{
+	trace_t trace;
+	vec3_t forward, right, up, start, end;
+	float reach, distance, closingSpeed = 0.f, step;
+	int material, sample, elapsed, i;
+	sfxHandle_t sound = 0;
+	qboolean contact, wasContact, fastStrike = qfalse, applyStrike = qfalse;
+
+	if (!ps || ps != &cg.predictedPlayerState || !cg.snap ||
+	    !TCE_WeaponWallFirearm(ps->weapon))
+	{
+		return;
+	}
+	reach = BG_GetMD3CollisionReach(ps->weapon);
+	if (!(reach > 0.f))
+	{
+		return;
+	}
+	AngleVectors(angles, forward, right, up);
+	VectorCopy(cg.refdef.vieworg, start);
+	VectorMA(start, 6.f, right, start);
+	VectorMA(start, -2.f, up, start);
+	VectorMA(start, reach, forward, end);
+	CG_Trace(&trace, start, vec3_origin, vec3_origin, end,
+	         ps->clientNum, MASK_SHOT);
+	contact = !trace.startsolid && !trace.allsolid && trace.fraction < 1.f;
+	if (contact && trace.entityNum >= 0 && trace.entityNum < cgs.maxclients)
+	{
+		contact = qfalse;
+	}
+	distance = contact ? reach * trace.fraction : reach;
+	if (!cg.tceWeaponContactInitialized)
+	{
+		cg.tceWeaponContactMaterial = -1;
+		cg.tceWeaponContactDistance = reach;
+		cg.tceWeaponContactLastTime = cg.time;
+		cg.tceWeaponContactInitialized = qtrue;
+	}
+	elapsed = cg.time - cg.tceWeaponContactLastTime;
+	if (elapsed < 0) elapsed = 0;
+	if (elapsed > 50) elapsed = 50;
+	cg.tceWeaponContactLastTime = cg.time;
+	step = (float)elapsed * .001f;
+	wasContact = cg.tceWeaponContactMaterial >= 0;
+	if (contact && step > 0.f)
+	{
+		closingSpeed = (cg.tceWeaponContactDistance - distance) / step;
+		if (closingSpeed < 0.f) closingSpeed = 0.f;
+	}
+	if (contact)
+	{
+		float velocitySpeed = -DotProduct(ps->velocity, trace.plane.normal);
+		if (velocitySpeed > closingSpeed) closingSpeed = velocitySpeed;
+	}
+	material = contact ? CG_TCEWeaponContactMaterial(trace.surfaceFlags) : -1;
+	if (contact)
+	{
+		qboolean entered = !wasContact || material != cg.tceWeaponContactMaterial;
+		fastStrike = closingSpeed >= 180.f;
+		if (fastStrike)
+		{
+			if (!cg.tceWeaponContactLastStrikeTime ||
+			    cg.time - cg.tceWeaponContactLastStrikeTime >= 220)
+			{
+				sample = TCE_WEAPON_CONTACT_FAST;
+				cg.tceWeaponContactLastStrikeTime = cg.time;
+				applyStrike = qtrue;
+			}
+			else
+			{
+				sample = -1;
+			}
+		}
+		else if (entered || !cg.tceWeaponContactLastSoundTime ||
+		         cg.time - cg.tceWeaponContactLastSoundTime >= 500)
+		{
+			sample = TCE_WEAPON_CONTACT_SLOW;
+		}
+		else
+		{
+			sample = -1;
+		}
+		if (sample >= 0)
+		{
+			sound = cgs.media.tceWeaponContact[material][sample];
+			cg.tceWeaponContactLastSoundTime = cg.time;
+			if (sound)
+			{
+				trap_S_StartSound(trace.endpos, ENTITYNUM_WORLD, CHAN_AUTO, sound);
+			}
+		}
+		if (applyStrike)
+		{
+			float side = DotProduct(trace.plane.normal, right);
+			float vertical = DotProduct(trace.plane.normal, up);
+			cg.tceWeaponContactSpringVelocity[YAW] += side * 55.f;
+			cg.tceWeaponContactSpringVelocity[ROLL] += -side * 75.f + vertical * 55.f;
+		}
+	}
+	cg.tceWeaponContactMaterial = material;
+	cg.tceWeaponContactDistance = distance;
+	if (step > 0.f)
+	{
+		const float omega = 20.f;
+		const float decay = expf(-omega * step);
+		for (i = 0; i < 3; ++i)
+		{
+			float displacement = cg.tceWeaponContactSpring[i];
+			float coefficient = cg.tceWeaponContactSpringVelocity[i] +
+			                    omega * displacement;
+			cg.tceWeaponContactSpring[i] =
+				(displacement + coefficient * step) * decay;
+			cg.tceWeaponContactSpringVelocity[i] =
+				(cg.tceWeaponContactSpringVelocity[i] -
+				 omega * coefficient * step) * decay;
+		}
+	}
+	if (cg.tceWeaponContactSpring[YAW] > 4.f) cg.tceWeaponContactSpring[YAW] = 4.f;
+	if (cg.tceWeaponContactSpring[YAW] < -4.f) cg.tceWeaponContactSpring[YAW] = -4.f;
+	if (cg.tceWeaponContactSpring[ROLL] > 4.f) cg.tceWeaponContactSpring[ROLL] = 4.f;
+	if (cg.tceWeaponContactSpring[ROLL] < -4.f) cg.tceWeaponContactSpring[ROLL] = -4.f;
+	angles[YAW] += cg.tceWeaponContactSpring[YAW];
+	angles[ROLL] += cg.tceWeaponContactSpring[ROLL];
+}
+
 /*
 ==============
 CG_AddViewWeapon
@@ -3054,6 +3268,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 
 		// set up gun position
 		CG_CalculateWeaponPosition(hand.origin, angles);
+		CG_TCEWeaponContactFeedback(ps, angles);
 
 		gunoff[0] = cg_gun_x.value + 3.f;
 		gunoff[1] = cg_gun_y.value;
@@ -3062,6 +3277,14 @@ void CG_AddViewWeapon(playerState_t *ps)
 //----(SA)	removed
 
 		AnglesToAxis(angles, hand.axis);
+		{
+			int axis;
+			float scale = CG_TCEWeaponWallViewScale(ps->weapon);
+			for (axis = 0; axis < 3; ++axis)
+			{
+				VectorScale(hand.axis[axis], scale, hand.axis[axis]);
+			}
+		}
 		{
 			int component;
 			for (component = 0; component < 3; ++component)
