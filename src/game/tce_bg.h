@@ -80,7 +80,7 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition);
 int BG_InitializeWeaponDef(tce_weaponDef_t *definition);
 void BG_InitializeWeaponCollisionBounds(void);
-int BG_GetMD3CollisionBounds(int weapon, vec3_t mins, vec3_t maxs);
+int BG_GetMD3CollisionBounds(int weapon, float *mins, float *maxs);
 float BG_GetMD3CollisionReach(int weapon);
 
 int BG_WolfClassToTCE(int playerClass);
