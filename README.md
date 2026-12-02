@@ -14,3 +14,7 @@ Originally Created and Developed by
 * **TCE2 Open-Source Codebase:**    
 Built upon reconstruction by **jay1110**  
  https://github.com/jay1110/true-combat
+
+
+* **Forum post on TrueCombatElite.com**   
+http://www.truecombatelite.com/forums/viewtopic.php?f=4&t=3262&p=33867#p33867
