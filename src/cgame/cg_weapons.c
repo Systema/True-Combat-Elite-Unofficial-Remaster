@@ -1751,7 +1751,6 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	isPlayer = (qboolean)(cent->currentState.clientNum == cg.snap->ps.clientNum);
 
 	weaponNum = cent->currentState.weapon;
-	if (!ps && TCE_WeaponWallFirearm(weaponNum) && TCE_WeaponWallActiveStow(cgs.tceWeaponWallAvoidance,cent->currentState.eFlags,cent->tceWeaponWallPitch)) return;
 
 	if (ps && cg.cameraMode)
 	{
@@ -2913,11 +2912,14 @@ static int CG_TCEWeaponContactMaterial(int surfaceFlags)
 static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 {
 	trace_t trace;
-	vec3_t forward, right, up, start, end;
-	float reach, distance, closingSpeed = 0.f, step;
+	vec3_t right, up, aimAngles, aimForward;
+	float reach, radius, distance, closingSpeed = 0.f, step, wallAmount;
 	int material, sample, elapsed, i;
 	sfxHandle_t sound = 0;
+	int hitFound;
 	qboolean contact, wasContact, fastStrike = qfalse, applyStrike = qfalse;
+	static vec3_t previousAimForward;
+	static qboolean previousAimValid;
 
 	if (!ps || ps != &cg.predictedPlayerState || !cg.snap ||
 	    !TCE_WeaponWallFirearm(ps->weapon))
@@ -2925,29 +2927,56 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 		return;
 	}
 	reach = BG_GetMD3CollisionReach(ps->weapon);
+	if (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4)
+	{
+		reach *= BG_GetMD3AdsCollisionScale(ps->weapon);
+	}
 	if (!(reach > 0.f))
 	{
 		return;
 	}
-	AngleVectors(angles, forward, right, up);
-	VectorCopy(cg.refdef.vieworg, start);
-	VectorMA(start, 6.f, right, start);
-	VectorMA(start, -2.f, up, start);
-	VectorMA(start, reach, forward, end);
-	CG_Trace(&trace, start, vec3_origin, vec3_origin, end,
-	         ps->clientNum, MASK_SHOT);
-	contact = !trace.startsolid && !trace.allsolid && trace.fraction < 1.f;
+	radius = BG_GetMD3CollisionRadius(ps->weapon);
+	if (!(radius > 0.f))
+	{
+		radius = 1.5f;
+	}
+	if (radius >= reach)
+	{
+		reach *= .5f;
+	}
+	else
+	{
+		reach -= radius;
+	}
+	if (cg.refdef_current)
+	{
+		vectoangles(cg.refdef_current->viewaxis[0], aimAngles);
+	}
+	else
+	{
+		VectorCopy(ps->viewangles, aimAngles);
+	}
+	aimAngles[ROLL] = 0.f;
+	wallAmount = TCE_WeaponWallTraceFan(ps, aimAngles,
+	                                    0,
+	                                    CG_Trace, &trace, &distance, &hitFound);
+	contact = hitFound && wallAmount > 0.f;
 	if (contact && trace.entityNum >= 0 && trace.entityNum < cgs.maxclients)
 	{
 		contact = qfalse;
 	}
-	distance = contact ? reach * trace.fraction : reach;
+	if (!contact)
+	{
+		distance = reach;
+	}
+	AngleVectors(aimAngles, aimForward, right, up);
 	if (!cg.tceWeaponContactInitialized)
 	{
 		cg.tceWeaponContactMaterial = -1;
 		cg.tceWeaponContactDistance = reach;
 		cg.tceWeaponContactLastTime = cg.time;
 		cg.tceWeaponContactInitialized = qtrue;
+		previousAimValid = qfalse;
 	}
 	elapsed = cg.time - cg.tceWeaponContactLastTime;
 	if (elapsed < 0) elapsed = 0;
@@ -2964,11 +2993,25 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 	{
 		float velocitySpeed = -DotProduct(ps->velocity, trace.plane.normal);
 		if (velocitySpeed > closingSpeed) closingSpeed = velocitySpeed;
+		if (previousAimValid && step > 0.f)
+		{
+			vec3_t aimVelocity;
+			VectorSubtract(aimForward, previousAimForward, aimVelocity);
+			VectorScale(aimVelocity, reach / step, aimVelocity);
+			velocitySpeed = -DotProduct(aimVelocity, trace.plane.normal);
+			if (velocitySpeed > closingSpeed) closingSpeed = velocitySpeed;
+		}
 	}
+	VectorCopy(aimForward, previousAimForward);
+	previousAimValid = qtrue;
 	material = contact ? CG_TCEWeaponContactMaterial(trace.surfaceFlags) : -1;
 	if (contact)
 	{
 		qboolean entered = !wasContact || material != cg.tceWeaponContactMaterial;
+		if (entered)
+		{
+			applyStrike = qtrue;
+		}
 		fastStrike = closingSpeed >= 180.f;
 		if (fastStrike)
 		{
@@ -2988,6 +3031,7 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 		         cg.time - cg.tceWeaponContactLastSoundTime >= 500)
 		{
 			sample = TCE_WEAPON_CONTACT_SLOW;
+			applyStrike = entered;
 		}
 		else
 		{
@@ -3004,10 +3048,14 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 		}
 		if (applyStrike)
 		{
+			float impulse = fastStrike ? 1.f : .35f;
 			float side = DotProduct(trace.plane.normal, right);
 			float vertical = DotProduct(trace.plane.normal, up);
-			cg.tceWeaponContactSpringVelocity[YAW] += side * 55.f;
-			cg.tceWeaponContactSpringVelocity[ROLL] += -side * 75.f + vertical * 55.f;
+			cg.tceWeaponContactSpringVelocity[YAW] += side * 55.f * impulse;
+			cg.tceWeaponContactSpringVelocity[ROLL] +=
+				(-side * 75.f + vertical * 55.f) * impulse;
+			cg.tceWeaponContactSpringVelocity[PITCH] -=
+				vertical * 55.f * impulse;
 		}
 	}
 	cg.tceWeaponContactMaterial = material;
@@ -3032,8 +3080,11 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 	if (cg.tceWeaponContactSpring[YAW] < -4.f) cg.tceWeaponContactSpring[YAW] = -4.f;
 	if (cg.tceWeaponContactSpring[ROLL] > 4.f) cg.tceWeaponContactSpring[ROLL] = 4.f;
 	if (cg.tceWeaponContactSpring[ROLL] < -4.f) cg.tceWeaponContactSpring[ROLL] = -4.f;
+	if (cg.tceWeaponContactSpring[PITCH] > 4.f) cg.tceWeaponContactSpring[PITCH] = 4.f;
+	if (cg.tceWeaponContactSpring[PITCH] < -4.f) cg.tceWeaponContactSpring[PITCH] = -4.f;
 	angles[YAW] += cg.tceWeaponContactSpring[YAW];
 	angles[ROLL] += cg.tceWeaponContactSpring[ROLL];
+	angles[PITCH] += cg.tceWeaponContactSpring[PITCH];
 }
 
 /*
@@ -3051,7 +3102,6 @@ void CG_AddViewWeapon(playerState_t *ps)
 	weaponInfo_t *weapon;
 	/* Portal capture is a native adapter cache; clear before every view pass. */
 	cg.tcePortalScopeEntity.hModel = 0;
-    if (TCE_WeaponWallFirearm(ps->weapon) && TCE_WeaponWallActiveStow(cgs.tceWeaponWallAvoidance,ps->eFlags,TCE_WeaponWallPosePitch(ps->eFlags,ps->stats[15]))) return;
 
 	if (ps->persistant[PERS_TEAM] == TEAM_SPECTATOR)
 	{

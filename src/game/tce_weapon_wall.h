@@ -3,42 +3,91 @@
 #define TCE_WEAPON_WALL_H
 #include "tce_bg.h"
 #include "tce_weapon_wall_state.h"
+static float TCE_WeaponWallTraceFan(const playerState_t *ps, const vec3_t aimAngles,
+    int leanMode,
+    void (*trace)(trace_t *, const vec3_t, const vec3_t, const vec3_t,
+                  const vec3_t, int, int),
+    trace_t *winningHit, float *winningDistance, int *hitFound)
+{
+    static const float yawOffsets[5] = { 0.f, -14.f, 14.f, 0.f, 0.f };
+    static const float pitchOffsets[5] = { 0.f, 0.f, 0.f, 12.f, -12.f };
+    static const float probeWeights[5] = { 1.f, .85f, .85f, .85f, .85f };
+    trace_t hit;
+    vec3_t start, end, angles, forward, right, mins, maxs;
+    float reach, radius, lean, bestAmount = 0.f, bestDistance = 0.f;
+    int probe, found = 0;
+
+    if (!TCE_WeaponWallFirearm(ps->weapon))
+    {
+        if (hitFound) *hitFound = 0;
+        if (winningDistance) *winningDistance = 0.f;
+        return 0.f;
+    }
+    reach = BG_GetMD3CollisionReach(ps->weapon);
+    radius = BG_GetMD3CollisionRadius(ps->weapon);
+    if (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4)
+        reach *= BG_GetMD3AdsCollisionScale(ps->weapon);
+    if (!(reach > 0.f))
+    {
+        if (hitFound) *hitFound = 0;
+        if (winningDistance) *winningDistance = 0.f;
+        return 0.f;
+    }
+    if (!(radius > 0.f))
+        radius = 1.5f;
+    if (radius >= reach)
+        radius = reach * .5f;
+    reach -= radius;
+    mins[0] = mins[1] = mins[2] = -radius;
+    maxs[0] = maxs[1] = maxs[2] = radius;
+
+    VectorCopy(aimAngles ? aimAngles : ps->viewangles, angles);
+    lean = ps->leanf;
+    if (leanMode) lean /= lean < 0.f ? 3.3f : 1.8f;
+    angles[ROLL] += leanMode ? lean : lean * .5f;
+    AngleVectors(angles, forward, right, NULL);
+    VectorCopy(ps->origin, start);
+    start[2] += ps->viewheight;
+    VectorMA(start, lean, right, start);
+
+    for (probe = 0; probe < 5; ++probe)
+    {
+        float amount, distance;
+        VectorCopy(angles, end);
+        end[YAW] += yawOffsets[probe];
+        end[PITCH] += pitchOffsets[probe];
+        AngleVectors(end, forward, NULL, NULL);
+        VectorMA(start, reach, forward, end);
+        trace(&hit, start, mins, maxs, end, ps->clientNum, MASK_SHOT);
+        if (hit.plane.normal[2] > .65f ||
+            (!hit.startsolid && !hit.allsolid && hit.fraction >= 1.f))
+        {
+            continue;
+        }
+        distance = hit.startsolid || hit.allsolid ? 0.f : reach * hit.fraction;
+        amount = distance <= 0.f ? 1.f :
+                 (1.f - hit.fraction) * probeWeights[probe];
+        if (amount > bestAmount)
+        {
+            bestAmount = amount;
+            bestDistance = distance;
+            found = 1;
+            if (winningHit)
+                *winningHit = hit;
+        }
+    }
+    if (winningDistance) *winningDistance = found ? bestDistance : reach;
+    if (hitFound) *hitFound = found;
+    return bestAmount;
+}
+
 static float TCE_WeaponWallFraction(const playerState_t *ps, int leanMode,
     void (*trace)(trace_t *, const vec3_t, const vec3_t, const vec3_t,
                   const vec3_t, int, int))
 {
-    trace_t hit;
-    vec3_t start, end, forward, right;
-    vec3_t mins = { -2, -2, -2 }, maxs = { 2, 2, 2 };
-    if (!TCE_WeaponWallFirearm(ps->weapon))
-        return 1.f;
-    {
-        vec3_t angles; float lean=ps->leanf, fraction=1.f;
-        float reach=BG_GetMD3CollisionReach(ps->weapon); int probe;
-        VectorCopy(ps->viewangles,angles);
-        if (leanMode) lean /= lean<0.f ? 3.3f : 1.8f;
-        angles[ROLL] += leanMode ? lean : lean*.5f;
-        AngleVectors(angles,forward,right,NULL);
-        for (probe=0;probe<3;++probe) {
-            VectorCopy(ps->origin,start);start[2]+=ps->viewheight;
-            VectorMA(start,lean,right,start);
-            if (probe) {
-                if (!(ps->eFlags&EF_PRONE)) start[2]-=probe==1?10.f:18.f;
-                VectorMA(start,probe==1?6.f:8.f,right,start);
-            }
-            VectorMA(start,reach,forward,end);
-            trace(&hit,start,mins,maxs,end,ps->clientNum,MASK_SOLID);
-            /* Ground is not a wall; a prone view must not holster merely
-             * because its low shoulder probe touches the floor. */
-            if (!hit.startsolid && !hit.allsolid && hit.fraction<1.f && hit.plane.normal[2]>.65f) continue;
-            if (hit.startsolid || hit.allsolid) fraction=0.f;
-            else if (hit.fraction<fraction) fraction=hit.fraction;
-        }
-        return fraction;
-    }
+    return 1.f - TCE_WeaponWallTraceFan(ps, NULL, leanMode, trace, NULL, NULL, NULL);
 }
-/* Search the shortest clear side direction. Reuse the previous side to avoid
- * left/right chatter at a symmetric corner. A crawling weapon is back-mounted. */
+/* Search fine-grained side clearance and reuse the previous side at corners. */
 static float TCE_WeaponWallProneTarget(const playerState_t *ps,float previous,float *anchor,int *selectedSide,
     void (*trace)(trace_t *,const vec3_t,const vec3_t,const vec3_t,const vec3_t,int,int))
 {
@@ -49,7 +98,7 @@ static float TCE_WeaponWallProneTarget(const playerState_t *ps,float previous,fl
     VectorCopy(ps->origin,start);start[2]+=12.f;
     VectorCopy(ps->viewangles,angles);angles[PITCH]=0.f;
     AngleVectors(angles,forward,NULL,NULL);VectorMA(start,24.f,forward,start);
-    for(angle=0;angle<=70;angle+=10) for(side=0;side<(angle?2:1);++side) {
+    for(angle=0;angle<=70;angle+=2) for(side=0;side<(angle?2:1);++side) {
         float yaw=angle*(side?-1.f:1.f);
         if(angle && choices[side]!=78.f)continue;
         VectorCopy(ps->viewangles,angles);angles[YAW]+=yaw;

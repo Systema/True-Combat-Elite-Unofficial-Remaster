@@ -2280,91 +2280,58 @@ void CG_CalcEntityVisibility(centity_t *cent)
 static animation_t *CG_TCEWallPoseAnimation(const animModelInfo_t *model,
                                             const char *stance,
                                             const char *pose,
-                                            const char *weaponType)
+                                            const char *const *weaponTypes)
 {
 	char name[MAX_QPATH];
-	int i;
-	if (!model || !stance || !pose || !weaponType)
+	int i, type;
+	if (!model || !stance || !pose || !weaponTypes)
 	{
 		return NULL;
 	}
-	Com_sprintf(name, sizeof(name), "tce_wall_%s_%s_%s", stance, pose, weaponType);
-	for (i = 0; i < model->numAnimations && i < MAX_MODEL_ANIMATIONS; ++i)
+	for (type = 0; weaponTypes[type]; ++type)
 	{
-		animation_t *animation = model->animations[i];
-		if (animation && animation->numFrames > 0 && animation->mdxFile &&
-		    !Q_stricmp(animation->name, name))
+		if (!Q_stricmp(stance, "prone"))
 		{
-			return animation;
+			Com_sprintf(name, sizeof(name), "tce_wall_prone_%s",
+			            weaponTypes[type]);
+		}
+		else
+		{
+			Com_sprintf(name, sizeof(name), "tce_wall_%s_%s_%s", stance,
+			            pose, weaponTypes[type]);
+		}
+		for (i = 0; i < model->numAnimations && i < MAX_MODEL_ANIMATIONS; ++i)
+		{
+			animation_t *animation = model->animations[i];
+			if (animation && animation->numFrames > 0 && animation->mdxFile &&
+			    !Q_stricmp(animation->name, name))
+			{
+				return animation;
+			}
 		}
 	}
 	return NULL;
 }
 
-static qboolean CG_TCEPlayerIsReloading(const centity_t *cent)
-{
-	int torsoAnimation;
-	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
-	{
-		return cg.predictedPlayerState.weaponstate == WEAPON_RELOADING;
-	}
-	torsoAnimation = cent->currentState.torsoAnim & ~ANIM_TOGGLEBIT;
-	return torsoAnimation >= TORSO_RELOAD1 && torsoAnimation <= TORSO_RELOAD4;
-}
-
 void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
                           centity_t *cent, float wallAmount)
 {
-	static const char *weaponTypes[NUM_ANIM_WEAPTYPES] =
-		{ "machinegun", "pistols", "two_handed_weapons", "akimbo" };
-	const char *stance, *pose, *weaponType;
+	static const char *const weaponTypes[NUM_ANIM_WEAPTYPES][3] =
+		{ { "machinegun", "machineguns", NULL },
+		  { "pistols", NULL, NULL },
+		  { "two_handed_weapons", NULL, NULL },
+		  { "akimbo", "akimbo_pistols", NULL } };
+	const char *stance, *pose;
 	animation_t *animation = NULL;
-	float blend, step;
+	float blend;
 	int type, torsoFrame;
-	qboolean reloading, ads;
+	qboolean ads;
 
 	if (!character || !character->animModelInfo || !cent)
 	{
 		return;
 	}
-	reloading = CG_TCEPlayerIsReloading(cent);
-	if (!cent->tceWeaponWallReloadStateKnown)
-	{
-		cent->tceWeaponWallReloadBlend = 1.f;
-		cent->tceWeaponWallReloadLastTime = cg.time;
-		cent->tceWeaponWallReloadStateKnown = qtrue;
-	}
-	else
-	{
-		int elapsed = cg.time - cent->tceWeaponWallReloadLastTime;
-		if (elapsed < 0)
-		{
-			elapsed = 0;
-		}
-		if (elapsed > 50)
-		{
-			elapsed = 50;
-		}
-		cent->tceWeaponWallReloadLastTime = cg.time;
-		step = (float)elapsed / 130.f;
-		if (reloading)
-		{
-			cent->tceWeaponWallReloadBlend -= step;
-			if (cent->tceWeaponWallReloadBlend < 0.f)
-			{
-				cent->tceWeaponWallReloadBlend = 0.f;
-			}
-		}
-		else
-		{
-			cent->tceWeaponWallReloadBlend += step;
-			if (cent->tceWeaponWallReloadBlend > 1.f)
-			{
-				cent->tceWeaponWallReloadBlend = 1.f;
-			}
-		}
-	}
-	blend = wallAmount * cent->tceWeaponWallReloadBlend;
+	blend = wallAmount;
 	if (blend < 0.f)
 	{
 		blend = 0.f;
@@ -2383,7 +2350,6 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 	{
 		return;
 	}
-	weaponType = weaponTypes[type];
 	if (cent->currentState.eFlags & EF_PRONE)
 	{
 		stance = "prone";
@@ -2399,18 +2365,18 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 		}
 		pose = ads ? "ads" : "idle";
 		animation = CG_TCEWallPoseAnimation(character->animModelInfo,
-		                                    stance, pose, weaponType);
+		                                    stance, pose, weaponTypes[type]);
 		if (!animation && ads)
 		{
 			pose = "idle";
 			animation = CG_TCEWallPoseAnimation(character->animModelInfo,
-			                                    stance, pose, weaponType);
+			                                    stance, pose, weaponTypes[type]);
 		}
 	}
 	if (cent->currentState.eFlags & EF_PRONE)
 	{
 		animation = CG_TCEWallPoseAnimation(character->animModelInfo,
-		                                    stance, pose, weaponType);
+		                                    stance, pose, weaponTypes[type]);
 	}
 	if (!animation)
 	{
@@ -3068,23 +3034,6 @@ void CG_Player(centity_t *cent)
 		CG_PositionEntityOnTag(&acc, &body, "tag_weapon", 0, NULL);
 		CG_AddRefEntityWithPowerups(&acc, cent->currentState.powerups, ci->team, &cent->currentState, cent->fireRiseDir);
 	}
-
-    /* Keep the original prone torso; only move the blocked active weapon
-     * to the existing back attachment. No standing torso is mixed into prone. */
-    if (TCE_WeaponWallFirearm(cent->currentState.weapon) &&
-        TCE_WeaponWallActiveStow(cgs.tceWeaponWallAvoidance,cent->currentState.eFlags,cent->tceWeaponWallPitch)) {
-        refEntity_t mount,stowed;int w=cent->currentState.weapon;
-        CG_RegisterWeapon(w,qfalse);
-        memset(&mount,0,sizeof(mount));memset(&stowed,0,sizeof(stowed));
-        mount.hModel=cgs.media.tceBackWeaponTagModel;
-        CG_PositionEntityOnTag(&mount,&body,"tag_back",0,NULL);
-        stowed.hModel=tce_cg_weapons[w].weaponModel[W_TP_MODEL].model;
-        stowed.customSkin=tce_cg_weapons[w].weaponModel[W_TP_MODEL].skin[0];
-        stowed.renderfx=renderfx;VectorCopy(lightorigin,stowed.lightingOrigin);
-        CG_PositionEntityOnTag(&stowed,&mount,"tag_backweap",0,NULL);
-        if (cent->currentState.effect2Time) VectorMA(stowed.origin,5.f,stowed.axis[1],stowed.origin);
-        CG_AddRefEntityWithPowerups(&stowed,cent->currentState.powerups,ci->team,&cent->currentState,cent->fireRiseDir);
-    }
 
 	/* TC equipment: effect2Time is the identity-mapped back weapon ID.
 	 * Original weapon model address3484a640 is media+0x5c0: view0. */

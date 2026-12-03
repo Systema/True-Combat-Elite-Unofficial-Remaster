@@ -18,7 +18,7 @@ extern void trap_FS_FCloseFile(fileHandle_t file);
 typedef struct
 {
 	vec3_t mins, maxs;
-	float reach;
+	float reach, radius, adsCollisionScale;
 	qboolean boundsValid;
 } tce_weaponCollisionBounds_t;
 
@@ -106,7 +106,11 @@ static int TCE_BG_NextCollisionToken(char **cursor, char *token, size_t tokenSiz
 static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
                                                   char *modelName, size_t modelNameSize,
                                                   float *explicitReach,
-                                                  qboolean *hasExplicitReach)
+                                                  qboolean *hasExplicitReach,
+                                                  float *explicitRadius,
+                                                  qboolean *hasExplicitRadius,
+                                                  float *adsCollisionScale,
+                                                  qboolean *hasAdsCollisionScale)
 {
 	fileHandle_t file = 0;
 	int length, depth = 0;
@@ -131,6 +135,8 @@ static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
 	text[length] = '\0';
 	cursor = text;
 	*hasExplicitReach = qfalse;
+	*hasExplicitRadius = qfalse;
+	*hasAdsCollisionScale = qfalse;
 	while (TCE_BG_NextCollisionToken(&cursor, token, sizeof(token)))
 	{
 		if (!Q_stricmp(token, "thirdPerson") &&
@@ -161,6 +167,30 @@ static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
 					{
 						*explicitReach = (float)atof(value);
 						*hasExplicitReach = qtrue;
+					}
+				}
+				else if (depth == 1 && !Q_stricmp(token, "collisionRadius"))
+				{
+					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					{
+						float radius = (float)atof(value);
+						if (radius > 0.f && radius <= 128.f)
+						{
+							*explicitRadius = radius;
+							*hasExplicitRadius = qtrue;
+						}
+					}
+				}
+				else if (depth == 1 && !Q_stricmp(token, "adsCollisionScale"))
+				{
+					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					{
+						float scale = (float)atof(value);
+						if (scale > 0.f && scale <= 2.f)
+						{
+							*adsCollisionScale = scale;
+							*hasAdsCollisionScale = qtrue;
+						}
 					}
 				}
 			}
@@ -229,11 +259,15 @@ void BG_InitializeWeaponCollisionBounds(void)
 		tce_weaponCollisionBounds_t *cache = &tce_weaponCollisionBounds[weapon];
 		char config[MAX_QPATH], model[MAX_QPATH];
 		float explicitReach = 48.f;
-		qboolean hasExplicitReach = qfalse;
+		float explicitRadius = 1.5f, adsCollisionScale = .85f;
+		qboolean hasExplicitReach = qfalse, hasExplicitRadius = qfalse;
+		qboolean hasAdsCollisionScale = qfalse;
 		qboolean configLoaded;
 		const char *group;
 		memset(cache, 0, sizeof(*cache));
 		cache->reach = 48.f;
+		cache->radius = 1.5f;
+		cache->adsCollisionScale = .85f;
 		if (!gearDef.weaponFile[weapon][0])
 		{
 			continue;
@@ -243,16 +277,23 @@ void BG_InitializeWeaponCollisionBounds(void)
 		            group, gearDef.weaponFile[weapon]);
 		model[0] = '\0';
 		configLoaded = TCE_BG_ReadWeaponCollisionConfig(config, model, sizeof(model),
-		                                                &explicitReach, &hasExplicitReach);
+		                                                &explicitReach, &hasExplicitReach,
+		                                                &explicitRadius, &hasExplicitRadius,
+		                                                &adsCollisionScale, &hasAdsCollisionScale);
 		if ((!configLoaded || !model[0]) && Q_stricmp(group, "default"))
 		{
 			char fallbackModel[MAX_QPATH] = "";
 			float fallbackReach = 48.f;
-			qboolean fallbackHasReach = qfalse;
+			float fallbackRadius = 1.5f, fallbackAdsCollisionScale = .85f;
+			qboolean fallbackHasReach = qfalse, fallbackHasRadius = qfalse;
+			qboolean fallbackHasAdsCollisionScale = qfalse;
 			Com_sprintf(config, sizeof(config), "custom/default/weapons/%s.weap",
 			            gearDef.weaponFile[weapon]);
 			(void)TCE_BG_ReadWeaponCollisionConfig(config, fallbackModel, sizeof(fallbackModel),
-			                                       &fallbackReach, &fallbackHasReach);
+			                                       &fallbackReach, &fallbackHasReach,
+			                                       &fallbackRadius, &fallbackHasRadius,
+			                                       &fallbackAdsCollisionScale,
+			                                       &fallbackHasAdsCollisionScale);
 			if (!model[0] && fallbackModel[0])
 			{
 				Q_strncpyz(model, fallbackModel, sizeof(model));
@@ -262,10 +303,39 @@ void BG_InitializeWeaponCollisionBounds(void)
 				explicitReach = fallbackReach;
 				hasExplicitReach = qtrue;
 			}
+			if (!hasExplicitRadius && fallbackHasRadius)
+			{
+				explicitRadius = fallbackRadius;
+				hasExplicitRadius = qtrue;
+			}
+			if (!hasAdsCollisionScale && fallbackHasAdsCollisionScale)
+			{
+				adsCollisionScale = fallbackAdsCollisionScale;
+				hasAdsCollisionScale = qtrue;
+			}
 		}
 		if (model[0] && TCE_BG_ReadMD3Bounds(model, cache->mins, cache->maxs))
 		{
 			cache->boundsValid = qtrue;
+			if (!hasExplicitRadius)
+			{
+				float side = fabsf(cache->mins[1]);
+				float extent = fabsf(cache->maxs[1]);
+				if (extent > side) side = extent;
+				extent = fabsf(cache->mins[2]);
+				if (extent > side) side = extent;
+				extent = fabsf(cache->maxs[2]);
+				if (extent > side) side = extent;
+				cache->radius = side > 0.f ? side : 1.5f;
+			}
+		}
+		if (hasExplicitRadius)
+		{
+			cache->radius = explicitRadius;
+		}
+		if (hasAdsCollisionScale)
+		{
+			cache->adsCollisionScale = adsCollisionScale;
 		}
 		if (hasExplicitReach)
 		{
@@ -301,6 +371,20 @@ float BG_GetMD3CollisionReach(int weapon)
 	return tce_weaponCollisionBoundsInitialized &&
 	       weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
 	       tce_weaponCollisionBounds[weapon].reach : 48.f;
+}
+
+float BG_GetMD3CollisionRadius(int weapon)
+{
+	return tce_weaponCollisionBoundsInitialized &&
+	       weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
+	       tce_weaponCollisionBounds[weapon].radius : 1.5f;
+}
+
+float BG_GetMD3AdsCollisionScale(int weapon)
+{
+	return tce_weaponCollisionBoundsInitialized &&
+	       weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
+	       tce_weaponCollisionBounds[weapon].adsCollisionScale : .85f;
 }
 
 int TCE_BG_AnimWeaponType(int weapon)
