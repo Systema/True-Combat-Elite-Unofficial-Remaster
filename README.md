@@ -26,3 +26,7 @@ Built upon reconstruction by **jay1110**
 
 * **Forum post on TrueCombatElite.com**   
 http://www.truecombatelite.com/forums/viewtopic.php?f=4&t=3262&p=33867#p33867
+
+* **Elite Soldiers Discord**
+**Provided by Chuckie_NL**    
+https://discord.gg/VdSyWyyUT
