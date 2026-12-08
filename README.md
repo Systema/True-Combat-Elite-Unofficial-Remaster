@@ -10,8 +10,10 @@
 Originally Created and Developed by  
 **Team Terminator** and **Groovesix Studios**   
  http://truecombatelite.com
- <img width="353" height="112" alt="image" src="https://github.com/user-attachments/assets/3c890b4f-fffe-4990-a612-766e4450f716" />
-<img width="334" height="142" alt="image" src="https://github.com/user-attachments/assets/f2b1e4c8-463c-4a4a-96ed-766d0f8c3de0" />
+ <img width="353" height="112" alt="image" src="https://github.com/user-attachments/assets/3c890b4f-fffe-4990-a612-766e4450f716" />     
+<img width="334" height="142" alt="image" src="https://github.com/user-attachments/assets/f2b1e4c8-463c-4a4a-96ed-766d0f8c3de0" />     
+<img width="335" height="143" alt="image" src="https://github.com/user-attachments/assets/2278e55e-1e4f-4c59-b8c1-895896d21e21" />     
+
 
 
 **Credits include:**   
