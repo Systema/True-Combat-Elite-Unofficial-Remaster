@@ -892,7 +892,8 @@ typedef struct
 	float tceEyeProbeReset[2]; /* Original room sampler clears 340a4bd4/4bd8. */
 	int tceScopeBlocked, tcePortalScopeRendering;
 	refEntity_t tcePortalScopeEntity;
-	int tceStanceTime, tceWeaponDuckTime, tceProneTime;
+	int tceStanceTime, tceWeaponDuckTime, tceProneTime, tceDuckOffsetTime;
+	float tceDuckOffsetFrom, tceDuckOffsetTo;
 	int tceSwayTime;
 	vec3_t tcePriorForward;
 	float tceSwayHorizontal, tceSwayVertical, tceTacticalScale;
@@ -1396,7 +1397,8 @@ typedef struct
 	qhandle_t tceImpactFlare, tceImpactSnow, tceImpactSand, tceImpactGravel, tceImpactSoil;
 	qhandle_t tceLedgeHint, tceObjectiveLockedHint;
 	qhandle_t tceAmmoFrame, tceStaminaFrame;
-	qhandle_t tceMoveType[3], tceHealthMan[4];
+	qhandle_t tceMoveType[3], hudMovetypeStandDuck, hudMovetypeCrouchDuck;
+	qhandle_t tceHealthMan[4];
 	/* Original registrations with no current original read xrefs. */
 	qhandle_t tceDoNotShootShader, tce40mmBrassModel, tceSpriteFaceModel, tceStarShader;
 	qhandle_t tceLensFlare[2], tceCoronaFlare[4], tceCoronaCone[4];
@@ -3789,6 +3791,7 @@ extern vmCvar_t cg_r_fastsky;
 extern vmCvar_t cg_dynamicEye;
 extern vmCvar_t cg_aspectFovMode;
 extern vmCvar_t cg_freeAim;
+extern vmCvar_t cg_cqbIdleFreeaim;
 extern vmCvar_t cg_recording_showstatusline;
 
 #endif /* TCE_CG_LOCAL_H */

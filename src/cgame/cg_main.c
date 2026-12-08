@@ -339,6 +339,7 @@ vmCvar_t cg_r_fastsky;
 vmCvar_t cg_dynamicEye;
 vmCvar_t cg_aspectFovMode;
 vmCvar_t cg_freeAim;
+vmCvar_t cg_cqbIdleFreeaim;
 vmCvar_t cg_recording_showstatusline;
 
 #if defined(FEATURE_OMNIBOT) && defined(FEATURE_NAVSTUDIO)
@@ -609,6 +610,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_aspectFovMode,            "cg_aspectFovMode",            "1",     1                            },
 
 	{ &cg_freeAim,                  "cg_freeAim",                  "0",     3                            },
+	{ &cg_cqbIdleFreeaim,           "cg_cqbIdleFreeaim",           "0",     3                            },
 
 	{ &cg_recording_showstatusline, "cg_recording_showstatusline", "0",     0                            },
 
@@ -1742,6 +1744,8 @@ static void CG_RegisterGraphics(void)
 	cgs.media.tceMoveType[0] = trap_R_RegisterShaderNoMip("gfx/2d/hudMovetypeProne");
 	cgs.media.tceMoveType[1] = trap_R_RegisterShaderNoMip("gfx/2d/hudMovetypeCrouch");
 	cgs.media.tceMoveType[2] = trap_R_RegisterShaderNoMip("gfx/2d/hudMovetypeStand");
+	cgs.media.hudMovetypeStandDuck = trap_R_RegisterShaderNoMip("gfx/2d/hudMovetypeStandDuck");
+	cgs.media.hudMovetypeCrouchDuck = trap_R_RegisterShaderNoMip("gfx/2d/hudMovetypeCrouchDuck");
 	/* Original TC objective radar shader triplets, 3004a5e8 onward. */
 	CG_RegisterTCENavigationMedia();
 	{

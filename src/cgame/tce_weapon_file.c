@@ -48,6 +48,9 @@ static const mediaField_t fields[] =
 	FIELD("gunViewAngles",         VECTOR,      gunViewAngles,            "expected gunViewAngles as PITCH YAW ROLL"),
 	FIELD("foreShorten",           FLOAT_VALUE, foreShorten,              "expected foreShorten value"),
 	FIELD("foreshortenCollisionMax", FLOAT_VALUE, foreshortenCollisionMax, "expected foreshortenCollisionMax value"),
+	FIELD("StandCollisionScale",   FLOAT_VALUE, standCollisionScale,     "expected StandCollisionScale value"),
+	FIELD("CrouchCollisionScale",  FLOAT_VALUE, crouchCollisionScale,    "expected CrouchCollisionScale value"),
+	FIELD("ProneCollisionScale",   FLOAT_VALUE, proneCollisionScale,     "expected ProneCollisionScale value"),
 	OPTIONAL_FIELD("StandRotationCollisionOffset", standRotationCollisionOffset, hasStandRotationCollisionOffset,
 	               "expected StandRotationCollisionOffset as x y z"),
 	OPTIONAL_FIELD("StandRotationCollisionOffsetAngle", standRotationCollisionOffsetAngle, hasStandRotationCollisionOffsetAngle,
@@ -169,6 +172,14 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 	pc_token_t token;
 	char       name[MAX_QPATH];
 	size_t     i;
+	int        weapon;
+	for (weapon = 0; weapon < 64 && info != &tce_cg_weapons[weapon]; ++weapon)
+	{
+	}
+	if (weapon < 64)
+	{
+		tce_cg_hasGunViewOffsetDuck[weapon] = qfalse;
+	}
 	if (!trap_PC_ReadToken(handle, &token) || Q_stricmp(token.string, "{"))
 	{
 		return TCE_CG_RW_ParseError(handle, "expected '{'");
@@ -219,6 +230,19 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 			if (!ok)
 			{
 				return TCE_CG_RW_ParseError(handle, "%s", field->error);
+			}
+		}
+		else if (!Q_stricmp(token.string, "gunViewOffsetDuck"))
+		{
+			vec3_t duckOffset;
+			if (!PC_Vec_Parse(handle, &duckOffset))
+			{
+				return TCE_CG_RW_ParseError(handle, "expected gunViewOffsetDuck X Y Z");
+			}
+			if (weapon < 64)
+			{
+				VectorCopy(duckOffset, tce_cg_gunViewOffsetDuck[weapon]);
+				tce_cg_hasGunViewOffsetDuck[weapon] = qtrue;
 			}
 		}
 		else if (!Q_stricmp(token.string, "droppedAnglesHack"))
@@ -341,6 +365,10 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 		{
 			return TCE_CG_RW_ParseError(handle, "unknown token '%s'", token.string);
 		}
+	}
+	if (weapon < 64 && !tce_cg_hasGunViewOffsetDuck[weapon])
+	{
+		VectorCopy(info->gunViewOffset, tce_cg_gunViewOffsetDuck[weapon]);
 	}
 	return 1;
 }

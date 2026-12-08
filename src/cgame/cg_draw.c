@@ -5304,6 +5304,29 @@ static void CG_DrawWeapRecharge(rectDef_t *rect)
 extern void CG_TCEDrawWeaponCycle(float bottom);
 /* Complete carrier-indicator block of CG_DrawPlayerStatus30028530.
  * Carrier state is authoritative snapshot state, not a gametype guess. */
+static qhandle_t CG_TCEStanceIcon(int eFlags)
+{
+	if (eFlags & EF_PRONE)
+	{
+		return cgs.media.tceMoveType[0];
+	}
+	if ((eFlags & EF_DUCK_TIER) && (eFlags & EF_CROUCHING))
+	{
+		return cgs.media.hudMovetypeCrouchDuck ?
+		       cgs.media.hudMovetypeCrouchDuck : cgs.media.tceMoveType[1];
+	}
+	if (eFlags & EF_CROUCHING)
+	{
+		return cgs.media.tceMoveType[1];
+	}
+	if (eFlags & EF_DUCK_TIER)
+	{
+		return cgs.media.hudMovetypeStandDuck ?
+		       cgs.media.hudMovetypeStandDuck : cgs.media.tceMoveType[2];
+	}
+	return cgs.media.tceMoveType[2];
+}
+
 static void CG_TCEDrawCarrierStatus(const playerState_t *ps, float bottom)
 {
 	if (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x100)
@@ -5464,8 +5487,7 @@ static void CG_DrawPlayerStatus(void)
 	TCE_DrawStaminaBar(rect, cg.pmext.sprintTime, cgs.media.hudSprintIcon,
 	                   cgs.media.tceStaminaFrame, trap_R_SetColor, CG_DrawPic, CG_FilledBar);
 	trap_R_SetColor(NULL);
-	CG_DrawPic(47, bottom - 38, 32, 32, cgs.media.tceMoveType[
-	               cg.snap->ps.eFlags & EF_PRONE ? 0 : cg.snap->ps.pm_flags & PMF_DUCKED ? 1 : 2]);
+	CG_DrawPic(47, bottom - 38, 32, 32, CG_TCEStanceIcon(cg.snap->ps.eFlags));
 	CG_HudViewportAnchor(.5f, .5f);
 	if ((cg.snap->ps.pm_flags & PMF_TCE_OBJECTIVE_ACTION) &&
 	    (cg.snap->ps.serverCursorHint == 39 || cg.snap->ps.serverCursorHint == 10 || cg.snap->ps.serverCursorHint == 3))
@@ -5569,8 +5591,7 @@ static void CG_DrawPlayerStatus(void)
 	TCE_DrawStaminaBar(rect, cg.pmext.sprintTime, cgs.media.hudSprintIcon,
 	                   cgs.media.tceStaminaFrame, trap_R_SetColor, CG_DrawPic, CG_FilledBar);
 	trap_R_SetColor(NULL);
-	CG_DrawPic(47, bottom - 38, 32, 32, cgs.media.tceMoveType[
-				   ps->eFlags & EF_PRONE?0:ps->pm_flags & PMF_DUCKED?1:2]);
+	CG_DrawPic(47, bottom - 38, 32, 32, CG_TCEStanceIcon(ps->eFlags));
 	CG_HudViewportAnchor(.5f, .5f);
 	CG_TCEDrawObjectiveProgress(ps);
 	tce_uiCoordinates = previous;

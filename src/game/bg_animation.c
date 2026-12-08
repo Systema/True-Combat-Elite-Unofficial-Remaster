@@ -241,6 +241,8 @@ static animStringItem_t animConditionsStr[] =
 	{ "GEN_BITFLAG",    -1 },
 	{ "AISTATE",        -1 },
 	{ "WEAPTYPE",       -1 },
+	{ "DUCK_STAND",     -1 },
+	{ "DUCK_CROUCH",    -1 },
 
 	{ NULL,             -1 },
 };
@@ -1975,7 +1977,10 @@ void BG_AnimUpdatePlayerStateConditions(pmove_t *pmove)
 	// UNDERHAND
 	BG_UpdateConditionValue(ps->clientNum, ANIM_COND_UNDERHAND, ps->viewangles[0] > 0, qtrue);
 
-	if (ps->viewheight == ps->crouchViewHeight)
+	if ((ps->pm_type == PM_SPECTATOR && ps->viewheight == ps->crouchViewHeight) ||
+	    (!(ps->eFlags & EF_PRONE) &&
+	     ((ps->stats[STAT_TCE_WEAPON_FLAGS] & TCE_STAT_STANCE_MASK) >>
+	      TCE_STAT_STANCE_SHIFT) >= STANCE_CROUCH))
 	{
 		ps->eFlags |= EF_CROUCHING;
 	}
@@ -1983,6 +1988,10 @@ void BG_AnimUpdatePlayerStateConditions(pmove_t *pmove)
 	{
 		ps->eFlags &= ~EF_CROUCHING;
 	}
+	BG_UpdateConditionValue(ps->clientNum, ANIM_COND_DUCK_STAND,
+	                        (ps->eFlags & EF_DUCK_TIER) && !(ps->eFlags & EF_CROUCHING), qtrue);
+	BG_UpdateConditionValue(ps->clientNum, ANIM_COND_DUCK_CROUCH,
+	                        (ps->eFlags & EF_DUCK_TIER) && (ps->eFlags & EF_CROUCHING), qtrue);
 
 	if (pmove->cmd.buttons & BUTTON_ATTACK)
 	{

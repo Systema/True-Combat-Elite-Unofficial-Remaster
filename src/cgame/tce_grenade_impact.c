@@ -181,6 +181,10 @@ void CG_TCEShotgunFire(entityState_t *event)
 	memset(&c, 0, sizeof(c)); c.localClient = cg.snap->ps.clientNum;
 	c.maxClients                            = cgs.maxclients; c.predictBullets = cgs.tceWeaponWallAvoidance ? 0 : cg_predictBullets.integer;
 	c.weapons                               = weaponDef; c.trace = CG_Trace; c.bullet = CG_TCEBullet; c.wall = predictedWall;
+	if (event->otherEntityNum >= 0 && event->otherEntityNum < cgs.maxclients)
+	{
+		c.duckTier = !!(cg_entities[event->otherEntityNum].currentState.eFlags & EF_DUCK_TIER);
+	}
 	TCE_CG_ShotgunFire(&c, event);
 }
 
@@ -285,7 +289,18 @@ void CG_PredictedFire(centity_t *cent)
 			distance = 16384; scatter = 0;
 		}
 	}
+	if ((ps->eFlags & EF_DUCK_TIER) &&
+	    !(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4))
+	{
+		spread *= .5f;
+	}
 	VectorCopy(ps->viewangles, angles);
+	if (!(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
+	    ((ps->persistant[14] & 0x30) || (ps->eFlags & EF_DUCK_TIER)))
+	{
+		angles[PITCH] += (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
+		angles[YAW] += (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+	}
 	if (!weaponDef[ps->weapon].noTacMode && (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4))
 	{
 #ifdef _WIN32
@@ -344,6 +359,12 @@ void CG_PredictedFire(centity_t *cent)
 	memset(&c, 0, sizeof(c)); c.localClient = cg.snap->ps.clientNum;
 	c.maxClients                            = cgs.maxclients; c.predictBullets = cgs.tceWeaponWallAvoidance ? 0 : cg_predictBullets.integer;
 	c.weapons                               = weaponDef; c.trace = CG_Trace; c.bullet = CG_TCEBullet; c.wall = predictedWall;
+	if (cent->currentState.clientNum >= 0 &&
+	    cent->currentState.clientNum < cgs.maxclients)
+	{
+		c.duckTier = !!(cg_entities[cent->currentState.clientNum].currentState.eFlags &
+		                EF_DUCK_TIER);
+	}
 	if (def->pelletCount)
 	{
 		VectorSubtract(end, start, end);

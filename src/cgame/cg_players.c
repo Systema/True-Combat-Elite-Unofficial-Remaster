@@ -1589,7 +1589,8 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
 		headAngles[ROLL]  += lean*1.2f;
 	}
 
-	if (cent->currentState.eType==ET_PLAYER && !(cent->currentState.eFlags&(EF_DEAD|EF_PRONE)))
+	if (cent->currentState.eType==ET_PLAYER &&
+	    !(cent->currentState.eFlags&(EF_DEAD|EF_PRONE|EF_FIRING)))
 		torsoAngles[PITCH] = TCE_WeaponWallTorsoPitch(torsoAngles[PITCH],cent->tceWeaponWallPitch);
 
     if((cent->currentState.eFlags&EF_PRONE) && fabsf(cent->tceWeaponWallPitch)<=70.5f)
@@ -2132,6 +2133,10 @@ void CG_AnimPlayerConditions(bg_character_t *character, centity_t *cent)
 	{
 		BG_UpdateConditionValue(es->clientNum, ANIM_COND_CROUCHING, qfalse, qtrue);
 	}
+	BG_UpdateConditionValue(es->clientNum, ANIM_COND_DUCK_STAND,
+	                        (es->eFlags & EF_DUCK_TIER) && !(es->eFlags & EF_CROUCHING), qtrue);
+	BG_UpdateConditionValue(es->clientNum, ANIM_COND_DUCK_CROUCH,
+	                        (es->eFlags & EF_DUCK_TIER) && (es->eFlags & EF_CROUCHING), qtrue);
 
 	if (es->eFlags & EF_FIRING)
 	{
@@ -2323,7 +2328,6 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 		  { "akimbo", "akimbo_pistols", NULL } };
 	const char *stance, *pose;
 	animation_t *animation = NULL;
-	float blend;
 	int type, torsoFrame;
 	qboolean ads;
 
@@ -2331,16 +2335,13 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 	{
 		return;
 	}
-	blend = wallAmount;
-	if (blend < 0.f)
+	if ((cent->currentState.eFlags & EF_FIRING) ||
+	    (cent->pe.torso.animation &&
+	     (cent->pe.torso.animation->flags & ANIMFL_FIRINGANIM)))
 	{
-		blend = 0.f;
+		return;
 	}
-	if (blend > 1.f)
-	{
-		blend = 1.f;
-	}
-	if (!(blend > 0.f))
+	if (!(wallAmount > .05f))
 	{
 		return;
 	}
@@ -2382,6 +2383,19 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 	{
 		return;
 	}
+	if (animation->firstFrame == 0 && animation->numFrames == 1 &&
+	    (type == ANIM_WEAPTYPE_TWO_HANDED_WEAPONS ||
+	     type == ANIM_WEAPTYPE_AKIMBO))
+	{
+		animation = CG_TCEWallPoseAnimation(character->animModelInfo, stance,
+		                                    pose, weaponTypes[type == ANIM_WEAPTYPE_TWO_HANDED_WEAPONS
+		                                                         ? ANIM_WEAPTYPE_MACHINEGUN
+		                                                         : ANIM_WEAPTYPE_PISTOLS]);
+		if (!animation)
+		{
+			return;
+		}
+	}
 	torsoFrame = TCE_WeaponWallLowFrame(animation);
 	if (body->torsoBacklerp <= .5f)
 	{
@@ -2390,7 +2404,7 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 	}
 	body->torsoFrame = torsoFrame;
 	body->torsoFrameModel = animation->mdxFile;
-	body->torsoBacklerp = 1.f - blend;
+	body->torsoBacklerp = 0.f;
 }
 static float CG_TCEWeaponWallEntityPitch(const centity_t *cent)
 {

@@ -22,6 +22,12 @@ typedef struct
 	qboolean boundsValid;
 } tce_weaponCollisionBounds_t;
 
+typedef struct
+{
+	float reach, radius, adsCollisionScale, suppressorLength;
+	qboolean hasReach, hasRadius, hasAdsCollisionScale, hasSuppressorLength;
+} tce_weaponCollisionConfig_t;
+
 static tce_weaponCollisionBounds_t tce_weaponCollisionBounds[TCE_MAX_WEAPONS];
 static qboolean tce_weaponCollisionBoundsInitialized;
 
@@ -110,11 +116,15 @@ static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
                                                   float *explicitRadius,
                                                   qboolean *hasExplicitRadius,
                                                   float *adsCollisionScale,
-                                                  qboolean *hasAdsCollisionScale)
+                                                  qboolean *hasAdsCollisionScale,
+                                                  float *suppressorLength,
+                                                  qboolean *hasSuppressorLength)
 {
+	enum { BLOCK_OTHER, BLOCK_CLIENT, BLOCK_THIRD_PERSON, MAX_BLOCK_DEPTH = 32 };
 	fileHandle_t file = 0;
-	int length, depth = 0;
+	int length, depth = 0, blockType[MAX_BLOCK_DEPTH + 1] = { 0 };
 	char *text, *cursor, token[128], value[128];
+	tce_weaponCollisionConfig_t clientConfig = { 0 }, thirdPersonConfig = { 0 };
 	length = trap_FS_FOpenFile(filename, &file, TCE_FS_READ);
 	if (length <= 0 || !file || length > TCE_WEAPON_CONFIG_MAX)
 	{
@@ -137,66 +147,124 @@ static qboolean TCE_BG_ReadWeaponCollisionConfig(const char *filename,
 	*hasExplicitReach = qfalse;
 	*hasExplicitRadius = qfalse;
 	*hasAdsCollisionScale = qfalse;
+	*hasSuppressorLength = qfalse;
 	while (TCE_BG_NextCollisionToken(&cursor, token, sizeof(token)))
 	{
-		if (!Q_stricmp(token, "thirdPerson") &&
-		    TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)) &&
-		    !Q_stricmp(value, "{"))
+		if (!Q_stricmp(token, "client") || !Q_stricmp(token, "thirdPerson"))
 		{
-			depth = 1;
-			while (depth && TCE_BG_NextCollisionToken(&cursor, token, sizeof(token)))
+			int type = !Q_stricmp(token, "client") ? BLOCK_CLIENT : BLOCK_THIRD_PERSON;
+			if (!TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)) ||
+			    Q_stricmp(value, "{") || depth >= MAX_BLOCK_DEPTH)
 			{
-				if (!Q_stricmp(token, "{"))
+				continue;
+			}
+			blockType[++depth] = type;
+			continue;
+		}
+		if (!Q_stricmp(token, "{"))
+		{
+			if (depth >= MAX_BLOCK_DEPTH)
+			{
+				free(text);
+				return qfalse;
+			}
+			blockType[++depth] = BLOCK_OTHER;
+			continue;
+		}
+		if (!Q_stricmp(token, "}"))
+		{
+			if (depth > 0)
+			{
+				--depth;
+			}
+			continue;
+		}
+		if (!depth || (blockType[depth] != BLOCK_CLIENT &&
+		               blockType[depth] != BLOCK_THIRD_PERSON))
+		{
+			continue;
+		}
+		{
+			tce_weaponCollisionConfig_t *config =
+				blockType[depth] == BLOCK_CLIENT ? &clientConfig : &thirdPersonConfig;
+			if (blockType[depth] == BLOCK_THIRD_PERSON &&
+			    !Q_stricmp(token, "collisionModel"))
+			{
+				if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
 				{
-					++depth;
+					Q_strncpyz(modelName, value, (int)modelNameSize);
 				}
-				else if (!Q_stricmp(token, "}"))
+			}
+			else if (!Q_stricmp(token, "collisionReach") ||
+			         !Q_stricmp(token, "barrelLength"))
+			{
+				if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
 				{
-					--depth;
+					config->reach = (float)atof(value);
+					config->hasReach = qtrue;
 				}
-				else if (depth == 1 && !Q_stricmp(token, "collisionModel"))
+			}
+			else if (!Q_stricmp(token, "collisionRadius"))
+			{
+				if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
 				{
-					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					float radius = (float)atof(value);
+					if (radius > 0.f && radius <= 128.f)
 					{
-						Q_strncpyz(modelName, value, (int)modelNameSize);
+						config->radius = radius;
+						config->hasRadius = qtrue;
 					}
 				}
-				else if (depth == 1 && !Q_stricmp(token, "collisionReach"))
+			}
+			else if (!Q_stricmp(token, "adsCollisionScale"))
+			{
+				if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
 				{
-					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					float scale = (float)atof(value);
+					if (scale > 0.f && scale <= 2.f)
 					{
-						*explicitReach = (float)atof(value);
-						*hasExplicitReach = qtrue;
+						config->adsCollisionScale = scale;
+						config->hasAdsCollisionScale = qtrue;
 					}
 				}
-				else if (depth == 1 && !Q_stricmp(token, "collisionRadius"))
+			}
+			else if (!Q_stricmp(token, "suppressorLength"))
+			{
+				if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
 				{
-					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
+					float length = (float)atof(value);
+					if (length >= 0.f && length <= 128.f)
 					{
-						float radius = (float)atof(value);
-						if (radius > 0.f && radius <= 128.f)
-						{
-							*explicitRadius = radius;
-							*hasExplicitRadius = qtrue;
-						}
-					}
-				}
-				else if (depth == 1 && !Q_stricmp(token, "adsCollisionScale"))
-				{
-					if (TCE_BG_NextCollisionToken(&cursor, value, sizeof(value)))
-					{
-						float scale = (float)atof(value);
-						if (scale > 0.f && scale <= 2.f)
-						{
-							*adsCollisionScale = scale;
-							*hasAdsCollisionScale = qtrue;
-						}
+						config->suppressorLength = length;
+						config->hasSuppressorLength = qtrue;
 					}
 				}
 			}
 		}
 	}
 	free(text);
+	if (clientConfig.hasReach || thirdPersonConfig.hasReach)
+	{
+		*explicitReach = clientConfig.hasReach ? clientConfig.reach : thirdPersonConfig.reach;
+		*hasExplicitReach = qtrue;
+	}
+	if (clientConfig.hasRadius || thirdPersonConfig.hasRadius)
+	{
+		*explicitRadius = clientConfig.hasRadius ? clientConfig.radius : thirdPersonConfig.radius;
+		*hasExplicitRadius = qtrue;
+	}
+	if (clientConfig.hasAdsCollisionScale || thirdPersonConfig.hasAdsCollisionScale)
+	{
+		*adsCollisionScale = clientConfig.hasAdsCollisionScale ?
+		                    clientConfig.adsCollisionScale : thirdPersonConfig.adsCollisionScale;
+		*hasAdsCollisionScale = qtrue;
+	}
+	if (clientConfig.hasSuppressorLength || thirdPersonConfig.hasSuppressorLength)
+	{
+		*suppressorLength = clientConfig.hasSuppressorLength ?
+		                    clientConfig.suppressorLength : thirdPersonConfig.suppressorLength;
+		*hasSuppressorLength = qtrue;
+	}
 	return qtrue;
 }
 
@@ -260,15 +328,17 @@ void BG_InitializeWeaponCollisionBounds(void)
 		char config[MAX_QPATH], model[MAX_QPATH];
 		float explicitReach = 48.f;
 		float explicitRadius = 1.5f, adsCollisionScale = .85f;
+		float suppressorLength = 0.f;
 		qboolean hasExplicitReach = qfalse, hasExplicitRadius = qfalse;
 		qboolean hasAdsCollisionScale = qfalse;
+		qboolean hasSuppressorLength = qfalse;
 		qboolean configLoaded;
 		const char *group;
 		memset(cache, 0, sizeof(*cache));
 		cache->reach = 48.f;
 		cache->radius = 1.5f;
 		cache->adsCollisionScale = .85f;
-		if (!gearDef.weaponFile[weapon][0])
+		if (weapon == 0 || !gearDef.weaponFile[weapon][0])
 		{
 			continue;
 		}
@@ -279,21 +349,26 @@ void BG_InitializeWeaponCollisionBounds(void)
 		configLoaded = TCE_BG_ReadWeaponCollisionConfig(config, model, sizeof(model),
 		                                                &explicitReach, &hasExplicitReach,
 		                                                &explicitRadius, &hasExplicitRadius,
-		                                                &adsCollisionScale, &hasAdsCollisionScale);
+		                                                &adsCollisionScale, &hasAdsCollisionScale,
+		                                                &suppressorLength, &hasSuppressorLength);
 		if ((!configLoaded || !model[0]) && Q_stricmp(group, "default"))
 		{
 			char fallbackModel[MAX_QPATH] = "";
 			float fallbackReach = 48.f;
 			float fallbackRadius = 1.5f, fallbackAdsCollisionScale = .85f;
+			float fallbackSuppressorLength = 0.f;
 			qboolean fallbackHasReach = qfalse, fallbackHasRadius = qfalse;
 			qboolean fallbackHasAdsCollisionScale = qfalse;
+			qboolean fallbackHasSuppressorLength = qfalse;
 			Com_sprintf(config, sizeof(config), "custom/default/weapons/%s.weap",
 			            gearDef.weaponFile[weapon]);
 			(void)TCE_BG_ReadWeaponCollisionConfig(config, fallbackModel, sizeof(fallbackModel),
 			                                       &fallbackReach, &fallbackHasReach,
 			                                       &fallbackRadius, &fallbackHasRadius,
 			                                       &fallbackAdsCollisionScale,
-			                                       &fallbackHasAdsCollisionScale);
+			                                       &fallbackHasAdsCollisionScale,
+			                                       &fallbackSuppressorLength,
+			                                       &fallbackHasSuppressorLength);
 			if (!model[0] && fallbackModel[0])
 			{
 				Q_strncpyz(model, fallbackModel, sizeof(model));
@@ -312,6 +387,11 @@ void BG_InitializeWeaponCollisionBounds(void)
 			{
 				adsCollisionScale = fallbackAdsCollisionScale;
 				hasAdsCollisionScale = qtrue;
+			}
+			if (!hasSuppressorLength && fallbackHasSuppressorLength)
+			{
+				suppressorLength = fallbackSuppressorLength;
+				hasSuppressorLength = qtrue;
 			}
 		}
 		if (model[0] && TCE_BG_ReadMD3Bounds(model, cache->mins, cache->maxs))
@@ -344,6 +424,10 @@ void BG_InitializeWeaponCollisionBounds(void)
 		else if (cache->boundsValid)
 		{
 			cache->reach = cache->maxs[0] + 18.f;
+		}
+		if (weaponDef[weapon].suppressed && hasSuppressorLength)
+		{
+			cache->reach += suppressorLength;
 		}
 	}
 	tce_weaponCollisionBoundsInitialized = qtrue;
@@ -394,6 +478,10 @@ int TCE_BG_AnimWeaponType(int weapon)
 	{
 		return -1;
 	}
+	if (weapon == 0)
+	{
+		return -1;
+	}
 	if (weapon == 37 || weapon == 38 || weapon == 53 || weapon == 54)
 	{
 		return ANIM_WEAPTYPE_AKIMBO;
@@ -403,6 +491,19 @@ int TCE_BG_AnimWeaponType(int weapon)
 		return -1;
 	}
 	type = weaponDef[weapon].weapClass;
+	if (!Q_stricmp(type, "P") || !Q_stricmp(type, "AP"))
+	{
+		return ANIM_WEAPTYPE_PISTOLS;
+	}
+	if (!Q_stricmp(type, "MP") || !Q_stricmp(type, "SMG"))
+	{
+		return ANIM_WEAPTYPE_MACHINEGUN;
+	}
+	if (!Q_stricmp(type, "CAR") || !Q_stricmp(type, "MBR") ||
+	    !Q_stricmp(type, "SG") || !Q_stricmp(type, "SR"))
+	{
+		return ANIM_WEAPTYPE_TWO_HANDED_WEAPONS;
+	}
 	if (!Q_stricmp(type, "machinegun"))
 	{
 		return ANIM_WEAPTYPE_MACHINEGUN;

@@ -4160,6 +4160,24 @@ void ClientCommand(int clientNum)
 
 	trap_Argv(0, cmd, sizeof(cmd));
 
+	if (Q_stricmp(cmd, "stanceup") == 0 || Q_stricmp(cmd, "stancedown") == 0)
+	{
+		playerState_t *ps = &ent->client->ps;
+		if (!level.intermissiontime && ps->pm_type == PM_NORMAL &&
+		    ps->stats[STAT_HEALTH] > 0 && !(ps->pm_flags & PMF_FOLLOW))
+		{
+			int flags = ps->stats[STAT_TCE_WEAPON_FLAGS];
+			flags &= ~(TCE_STAT_STANCE_INPUT_PENDING | TCE_STAT_STANCE_INPUT_DOWN);
+			flags |= TCE_STAT_STANCE_INPUT_PENDING;
+			if (Q_stricmp(cmd, "stancedown") == 0)
+			{
+				flags |= TCE_STAT_STANCE_INPUT_DOWN;
+			}
+			ps->stats[STAT_TCE_WEAPON_FLAGS] = flags;
+		}
+		return;
+	}
+
 	if (Q_stricmp(cmd, "say") == 0)
 	{
 		if (!ent->client->sess.muted)

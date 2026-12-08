@@ -1076,6 +1076,15 @@ void CG_ToggleAiming(void)
 	unsigned int transitionBits;
 	int          transition;
 
+	if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
+	{
+		cg.tceAimRequested = cg.tceAimComplete = cg.tceAimActive = 0;
+		cg.tceAimWeaponLatch = 0;
+		cg.tceAimRetryTime = 0;
+		cg.zoomTime = cg.tceAimSyncTime = cg.time;
+		return;
+	}
+
 	/* The original clamps the sign bit after a wrapping 32-bit subtraction. */
 	if (elapsed & 0x80000000u)
 	{
@@ -1118,6 +1127,16 @@ static int CG_CalcFov(void)
 	float        base, fov_x, fov_y, zoomFov, f, x, v;
 #endif
 	int          contents, inwater;
+	if (aimState->eFlags & EF_DUCK_TIER)
+	{
+		if (cg.tceAimRequested || cg.tceAimActive)
+		{
+			cg.zoomTime = cg.tceAimSyncTime = cg.time;
+		}
+		cg.tceAimRequested = cg.tceAimActive = 0;
+		cg.tceAimComplete = 1;
+		cg.tceAimRetryTime = 0;
+	}
 	if (cg.tceAimRetryTime && cg.time >= cg.tceAimRetryTime && cg.tceAimRequested)
 	{
 		if (cg.tceAimActive)

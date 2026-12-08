@@ -4,6 +4,21 @@
 #include "cg_local.h"
 #include "tce_weapon_media.h"
 
+vec3_t tce_cg_gunViewOffsetDuck[64];
+qboolean tce_cg_hasGunViewOffsetDuck[64];
+
+void TCE_CG_GetGunViewOffsetDuck(int weapon, const vec3_t fallback, vec3_t offset)
+{
+	if (weapon >= 0 && weapon < 64 && tce_cg_hasGunViewOffsetDuck[weapon])
+	{
+		VectorCopy(tce_cg_gunViewOffsetDuck[weapon], offset);
+	}
+	else
+	{
+		VectorCopy(fallback, offset);
+	}
+}
+
 static void FormatDiagnostic(char *destination, const char *format, ...)
 {
 	va_list args;

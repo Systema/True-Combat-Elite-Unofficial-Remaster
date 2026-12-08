@@ -175,13 +175,14 @@ void TCE_CG_ShotgunPattern(const tce_shotgunPrediction_t *ctx, vec3_t start, vec
 	CrossProduct(forward, right, up);
 	for (i = 0; i < 9; ++i)
 	{
+		float spread = ctx->duckTier ? 100.0f : 200.0f;
 #ifndef _WIN32
 		/* Linux c91ec spills radius, angle and both offsets to float, then
 		 * holds each endpoint sum until the final vector store. */
 		float radius = (float)sqrtl((long double)Q_random(&seed));
 		float angle = (float)((long double)Q_crandom(&seed) * (double)3.141);
-		float horizontal = (float)(cosl((long double)angle) * radius * 200.0L);
-		float vertical = (float)((long double)radius * sinl((long double)angle) * 200.0L);
+		float horizontal = (float)(cosl((long double)angle) * radius * spread);
+		float vertical = (float)((long double)radius * sinl((long double)angle) * spread);
 		int axis;
 		for (axis = 0; axis < 3; ++axis)
 		{
@@ -192,8 +193,8 @@ void TCE_CG_ShotgunPattern(const tce_shotgunPrediction_t *ctx, vec3_t start, vec
 #else
 		float  radius     = (float)sqrt(Q_random(&seed));
 		double angle      = Q_crandom(&seed) * 3.141;
-		float  horizontal = (float)(cos(angle) * radius * 200.0);
-		double vertical   = sin(angle) * radius * 200.0;
+		float  horizontal = (float)(cos(angle) * radius * spread);
+		double vertical   = sin(angle) * radius * spread;
 		end[0] = (float)((double)up[0] * vertical + (double)right[0] * horizontal + (double)forward[0] * 8192.0 + start[0]);
 		end[1] = (float)((double)up[1] * vertical + (float)((double)right[1] * horizontal + (double)forward[1] * 8192.0 + start[1]));
 		end[2] = (float)((double)up[2] * vertical + (float)((double)right[2] * horizontal + (double)forward[2] * 8192.0 + start[2]));

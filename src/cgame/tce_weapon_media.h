@@ -85,6 +85,9 @@ enum { TCE_TRAIL_NONE, TCE_TRAIL_GRENADE, TCE_TRAIL_ROCKET, TCE_TRAIL_PYROSMOKE,
 enum { TCE_BRASS_NONE, TCE_BRASS_MACHINEGUN, TCE_BRASS_PANZERFAUST };
 extern tce_weaponInfo_t tce_cg_weapons[64];
 extern int tce_customWeaponIcons[64];
+extern vec3_t tce_cg_gunViewOffsetDuck[64];
+extern qboolean tce_cg_hasGunViewOffsetDuck[64];
+void TCE_CG_GetGunViewOffsetDuck(int weapon, const vec3_t fallback, vec3_t offset);
 void TCE_CG_Missile(centity_t *cent);
 void TCE_CG_RegisterWeapon(int weaponNum, int force);
 int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info);

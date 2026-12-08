@@ -20,6 +20,8 @@ void TCE_CG_RegisterWeapon(int weaponNum, int force)
 		return;
 	}
 	memset(info, 0, sizeof(*info)); info->registered = 1;
+	tce_cg_hasGunViewOffsetDuck[weaponNum] = qfalse;
+	VectorClear(tce_cg_gunViewOffsetDuck[weaponNum]);
 	info->foreshortenCollisionMax = 1.0f;
 	info->standCollisionScale = info->crouchCollisionScale = info->proneCollisionScale = 1.f;
 	tce_customWeaponIcons[weaponNum] = 0;

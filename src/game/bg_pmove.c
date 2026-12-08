@@ -892,6 +892,21 @@ This allows the clients to use axial -127 to 127 values for all directions
 without getting a sqrt(2) distortion in speed.
 ============
 */
+static float PM_TCEStanceSpeedScale(const playerState_t *ps)
+{
+	int stance = (ps->stats[STAT_TCE_WEAPON_FLAGS] & TCE_STAT_STANCE_MASK) >>
+	             TCE_STAT_STANCE_SHIFT;
+	if (stance == STANCE_DUCK_STAND)
+	{
+		return 0.85f;
+	}
+	if (stance == STANCE_DUCK_CROUCH)
+	{
+		return 0.75f;
+	}
+	return 1.0f;
+}
+
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
 /* Native TCE input scaling. Native held values and float stores are
  * represented explicitly. The private return keeps the value for native
@@ -1059,7 +1074,7 @@ static long double PM_CmdScale(usercmd_t *cmd)
 	squared       += sideways * sideways;
 	squared       += up * up;
 	directionRatio = (float)(sqrtl(squared) * (1.0L / total));
-	return (long double)directionRatio * scale;
+	return (long double)directionRatio * scale * PM_TCEStanceSpeedScale(pm->ps);
 #else
 	adjustedForward = (float)forward;
 	if (forward < 0)
@@ -1070,7 +1085,7 @@ static long double PM_CmdScale(usercmd_t *cmd)
 	squared  = sideways * sideways;
 	squared += (long double)adjustedForward * adjustedForward;
 	squared += up * up;
-	return (sqrtl(squared) / total) * scale;
+	return (sqrtl(squared) / total) * scale * PM_TCEStanceSpeedScale(pm->ps);
 #endif
 }
 #undef CS_MOVE_CVAR
@@ -1105,7 +1120,7 @@ static float PM_CmdScale(usercmd_t *cmd)
 		state.gametype       = gametype; state.movespeed = movespeed;
 		state.lean           = pm->ps->leanf; state.runScale = pm->ps->runSpeedScale;
 		state.sprintScale    = pm->ps->sprintSpeedScale; state.crouchScale = pm->ps->crouchSpeedScale;
-		return TCE_PM_CmdScale(&state);
+		return TCE_PM_CmdScale(&state) * PM_TCEStanceSpeedScale(pm->ps);
 	}
 
 	max = abs(cmd->forwardmove);
@@ -1177,7 +1192,7 @@ static float PM_CmdScale(usercmd_t *cmd)
 
 	} // if (gametype == GT_SINGLE_PLAYER)...
 
-	return scale;
+	return scale * PM_TCEStanceSpeedScale(pm->ps);
 }
 
 #endif
@@ -1772,6 +1787,94 @@ PM_CheckProne
 Sets mins, maxs, and pm->ps->viewheight
 ==============
 */
+static int PM_TCEStanceTier(const playerState_t *ps)
+{
+	return (ps->stats[STAT_TCE_WEAPON_FLAGS] & TCE_STAT_STANCE_MASK) >>
+	       TCE_STAT_STANCE_SHIFT;
+}
+
+static void PM_TCESetStanceTier(playerState_t *ps, int stance)
+{
+	ps->stats[STAT_TCE_WEAPON_FLAGS] =
+	    (ps->stats[STAT_TCE_WEAPON_FLAGS] & ~TCE_STAT_STANCE_MASK) |
+	    ((stance << TCE_STAT_STANCE_SHIFT) & TCE_STAT_STANCE_MASK);
+}
+
+static int PM_TCEConsumeStanceImpulse(playerState_t *ps)
+{
+	int flags = ps->stats[STAT_TCE_WEAPON_FLAGS];
+	ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
+	                                       TCE_STAT_STANCE_INPUT_DOWN);
+	if (!(flags & TCE_STAT_STANCE_INPUT_PENDING))
+	{
+		return 0;
+	}
+	return (flags & TCE_STAT_STANCE_INPUT_DOWN) ? -1 : 1;
+}
+
+static float PM_TCEStanceMaxZ(int stance)
+{
+	switch (stance)
+	{
+		case STANCE_DUCK_STAND: return 24.0f;
+		case STANCE_CROUCH: return 16.0f;
+		case STANCE_DUCK_CROUCH: return 10.0f;
+		default: return 32.0f;
+	}
+}
+
+static int PM_TCEStanceViewHeight(int stance)
+{
+	switch (stance)
+	{
+		case STANCE_DUCK_STAND: return DUCK_STAND_VIEWHEIGHT;
+		case STANCE_CROUCH: return CROUCH_VIEWHEIGHT;
+		case STANCE_DUCK_CROUCH: return DUCK_CROUCH_VIEWHEIGHT;
+		default: return DEFAULT_VIEWHEIGHT;
+	}
+}
+
+static qboolean PM_TCEStanceClearance(int stance)
+{
+	trace_t trace;
+	vec3_t mins, maxs;
+	VectorCopy(pm->ps->mins, mins);
+	VectorCopy(pm->ps->maxs, maxs);
+	maxs[2] = PM_TCEStanceMaxZ(stance);
+	pm->trace(&trace, pm->ps->origin, mins, maxs, pm->ps->origin,
+	          pm->ps->clientNum, pm->tracemask);
+	return !trace.allsolid && !trace.startsolid;
+}
+
+static void PM_TCEHandleProneStanceImpulse(void)
+{
+	playerState_t *ps = pm->ps;
+	int           impulse;
+	if (ps->pm_type == PM_DEAD)
+	{
+		PM_TCEConsumeStanceImpulse(ps);
+		PM_TCESetStanceTier(ps, STANCE_STAND);
+		ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
+		return;
+	}
+	if (!(ps->eFlags & EF_PRONE))
+	{
+		return;
+	}
+	impulse = PM_TCEConsumeStanceImpulse(ps);
+	ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
+	PM_TCESetStanceTier(ps, STANCE_CROUCH);
+	if (impulse != 1 || !PM_TCEStanceClearance(STANCE_CROUCH))
+	{
+		return;
+	}
+	ps->eFlags = (ps->eFlags & ~EF_PRONE) | EF_PRONE_MOVING | 0x800000;
+	ps->pm_flags |= PMF_DUCKED;
+	pm->pmext->proneTime = PM_ProneTimeValue(0u - (unsigned)pm->cmd.serverTime);
+	pm->pmext->jumpTime = PM_ProneTimeValue((unsigned)pm->cmd.serverTime - 650u);
+	ps->jumpTime = pm->pmext->jumpTime;
+}
+
 /* TC Windows3000c9a0: ground-supported leg traces and 750ms posture phase. */
 static qboolean PM_TCECheckProne(void)
 {
@@ -1780,6 +1883,7 @@ static qboolean PM_TCECheckProne(void)
 	trace_t       tr;
 	vec3_t        mins = { -13.5f, -13.5f, -24 }, maxs = { 13.5f, 13.5f, -14.4f }, start, end;
 	float         scale, speed; int i;
+	PM_TCEHandleProneStanceImpulse();
 	if (!(ps->eFlags & EF_PRONE))
 	{
 		if ((ps->eFlags & EF_PRONE_MOVING) && time + pm->pmext->proneTime > 750)
@@ -1812,6 +1916,8 @@ static qboolean PM_TCECheckProne(void)
 			if (!tr.allsolid || tr.entityNum < 64)
 			{
 				ps->pm_flags        |= PMF_DUCKED; ps->eFlags |= EF_PRONE;
+				ps->eFlags          &= ~(EF_DUCK_TIER | EF_CROUCHING);
+				PM_TCESetStanceTier(ps, STANCE_CROUCH);
 				pm->pmext->proneTime = pm->pmext->proneGroundTime = time;
 			}
 		}
@@ -1828,6 +1934,8 @@ static qboolean PM_TCECheckProne(void)
 		if (!tr.allsolid)
 		{
 			ps->pm_flags        |= PMF_DUCKED; ps->eFlags = (ps->eFlags & ~EF_PRONE) | EF_PRONE_MOVING | 0x800000;
+			ps->eFlags          &= ~(EF_DUCK_TIER | EF_CROUCHING);
+			PM_TCESetStanceTier(ps, STANCE_CROUCH);
 			pm->pmext->proneTime = -time;
 			if (pm->cmd.upmove > 10 && (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200))
 			{
@@ -1903,6 +2011,7 @@ static qboolean PM_CheckProne(void)
 	int         axis, movement, weapon;
 	qboolean    leave;
 
+	PM_TCEHandleProneStanceImpulse();
 	if (!(pm->ps->eFlags & EF_PRONE))
 	{
 		if ((pm->ps->eFlags & EF_PRONE_MOVING) &&
@@ -2001,6 +2110,8 @@ static qboolean PM_CheckProne(void)
 			{
 				pm->ps->pm_flags          |= PMF_DUCKED;
 				pm->ps->eFlags            |= EF_PRONE;
+				pm->ps->eFlags            &= ~(EF_DUCK_TIER | EF_CROUCHING);
+				PM_TCESetStanceTier(pm->ps, STANCE_CROUCH);
 				pm->pmext->proneTime       = pm->cmd.serverTime;
 				pm->pmext->proneGroundTime = pm->cmd.serverTime;
 			}
@@ -2033,6 +2144,8 @@ static qboolean PM_CheckProne(void)
 				pm->ps->eFlags      &= ~EF_PRONE;
 				pm->ps->eFlags      |= EF_PRONE_MOVING;
 				pm->ps->eFlags      |= 0x800000;
+				pm->ps->eFlags      &= ~(EF_DUCK_TIER | EF_CROUCHING);
+				PM_TCESetStanceTier(pm->ps, STANCE_CROUCH);
 				pm->pmext->proneTime = PM_ProneTimeValue(0u - (unsigned)pm->cmd.serverTime);
 				if (pm->cmd.upmove > 10 && (pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200))
 				{
@@ -4440,9 +4553,9 @@ static int PM_ViewHeightInteger(float height)
 
 static void PM_CheckDuck(void)
 {
-	trace_t       trace;
 	playerState_t *ps = pm->ps;
-	qboolean      toggle;
+	int           stance, previousStance, impulse;
+	qboolean      toggle, crouchControlsAvailable;
 	unsigned      jumpBits;
 
 	memcpy(pm->mins, ps->mins, 2 * sizeof(float));
@@ -4450,18 +4563,45 @@ static void PM_CheckDuck(void)
 	memcpy(&pm->mins[2], &ps->mins[2], sizeof(float));
 	if (ps->pm_type == PM_DEAD)
 	{
+		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
+		                                       TCE_STAT_STANCE_INPUT_DOWN);
+		PM_TCESetStanceTier(ps, STANCE_STAND);
+		ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
 		pm->maxs[2]    = ps->maxs[2];
 		ps->viewheight = PM_ViewHeightInteger(ps->deadViewHeight);
 		return;
 	}
 	if (ps->pm_type == PM_SPECTATOR)
 	{
+		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
+		                                       TCE_STAT_STANCE_INPUT_DOWN);
+		PM_TCESetStanceTier(ps, STANCE_STAND);
+		ps->eFlags &= ~EF_DUCK_TIER;
 		pm->maxs[2]    = ps->crouchMaxZ;
 		ps->viewheight = PM_ViewHeightInteger(ps->crouchViewHeight);
 		return;
 	}
+	stance = PM_TCEStanceTier(ps);
+	if (stance == STANCE_STAND && (ps->pm_flags & PMF_DUCKED) &&
+	    ps->viewheight == ps->crouchViewHeight)
+	{
+		stance = STANCE_CROUCH;
+	}
+	previousStance = stance;
+	impulse = PM_TCEConsumeStanceImpulse(ps);
+	if (impulse < 0 && stance < STANCE_DUCK_CROUCH)
+	{
+		++stance;
+	}
+	else if (impulse > 0 && stance > STANCE_STAND)
+	{
+		--stance;
+	}
+
 	toggle = (ps->persistant[14] & 4) != 0;
-	if (toggle && !(ps->eFlags & 0x1008000) && !(ps->pm_flags & PMF_LADDER))
+	crouchControlsAvailable = !(ps->eFlags & 0x1008000) &&
+	                          !(ps->pm_flags & PMF_LADDER);
+	if (!impulse && toggle && crouchControlsAvailable)
 	{
 		if (pm->cmd.upmove < 0)
 		{
@@ -4469,6 +4609,8 @@ static void PM_CheckDuck(void)
 			{
 				ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x400;
 				ps->stats[STAT_TCE_WEAPON_FLAGS] ^= 0x200;
+				stance = (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200) ?
+				         STANCE_CROUCH : STANCE_STAND;
 			}
 		}
 		else
@@ -4476,39 +4618,60 @@ static void PM_CheckDuck(void)
 			ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x400;
 		}
 	}
-	if ((pm->cmd.upmove < 11 && toggle && (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200)) ||
-	    (pm->cmd.upmove < 0 && !toggle && !(ps->eFlags & 0x1008000) && !(ps->pm_flags & PMF_LADDER)) ||
-	    ps->weapon == 60)
+	else if (!impulse && !toggle && crouchControlsAvailable)
+	{
+		if (pm->cmd.upmove < 0)
+		{
+			stance = STANCE_CROUCH;
+		}
+		else if (pm->oldcmd.upmove < 0)
+		{
+			stance = STANCE_STAND;
+		}
+	}
+	if (!impulse && pm->cmd.upmove > 10 && stance > STANCE_STAND)
+	{
+		stance = STANCE_STAND;
+	}
+	if (ps->weapon == 60)
+	{
+		stance = STANCE_CROUCH;
+	}
+	if (stance < previousStance && !PM_TCEStanceClearance(stance))
+	{
+		stance = previousStance;
+	}
+	if (!impulse && pm->cmd.upmove > 10 && previousStance >= STANCE_CROUCH &&
+	    stance < previousStance)
+	{
+		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x200;
+		jumpBits = (unsigned)pm->cmd.serverTime - 650u;
+		memcpy(&pm->pmext->jumpTime, &jumpBits, sizeof(jumpBits));
+		jumpBits = (unsigned)pm->cmd.serverTime - 650u;
+		memcpy(&ps->jumpTime, &jumpBits, sizeof(jumpBits));
+		ps->pm_flags |= PMF_JUMP_HELD;
+	}
+	PM_TCESetStanceTier(ps, stance);
+	if (stance >= STANCE_CROUCH)
 	{
 		ps->pm_flags |= PMF_DUCKED;
+		ps->eFlags |= EF_CROUCHING;
 	}
-	else if (ps->pm_flags & PMF_DUCKED)
+	else
 	{
-		pm->maxs[2] = ps->maxs[2];
-		pm->trace(&trace, ps->origin, pm->mins, pm->maxs, ps->origin, ps->clientNum, pm->tracemask);
-		ps = pm->ps;
-		if (!trace.allsolid)
-		{
-			ps->pm_flags &= ~PMF_DUCKED;
-		}
-		if (pm->cmd.upmove > 10)
-		{
-			if (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200)
-			{
-				ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x200;
-			}
-			/* Native SUB wraps separately for each destination. */
-			jumpBits = (unsigned)pm->cmd.serverTime - 650u;
-			memcpy(&pm->pmext->jumpTime, &jumpBits, sizeof(jumpBits));
-			jumpBits = (unsigned)pm->cmd.serverTime - 650u;
-			memcpy(&pm->ps->jumpTime, &jumpBits, sizeof(jumpBits));
-			pm->ps->pm_flags |= PMF_JUMP_HELD;
-		}
+		ps->pm_flags &= ~PMF_DUCKED;
+		ps->eFlags &= ~EF_CROUCHING;
 	}
-	ps             = pm->ps;
-	pm->maxs[2]    = (ps->pm_flags & PMF_DUCKED) ? ps->crouchMaxZ : ps->maxs[2];
-	ps->viewheight = PM_ViewHeightInteger(
-		(ps->pm_flags & PMF_DUCKED) ? ps->crouchViewHeight : ps->standViewHeight);
+	if (stance == STANCE_DUCK_STAND || stance == STANCE_DUCK_CROUCH)
+	{
+		ps->eFlags |= EF_DUCK_TIER;
+	}
+	else
+	{
+		ps->eFlags &= ~EF_DUCK_TIER;
+	}
+	pm->maxs[2]    = PM_TCEStanceMaxZ(stance);
+	ps->viewheight = PM_ViewHeightInteger(PM_TCEStanceViewHeight(stance));
 }
 
 
@@ -4586,7 +4749,6 @@ static void PM_Footsteps(void)
 		return;
 	}
 	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x20;
-	pm->ps->eFlags                       |= 0x10000;
 	speed                                 = (long double)pm->ps->velocity[0] * pm->ps->velocity[0];
 	speed                                += (long double)pm->ps->velocity[1] * pm->ps->velocity[1];
 	pm->xyspeed                           = (float)sqrtl(speed);
@@ -4668,7 +4830,6 @@ static void PM_Footsteps(void)
 		}
 		animResult                            = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
 		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-		pm->ps->eFlags                       &= ~0x10000;
 		if (animResult >= 0)
 		{
 			return;
@@ -4763,7 +4924,6 @@ static void PM_Footsteps(void)
 	{
 		BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, ANIM_MT_IDLE, qtrue);
 		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-		pm->ps->eFlags                       &= ~0x10000;
 	}
 bob:
 	rate = bobmove;
@@ -4805,7 +4965,6 @@ bob:
 idle:
 	BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, ANIM_MT_IDLE, qtrue);
 	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-	pm->ps->eFlags                       &= ~0x10000;
 }
 #else
 static void PM_Footsteps(void)
@@ -4832,7 +4991,6 @@ static void PM_Footsteps(void)
 		return;
 	}
 	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x20;
-	pm->ps->eFlags                       |= 0x10000;
 	pm->xyspeed                           = sqrt(pm->ps->velocity[0] * pm->ps->velocity[0] + pm->ps->velocity[1] * pm->ps->velocity[1]);
 	if (pm->ps->persistant[PERS_HWEAPON_USE])
 	{
@@ -4901,7 +5059,6 @@ static void PM_Footsteps(void)
 		}
 		animResult                            = BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
 		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-		pm->ps->eFlags                       &= ~0x10000;
 		if (animResult >= 0)
 		{
 			return;
@@ -4980,7 +5137,6 @@ static void PM_Footsteps(void)
 		{
 			BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, ANIM_MT_IDLE, qtrue);
 			pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-			pm->ps->eFlags                       &= ~0x10000;
 		}
 	}
 	if (pml.tceContentRestriction)
@@ -5016,7 +5172,6 @@ static void PM_Footsteps(void)
 idle:
 	BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, ANIM_MT_IDLE, qtrue);
 	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x20;
-	pm->ps->eFlags                       &= ~0x10000;
 }
 #endif
 
@@ -5785,7 +5940,7 @@ static qboolean PM_TCECancelAim(void)
 	    !pml.ladder && ps->stats[STAT_HEALTH] > 0 && !(flags & 0x1000) &&
 	    PM_ProneTimeValue((unsigned)pm->cmd.serverTime - (unsigned)pm->pmext->proneTime) >= 200 &&
 	    PM_ProneTimeValue((unsigned)pm->cmd.serverTime + (unsigned)pm->pmext->proneTime) >= 200 &&
-	    !(ps->eFlags & EF_PRONE_MOVING))
+	    !(ps->eFlags & EF_PRONE_MOVING) && !(ps->eFlags & EF_DUCK_TIER))
 	{
 		return qfalse;
 	}
@@ -5864,7 +6019,8 @@ static qboolean PM_TCECancelAim(void)
 	     (ps->pm_flags & PMF_DUCKED) || (ps->eFlags & EF_PRONE)) && !pml.ladder &&
 	    ps->stats[STAT_HEALTH] > 0 && !(flags & 0x1000) &&
 	    pm->cmd.serverTime - pm->pmext->proneTime >= 200 &&
-	    pm->cmd.serverTime + pm->pmext->proneTime >= 200 && !(ps->eFlags & EF_PRONE_MOVING))
+	    pm->cmd.serverTime + pm->pmext->proneTime >= 200 && !(ps->eFlags & EF_PRONE_MOVING) &&
+	    !(ps->eFlags & EF_DUCK_TIER))
 	{
 		return qfalse;
 	}
@@ -7006,6 +7162,12 @@ static qboolean PM_TCEUpdateAimInput(qboolean delayedFire)
 	qboolean      pressed = (pm->cmd.wbuttons & WBUTTON_ZOOM) != 0;
 	qboolean      requested;
 
+	if (ps->eFlags & EF_DUCK_TIER)
+	{
+		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(tceAimRequested | tceAimButtonLatched);
+		return qfalse;
+	}
+
 	if (!pressed && (flags & tceAimButtonLatched))
 	{
 		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~tceAimButtonLatched;
@@ -8036,6 +8198,7 @@ static void PM_Weapon(void)
 {
 	qboolean delayedFire;       //----(SA)  true if the delay time has just expired and this is the frame to send the fire event
 	qboolean akimboFire;
+	float wallAmount3P = 0.f;
 #ifdef DO_WEAPON_DBG
 	static int weaponstate_last = -1;
 #endif
@@ -8063,9 +8226,11 @@ static void PM_Weapon(void)
         pm->pmext->tceWeaponWallProneYaw=0.f;pm->pmext->tceWeaponWallProneSide=0;pm->pmext->tceWeaponWallProneTurning=0;
     }
     pm->pmext->tceWeaponWallWeapon=pm->ps->weapon;
+    if(pm->tceWeaponWallEnabled && pm->ps->pm_type==PM_NORMAL && !(pm->ps->pm_flags&PMF_LADDER))
+        wallAmount3P=1.f-TCE_WeaponWall3PFraction(pm->ps,pm->tceWeaponWallLeanMode,pm->trace);
     pm->ps->stats[15]=(pm->ps->eFlags&EF_PRONE)
         ?TCE_WeaponWallProneState(pm->ps->stats[15],pm->pmext->tceWeaponWallProneTurning?78.f:pm->pmext->tceWeaponWallProneYaw)
-        :TCE_WeaponWallState(pm->ps->stats[15],pm->pmext->tceWeaponWallAmount);
+        :TCE_WeaponWallState(pm->ps->stats[15],wallAmount3P);
     if(pm->tceWeaponWallEnabled)
         TCE_WeaponWallCancelProneFire(pm->ps,&pm->cmd,TCE_WeaponWallPosePitch(pm->ps->eFlags,pm->ps->stats[15]));
 	PM_TCECaptureReloadRequest();
@@ -9592,6 +9757,7 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 {
 	float   pitch, yaw, radius, step, dt, kick[2], desired[2], raw[2], limit;
 	int     i;
+	qboolean idleFreeAim;
 	pmove_t leanMove;
 	dt = pml.frametime;
 	if (dt <= 0 || dt > .2f)
@@ -9616,7 +9782,9 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 	}
 	pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 	yaw   = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
-	if (!(cmd->buttons & BUTTON_FREELOOK))
+	idleFreeAim = !(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
+	              ((ps->persistant[14] & 0x30) || (ps->eFlags & EF_DUCK_TIER));
+	if (!(cmd->buttons & BUTTON_FREELOOK) && !idleFreeAim)
 	{
 		radius = sqrt(pitch * pitch + yaw * yaw);
 		step   = (8.533333778381348f * radius + 15.f) * dt;

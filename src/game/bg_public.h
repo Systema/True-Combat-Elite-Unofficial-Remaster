@@ -80,10 +80,20 @@
 //#define	DEFAULT_VIEWHEIGHT	26
 //#define CROUCH_VIEWHEIGHT	12
 #define DEFAULT_VIEWHEIGHT  40
+#define DUCK_STAND_VIEWHEIGHT 30
 #define CROUCH_VIEWHEIGHT   16
+#define DUCK_CROUCH_VIEWHEIGHT 8
 #define DEAD_VIEWHEIGHT     -16
 
 #define PRONE_VIEWHEIGHT    -8
+
+typedef enum
+{
+	STANCE_STAND = 0,
+	STANCE_DUCK_STAND,
+	STANCE_CROUCH,
+	STANCE_DUCK_CROUCH
+} tceStanceTier_t;
 
 extern vec3_t playerlegsProneMins;
 extern vec3_t playerlegsProneMaxs;
@@ -651,6 +661,10 @@ typedef enum
 #define STAT_TCE_MOVEMENT_INSTABILITY 11
 #define STAT_TCE_SHOT_INSTABILITY 12
 #define STAT_TCE_AIM_PHASE 13
+#define TCE_STAT_STANCE_SHIFT 16
+#define TCE_STAT_STANCE_MASK 0x00030000
+#define TCE_STAT_STANCE_INPUT_PENDING 0x00040000
+#define TCE_STAT_STANCE_INPUT_DOWN 0x00080000
 
 // player_state->persistant[] indexes
 // these fields are the only part of player_state that isn't
@@ -706,6 +720,9 @@ typedef enum
 #define EF_MOUNTEDTANK      EF_TAGCONNECT   // Gordon: duplicated for clarity
 
 #define EF_SPARE3           0x00010000      // Gordon: freed
+#define EF_DUCK_TIER        EF_SPARE3      // Combined with EF_CROUCHING for the two duck tiers.
+#define EF_DUCK_STAND       EF_DUCK_TIER
+#define EF_DUCK_CROUCH      EF_DUCK_TIER   // Also requires EF_CROUCHING.
 #define EF_PATH_LINK        0x00020000      // Gordon: linking trains together
 #define EF_ZOOMING          0x00040000      // client is zooming
 #define EF_PRONE            0x00080000      // player is prone
@@ -1905,6 +1922,8 @@ typedef enum
 	ANIM_COND_GEN_BITFLAG,      // xkan 1/15/2003 - general bit flags (to save some space)
 	ANIM_COND_AISTATE,          // xkan 1/17/2003 - our current ai state (sometimes more convenient than creating a separate section)
 	ANIM_COND_WEAPTYPE,
+	ANIM_COND_DUCK_STAND,
+	ANIM_COND_DUCK_CROUCH,
 
 	NUM_ANIM_CONDITIONS
 } scriptAnimConditions_t;

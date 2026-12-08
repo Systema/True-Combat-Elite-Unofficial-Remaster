@@ -1269,9 +1269,11 @@ if desired.
 /* Windows ClientUserinfoChanged2004bf70 and ClientSpawn2004cd90. */
 void G_TCEUserinfoOptions(playerState_t *ps, const char *userinfo)
 {
-	static const char *names[] = { "cg_toggleCrouch", "cg_toggleAiming", "cg_freeAim" };
+	static const char *names[] = {
+		"cg_toggleCrouch", "cg_toggleAiming", "cg_freeAim", "cg_cqbIdleFreeaim"
+	};
 	int               i;
-	for (i = 0; i < 3; ++i)
+	for (i = 0; i < 4; ++i)
 	{
 		int bit = 4 << i;
 		if (atoi(Info_ValueForKey(userinfo, names[i])))

@@ -679,6 +679,12 @@ void CG_TransitionPlayerState(playerState_t *ps, playerState_t *ops)
 		{
 			cg.tceProneTime = (ps->eFlags & EF_PRONE)?cg.time:-cg.time;
 		}
+		if ((ps->eFlags ^ ops->eFlags) & EF_DUCK_TIER)
+		{
+			cg.tceDuckOffsetFrom = (ops->eFlags & EF_DUCK_TIER) ? 1.f : 0.f;
+			cg.tceDuckOffsetTo = (ps->eFlags & EF_DUCK_TIER) ? 1.f : 0.f;
+			cg.tceDuckOffsetTime = cg.time;
+		}
 		if ((ps->stats[STAT_TCE_WEAPON_FLAGS] ^ ops->stats[STAT_TCE_WEAPON_FLAGS]) & 0x4000)
 		{
 			cg.tceStanceTime = (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x4000)?cg.time:-cg.time;

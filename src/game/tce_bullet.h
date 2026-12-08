@@ -9,7 +9,7 @@
 typedef struct
 {
 	unsigned int seed;
-	int aiming, prone, ducked;
+	int aiming, prone, ducked, duckTier;
 	int movementSpread, shotSpread, phase;
 	vec3_t shotAngles, muzzle, right, up;
 } tce_bulletAim_t;

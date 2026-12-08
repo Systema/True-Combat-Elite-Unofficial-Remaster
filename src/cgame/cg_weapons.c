@@ -1234,7 +1234,11 @@ CG_CalculateWeaponPosition
 static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
 {
     float amount;
+    float coverLift = 0.f;
     vec3_t forward, right, up;
+    vec3_t aimAngles;
+    trace_t wallHit;
+    int hitFound = 0;
     const tce_weaponInfo_t *media;
     const vec3_t *rotationOffset, *rotationOffsetAngle, *reloadOffset, *reloadOffsetAngle;
     qboolean hasRotationOffset, hasRotationOffsetAngle, hasReloadOffset, hasReloadOffsetAngle;
@@ -1248,6 +1252,15 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
     crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
     reloading = cg.predictedPlayerState.weaponstate == WEAPON_RELOADING && amount > 0.f;
+    VectorCopy(cg.predictedPlayerState.viewangles, aimAngles);
+    aimAngles[ROLL] = 0.f;
+    AngleVectors(aimAngles, forward, right, up);
+    TCE_WeaponWallTraceFan(&cg.predictedPlayerState, aimAngles, 0, CG_Trace,
+                           &wallHit, NULL, &hitFound, &coverLift);
+    if (coverLift > 0.f)
+    {
+        VectorMA(origin, coverLift, up, origin);
+    }
     if (!cg.tceWeaponReloadCollisionStateKnown)
     {
         cg.tceWeaponReloadCollisionBlend = 0.f;
@@ -1327,6 +1340,14 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
         int i;
         for (i = 0; i < 3; ++i) angles[i] += (*reloadOffsetAngle)[i] * reloadPoseBlend;
     }
+    if (collisionBlend > 0.f && hitFound &&
+        !hasRotationOffsetAngle &&
+        !(reloadPoseBlend > 0.f && hasReloadOffsetAngle))
+    {
+        float side = DotProduct(wallHit.plane.normal, right);
+        angles[YAW] -= 2.f * side * collisionBlend;
+        angles[ROLL] -= 3.f * side * collisionBlend;
+    }
     if (prone)
     {
         angles[YAW] += cg.pmext.tceWeaponWallProneYaw;
@@ -1334,7 +1355,6 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
         if (hasRotationOffset) VectorMA(origin, collisionBlend, *rotationOffset, origin);
         return;
     }
-    AngleVectors(cg.predictedPlayerState.viewangles, forward, right, up);
     angles[PITCH] = TCE_WeaponWallAimPitch(angles[PITCH],
         TCE_WeaponWallPosturePitch(cg.predictedPlayerState.eFlags,cg.predictedPlayerState.pm_flags,
             TCE_WeaponWallPitch(cgs.tceWeaponWallAvoidance, weapon, collisionBlend)));
@@ -1346,7 +1366,8 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     {
         VectorMA(origin, reloadPoseBlend, *reloadOffset, origin);
     }
-    if (hasRotationOffset || (reloadPoseBlend > 0.f && hasReloadOffset))
+    if (hasRotationOffset || hasRotationOffsetAngle ||
+        (reloadPoseBlend > 0.f && (hasReloadOffset || hasReloadOffsetAngle)))
     {
         return;
     }
@@ -2110,7 +2131,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			tce_weaponOffset_t state; vec3_t offset, secondary; float tactical;
 			tce_weaponInfo_t   *media = &tce_cg_weapons[weaponNum];
 			memset(&state, 0, sizeof(state)); state.time = cg.time; state.aimTime = cg.zoomTime;
-			state.aiming                                 = cg.tceAimActive;
+			state.aiming                                 = cg.tceAimActive &&
+				!(cg.predictedPlayerState.eFlags & EF_DUCK_TIER);
 			state.secondaryAiming                        = cg.tceAimWeaponLatch;
 			state.secondaryAimTime                       = cg.tceSecondaryAimTime;
 			state.gunPosition                            = cg_gunPosition.integer;
@@ -2118,8 +2140,44 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			state.developerOffset[0]                     = cg_tacX.value;
 			state.developerOffset[1]                     = cg_tacY.value;
 			state.developerOffset[2]                     = cg_tacZ.value;
-			VectorCopy(media->gunViewOffset, state.gunViewOffset);
-			VectorCopy(media->gunViewAimOffset, state.gunAimOffset);
+			{
+				vec3_t duckOffset;
+				float blend = 0.f;
+				int elapsed = TCE_SubInt32(cg.time, cg.tceDuckOffsetTime);
+				int axis;
+				if (elapsed < 0)
+				{
+					elapsed = 0;
+				}
+				if (cg.tceDuckOffsetTime == 0)
+				{
+					blend = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) ? 1.f : 0.f;
+				}
+				else if (elapsed >= 250)
+				{
+					blend = cg.tceDuckOffsetTo;
+				}
+				else if (elapsed > 0)
+				{
+					float fraction = elapsed * .004f;
+					blend = cg.tceDuckOffsetFrom +
+						(cg.tceDuckOffsetTo - cg.tceDuckOffsetFrom) * fraction;
+				}
+				TCE_CG_GetGunViewOffsetDuck(weaponNum, media->gunViewOffset, duckOffset);
+				for (axis = 0; axis < 3; ++axis)
+				{
+					state.gunViewOffset[axis] = media->gunViewOffset[axis] +
+						(duckOffset[axis] - media->gunViewOffset[axis]) * blend;
+				}
+			}
+			if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
+			{
+				VectorClear(state.gunAimOffset);
+			}
+			else
+			{
+				VectorCopy(media->gunViewAimOffset, state.gunAimOffset);
+			}
 			TCE_CG_EliteFPWeaponOffset(weaponNum, &state, parent->axis, offset, secondary, &tactical, NULL);
 			VectorCopy(secondary, tceSecondaryOffset);
 			cg.tceTacticalScale = tactical;
@@ -2913,7 +2971,7 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 {
 	trace_t trace;
 	vec3_t right, up, aimAngles, aimForward;
-	float reach, radius, distance, closingSpeed = 0.f, step, wallAmount;
+	float reach, distance, closingSpeed = 0.f, step, wallAmount;
 	int material, sample, elapsed, i;
 	sfxHandle_t sound = 0;
 	int hitFound;
@@ -2935,19 +2993,6 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 	{
 		return;
 	}
-	radius = BG_GetMD3CollisionRadius(ps->weapon);
-	if (!(radius > 0.f))
-	{
-		radius = 1.5f;
-	}
-	if (radius >= reach)
-	{
-		reach *= .5f;
-	}
-	else
-	{
-		reach -= radius;
-	}
 	if (cg.refdef_current)
 	{
 		vectoangles(cg.refdef_current->viewaxis[0], aimAngles);
@@ -2959,7 +3004,8 @@ static void CG_TCEWeaponContactFeedback(playerState_t *ps, vec3_t angles)
 	aimAngles[ROLL] = 0.f;
 	wallAmount = TCE_WeaponWallTraceFan(ps, aimAngles,
 	                                    0,
-	                                    CG_Trace, &trace, &distance, &hitFound);
+	                                    CG_Trace, &trace, &distance, &hitFound,
+	                                    NULL);
 	contact = hitFound && wallAmount > 0.f;
 	if (contact && trace.entityNum >= 0 && trace.entityNum < cgs.maxclients)
 	{

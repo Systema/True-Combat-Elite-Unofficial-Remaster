@@ -1327,6 +1327,14 @@ static void CG_FreeLookUp_f(void)
 {
 	CG_FreeLookCommand(qfalse);
 }
+static void CG_StanceUp_f(void)
+{
+	trap_SendClientCommand("stanceup");
+}
+static void CG_StanceDown_f(void)
+{
+	trap_SendClientCommand("stancedown");
+}
 
 static consoleCommand_t commands[] =
 {
@@ -1357,6 +1365,8 @@ static consoleCommand_t commands[] =
 	{ "weapprevinbank",      CG_PrevWeaponInBank_f       },
 	{ "weapnext",            CG_NextWeaponBar_f          },
 	{ "weapprev",            CG_PrevWeaponBar_f          },
+	{ "stanceup",            CG_StanceUp_f              },
+	{ "stancedown",          CG_StanceDown_f            },
 	{ "weapalt",             CG_AltWeapon_f              },
 	{ "weapon",              CG_Weapon_f                 },
 	{ "weaponbank",          CG_WeaponBank_f             },

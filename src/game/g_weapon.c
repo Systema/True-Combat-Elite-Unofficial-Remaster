@@ -3569,12 +3569,30 @@ Bullet_Endpos
 */
 static void G_TCEWallShotAngles(gentity_t *ent, const vec3_t base, vec3_t result)
 {
+	qboolean proneWall;
     VectorCopy(base, result);
-    if(g_weaponWallAvoidance.integer && TCE_WeaponWallFirearm(ent->client->ps.weapon) && (ent->client->ps.eFlags&EF_PRONE)) {
-        result[YAW]+=ent->client->pmext.tceWeaponWallProneYaw;return;
+    proneWall = g_weaponWallAvoidance.integer &&
+        TCE_WeaponWallFirearm(ent->client->ps.weapon) &&
+        (ent->client->ps.eFlags & EF_PRONE);
+    if (proneWall)
+    {
+        result[YAW] += ent->client->pmext.tceWeaponWallProneYaw;
     }
-    result[PITCH] = TCE_WeaponWallAimPitch(base[PITCH],
-        TCE_WeaponWallPosturePitch(ent->client->ps.eFlags,ent->client->ps.pm_flags,
+    if (!(ent->client->ps.stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
+        ((ent->client->ps.persistant[14] & 0x30) ||
+         (ent->client->ps.eFlags & EF_DUCK_TIER)))
+    {
+        result[PITCH] +=
+            (ent->client->ps.holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
+        result[YAW] +=
+            (ent->client->ps.holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+    }
+    if (proneWall)
+    {
+        return;
+    }
+    result[PITCH] = TCE_WeaponWallAimPitch(result[PITCH],
+            TCE_WeaponWallPosturePitch(ent->client->ps.eFlags,ent->client->ps.pm_flags,
             TCE_WeaponWallPitch(g_weaponWallAvoidance.integer,
                 ent->client->ps.weapon, ent->client->pmext.tceWeaponWallAmount)));
 }
@@ -3627,6 +3645,11 @@ void Bullet_Endpos(gentity_t *ent, float spread, vec3_t *end)
 			shotSpread = 1200;
 		}
 	}
+	if ((client->ps.eFlags & EF_DUCK_TIER) &&
+	    !(client->ps.stats[STAT_TCE_WEAPON_FLAGS] & 4))
+	{
+		shotSpread *= .5f;
+	}
 	{
 		vec3_t lowered;
 		G_TCEWallShotAngles(ent, client->pmext.tceShotAngles, lowered);
@@ -3668,6 +3691,7 @@ void Bullet_Endpos(gentity_t *ent, float spread, vec3_t *end)
 		aim.aiming         = !!(ent->client->ps.stats[STAT_TCE_WEAPON_FLAGS] & 4);
 		aim.prone          = !!(ent->client->ps.eFlags & EF_PRONE);
 		aim.ducked         = !!(ent->client->ps.pm_flags & PMF_DUCKED);
+		aim.duckTier       = !!(ent->client->ps.eFlags & EF_DUCK_TIER);
 		aim.movementSpread = ent->client->ps.holdable[0];
 		aim.shotSpread     = ent->client->ps.holdable[1];
 		aim.phase          = ent->client->ps.stats[STAT_TCE_AIM_PHASE];
@@ -4930,8 +4954,9 @@ void ShotgunPattern(vec3_t origin, vec3_t direction, int seed, gentity_t *ent)
 	{
 		float radius = (float)sqrtl((long double)Q_random(&seed));
 		float angle = (float)((long double)Q_crandom(&seed) * 3.141);
-		float horizontal = (float)(cosl((long double)angle) * radius * 115.0f);
-		float elevation = (float)((long double)radius * sinl((long double)angle) * 115.0f);
+		float spread = (ent->client->ps.eFlags & EF_DUCK_TIER) ? 57.5f : 115.0f;
+		float horizontal = (float)(cosl((long double)angle) * radius * spread);
+		float elevation = (float)((long double)radius * sinl((long double)angle) * spread);
 		for (j = 0; j < 3; ++j)
 		{
 			end[j] = (float)((((long double)axis[j] * 8192.0f + origin[j]) +
@@ -4959,8 +4984,9 @@ void ShotgunPattern(vec3_t origin, vec3_t direction, int seed, gentity_t *ent)
 	{
 		float  radius     = (float)sqrt(Q_random(&seed));
 		double angle      = Q_crandom(&seed) * 3.141;
-		float  horizontal = (float)(cos(angle) * radius * 115.0);
-		double elevation  = sin(angle) * radius * 115.0;
+		float  spread     = (ent->client->ps.eFlags & EF_DUCK_TIER) ? 57.5f : 115.0f;
+		float  horizontal = (float)(cos(angle) * radius * spread);
+		double elevation  = sin(angle) * radius * spread;
 		end[0] = (float)((double)vertical[0] * elevation +
 		                 (double)side[0] * horizontal + (double)axis[0] * 8192.0 + origin[0]);
 		end[1] = (float)((double)vertical[1] * elevation +

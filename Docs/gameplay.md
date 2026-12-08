@@ -17,7 +17,16 @@ Not every map supplies every mode. Select the mode at process/map startup with
 Use **Options -> Controls** to inspect and change your actual bindings.
 Profiles may override defaults. Named actions include Attack, Aim / Iron Sights,
 Reload Weapon, Switch Firemode, Jump, Crouch, Prone, Use (Activate), Deploy Menu,
-Scores, Weapon Stats, Objective and Drop Objective.
+Scores, Weapon Stats, Objective, Drop Objective and Stance Up/Down.
+
+The mouse wheel defaults to **Stance Up/Down**, cycling through Stand,
+Duck Stand, Crouch and Duck Crouch without entering prone. Weapon Next/Previous
+remain bindable separately.
+
+Duck stances disable aiming down sights, halve hipfire spread and force CQB
+freeaim. In other stances, `cg_cqbIdleFreeaim 1` enables freeaim while hipfiring;
+the default is `0`. Weapon scripts may provide `gunViewOffsetDuck` to customize
+the smoothly blended first-person weapon position in either duck stance.
 
 The native **Use/Activate** action, conventionally bound to F, also drives
 relevant bot object and switch interactions. A weapon change during reload

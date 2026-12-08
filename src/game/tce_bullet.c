@@ -40,6 +40,10 @@ void TCE_BulletEndpos(const tce_weaponDef_t *def,
 			spread = 1200;
 		}
 	}
+	if (aim->duckTier && !aim->aiming)
+	{
+		spread *= 0.5f;
+	}
 	AngleVectors(aim->shotAngles, direction, NULL, NULL);
 	for (i = 0; i < 3; ++i)
 		end[i] = (float)((double)direction[i] * distance + aim->muzzle[i]);

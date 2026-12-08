@@ -7,7 +7,7 @@
  * The renderers may mutate end; the trace controller observes that mutation. */
 typedef struct
 {
-	int localClient, maxClients, predictBullets;
+	int localClient, maxClients, predictBullets, duckTier;
 	const tce_weaponDef_t *weapons;
 	void (*trace)(trace_t *, const float *, const float *, const float *, const float *, int, int);
 	void (*bullet)(float *, int, float *, int, int, int, float, int, int, float *, int);
