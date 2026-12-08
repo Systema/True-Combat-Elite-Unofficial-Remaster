@@ -47,7 +47,6 @@ typedef char movementCharacterModel[(offsetof(bg_character_t, animModelInfo) == 
 #endif
 #endif
 
-#if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
 /* Interpret wrapped native posture timestamps without signed C overflow. */
 typedef char proneTimeLayout[(sizeof(unsigned) == 4 && sizeof(int) == 4) ? 1 : -1];
 static int PM_ProneTimeValue(unsigned bits)
@@ -56,8 +55,6 @@ static int PM_ProneTimeValue(unsigned bits)
 	memcpy(&value, &bits, sizeof(value));
 	return value;
 }
-
-#endif
 
 #ifdef CGAMEDLL
 #define PM_GameType cg_gameType.integer
@@ -1800,16 +1797,11 @@ static void PM_TCESetStanceTier(playerState_t *ps, int stance)
 	    ((stance << TCE_STAT_STANCE_SHIFT) & TCE_STAT_STANCE_MASK);
 }
 
-static int PM_TCEConsumeStanceImpulse(playerState_t *ps)
+static int PM_TCEConsumeStanceImpulse(void)
 {
-	int flags = ps->stats[STAT_TCE_WEAPON_FLAGS];
-	ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
-	                                       TCE_STAT_STANCE_INPUT_DOWN);
-	if (!(flags & TCE_STAT_STANCE_INPUT_PENDING))
-	{
-		return 0;
-	}
-	return (flags & TCE_STAT_STANCE_INPUT_DOWN) ? -1 : 1;
+	int impulse = pm->tceStanceImpulse;
+	pm->tceStanceImpulse = 0;
+	return impulse > 0 ? 1 : impulse < 0 ? -1 : 0;
 }
 
 static float PM_TCEStanceMaxZ(int stance)
@@ -1852,7 +1844,7 @@ static void PM_TCEHandleProneStanceImpulse(void)
 	int           impulse;
 	if (ps->pm_type == PM_DEAD)
 	{
-		PM_TCEConsumeStanceImpulse(ps);
+		PM_TCEConsumeStanceImpulse();
 		PM_TCESetStanceTier(ps, STANCE_STAND);
 		ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
 		return;
@@ -1861,7 +1853,7 @@ static void PM_TCEHandleProneStanceImpulse(void)
 	{
 		return;
 	}
-	impulse = PM_TCEConsumeStanceImpulse(ps);
+	impulse = PM_TCEConsumeStanceImpulse();
 	ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
 	PM_TCESetStanceTier(ps, STANCE_CROUCH);
 	if (impulse != 1 || !PM_TCEStanceClearance(STANCE_CROUCH))
@@ -4563,8 +4555,7 @@ static void PM_CheckDuck(void)
 	memcpy(&pm->mins[2], &ps->mins[2], sizeof(float));
 	if (ps->pm_type == PM_DEAD)
 	{
-		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
-		                                       TCE_STAT_STANCE_INPUT_DOWN);
+		PM_TCEConsumeStanceImpulse();
 		PM_TCESetStanceTier(ps, STANCE_STAND);
 		ps->eFlags &= ~(EF_DUCK_TIER | EF_CROUCHING);
 		pm->maxs[2]    = ps->maxs[2];
@@ -4573,8 +4564,7 @@ static void PM_CheckDuck(void)
 	}
 	if (ps->pm_type == PM_SPECTATOR)
 	{
-		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(TCE_STAT_STANCE_INPUT_PENDING |
-		                                       TCE_STAT_STANCE_INPUT_DOWN);
+		PM_TCEConsumeStanceImpulse();
 		PM_TCESetStanceTier(ps, STANCE_STAND);
 		ps->eFlags &= ~EF_DUCK_TIER;
 		pm->maxs[2]    = ps->crouchMaxZ;
@@ -4588,7 +4578,7 @@ static void PM_CheckDuck(void)
 		stance = STANCE_CROUCH;
 	}
 	previousStance = stance;
-	impulse = PM_TCEConsumeStanceImpulse(ps);
+	impulse = PM_TCEConsumeStanceImpulse();
 	if (impulse < 0 && stance < STANCE_DUCK_CROUCH)
 	{
 		++stance;
@@ -5940,7 +5930,7 @@ static qboolean PM_TCECancelAim(void)
 	    !pml.ladder && ps->stats[STAT_HEALTH] > 0 && !(flags & 0x1000) &&
 	    PM_ProneTimeValue((unsigned)pm->cmd.serverTime - (unsigned)pm->pmext->proneTime) >= 200 &&
 	    PM_ProneTimeValue((unsigned)pm->cmd.serverTime + (unsigned)pm->pmext->proneTime) >= 200 &&
-	    !(ps->eFlags & EF_PRONE_MOVING) && !(ps->eFlags & EF_DUCK_TIER))
+	    !(ps->eFlags & EF_DUCK_TIER))
 	{
 		return qfalse;
 	}
@@ -6019,8 +6009,7 @@ static qboolean PM_TCECancelAim(void)
 	     (ps->pm_flags & PMF_DUCKED) || (ps->eFlags & EF_PRONE)) && !pml.ladder &&
 	    ps->stats[STAT_HEALTH] > 0 && !(flags & 0x1000) &&
 	    pm->cmd.serverTime - pm->pmext->proneTime >= 200 &&
-	    pm->cmd.serverTime + pm->pmext->proneTime >= 200 && !(ps->eFlags & EF_PRONE_MOVING) &&
-	    !(ps->eFlags & EF_DUCK_TIER))
+	    pm->cmd.serverTime + pm->pmext->proneTime >= 200 && !(ps->eFlags & EF_DUCK_TIER))
 	{
 		return qfalse;
 	}
@@ -9757,7 +9746,6 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 {
 	float   pitch, yaw, radius, step, dt, kick[2], desired[2], raw[2], limit;
 	int     i;
-	qboolean idleFreeAim;
 	pmove_t leanMove;
 	dt = pml.frametime;
 	if (dt <= 0 || dt > .2f)
@@ -9782,9 +9770,7 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 	}
 	pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 	yaw   = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
-	idleFreeAim = !(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
-	              ((ps->persistant[14] & 0x30) || (ps->eFlags & EF_DUCK_TIER));
-	if (!(cmd->buttons & BUTTON_FREELOOK) && !idleFreeAim)
+	if (!(cmd->buttons & BUTTON_FREELOOK))
 	{
 		radius = sqrt(pitch * pitch + yaw * yaw);
 		step   = (8.533333778381348f * radius + 15.f) * dt;

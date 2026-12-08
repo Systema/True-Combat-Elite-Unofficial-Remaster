@@ -3579,7 +3579,7 @@ static void G_TCEWallShotAngles(gentity_t *ent, const vec3_t base, vec3_t result
         result[YAW] += ent->client->pmext.tceWeaponWallProneYaw;
     }
     if (!(ent->client->ps.stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
-        ((ent->client->ps.persistant[14] & 0x30) ||
+        ((ent->client->ps.persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
          (ent->client->ps.eFlags & EF_DUCK_TIER)))
     {
         result[PITCH] +=

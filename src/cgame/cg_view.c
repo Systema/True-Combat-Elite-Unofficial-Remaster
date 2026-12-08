@@ -19,10 +19,6 @@
 extern vmCvar_t cg_portalScopes;
 extern vmCvar_t cg_aspectMode;
 
-//========================
-extern pmove_t cg_pmove;
-//========================
-
 /*
 =============================================================================
 
@@ -2696,10 +2692,15 @@ int CG_CalcViewValues(void)
 		VectorCopy(cg.refdefViewAngles, cg.tceWeaponViewAngles);
 		AnglesToAxis(cg.tceWeaponViewAngles, cg.tceWeaponViewAxis);
 		cg.tceWeaponViewValid = qtrue;
-		if (ps->holdable[TCE_FREELOOK_PITCH] && ps->holdable[TCE_FREELOOK_YAW])
 		{
-			cg.refdefViewAngles[PITCH] += (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
-			cg.refdefViewAngles[YAW]   += (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+			usercmd_t cmd;
+			trap_GetUserCmd(trap_GetCurrentCmdNumber(), &cmd);
+			if ((cmd.buttons & BUTTON_FREELOOK) &&
+			    ps->holdable[TCE_FREELOOK_PITCH] && ps->holdable[TCE_FREELOOK_YAW])
+			{
+				cg.refdefViewAngles[PITCH] += (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
+				cg.refdefViewAngles[YAW]   += (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+			}
 		}
 	}
 

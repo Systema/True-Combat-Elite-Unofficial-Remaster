@@ -248,9 +248,9 @@ int CG_TCEPresentationPrepare(centity_t *cent,const bg_character_t *character,re
     cent->tceWeaponWallPitch=input.weaponWallPitch;
     cent->tceWeaponWallAmount=fabsf(input.weaponWallPitch)/((state->eFlags&EF_PRONE)?70.5f:78.f);
     if(cent->tceWeaponWallAmount>1.f)cent->tceWeaponWallAmount=1.f;
-    CG_TCEWeaponWallPose(body,character,cent,cent->tceWeaponWallAmount);
     PresentationLerp(&cent->pe.legs,animation[0],state->legsAnim,&sample[0],rate[0],cg.time);
     PresentationLerp(&cent->pe.torso,animation[1],state->torsoAnim,&sample[1],rate[1],cg.time);
+    CG_TCEWeaponWallPose(body,character,cent,cent->tceWeaponWallAmount);
     success=1;
 finish:
     if(!success&&presentationActive[index]) {

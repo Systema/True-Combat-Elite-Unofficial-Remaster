@@ -81,9 +81,20 @@ typedef char tce_deploy_name_offset_check[offsetof(tce_weaponInfo_t, deployMenuS
 typedef char tce_part_size_check[sizeof(tce_partModel_t) == 100 ? 1 : -1];
 typedef char tce_parts_offset_check[offsetof(tce_weaponInfo_t, partModels) == 0x5f0 ? 1 : -1];
 typedef char tce_mod_offset_check[offsetof(tce_weaponInfo_t, modModels) == 0xe30 ? 1 : -1];
+typedef struct
+{
+	vec3_t rotationCollisionOffset;
+	qboolean hasRotationCollisionOffset;
+	vec3_t rotationCollisionOffsetAngle;
+	qboolean hasRotationCollisionOffsetAngle;
+	float collisionScale;
+	qboolean hasCollisionScale;
+} tce_weaponCollisionPose_t;
 enum { TCE_TRAIL_NONE, TCE_TRAIL_GRENADE, TCE_TRAIL_ROCKET, TCE_TRAIL_PYROSMOKE, TCE_TRAIL_DYNAMITE };
 enum { TCE_BRASS_NONE, TCE_BRASS_MACHINEGUN, TCE_BRASS_PANZERFAUST };
 extern tce_weaponInfo_t tce_cg_weapons[64];
+extern tce_weaponCollisionPose_t tce_cg_standDuckCollisionPose[64];
+extern tce_weaponCollisionPose_t tce_cg_crouchDuckCollisionPose[64];
 extern int tce_customWeaponIcons[64];
 extern vec3_t tce_cg_gunViewOffsetDuck[64];
 extern qboolean tce_cg_hasGunViewOffsetDuck[64];

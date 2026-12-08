@@ -1374,7 +1374,14 @@ void CG_PredictPlayerState(void)
 
 		fflush(stdout);
 
+		cg_pmove.tceStanceImpulse =
+			cmdNum == current && cg_pmove.ps->pm_type == PM_NORMAL ? cg.tceStanceImpulse : 0;
 		Pmove(&cg_pmove);
+		if (cmdNum == current)
+		{
+			cg.tceStanceImpulse = cg_pmove.ps->pm_type == PM_NORMAL ?
+			                      cg_pmove.tceStanceImpulse : 0;
+		}
 
 		moved = qtrue;
 

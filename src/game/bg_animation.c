@@ -280,6 +280,8 @@ static animConditionTable_t animConditionsTable[NUM_ANIM_CONDITIONS] =
 	{ ANIM_CONDTYPE_BITFLAGS, animGenBitFlagStr            },
 	{ ANIM_CONDTYPE_VALUE,    animAIStateStr               },
 	{ ANIM_CONDTYPE_VALUE,    animWeaponTypesStr           },
+	{ ANIM_CONDTYPE_VALUE,    NULL                         },
+	{ ANIM_CONDTYPE_VALUE,    NULL                         },
 };
 
 //------------------------------------------------------------

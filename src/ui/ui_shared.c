@@ -6305,8 +6305,8 @@ static bind_t g_bindings[] =
 	{"weaponbank 9",	'9',			-1, -1, -1},
 	{"weaponbank 10",	'0',			-1, -1, -1},
 	{"+attack", 		K_CTRL, 		-1, -1, -1},
-	{"weapprev",		K_MWHEELDOWN,	-1, -1, -1},
-	{"weapnext",		K_MWHEELUP,		-1, -1, -1},
+	{"stancedown",		K_MWHEELDOWN,	-1, -1, -1},
+	{"stanceup",		K_MWHEELUP,		-1, -1, -1},
 	{"weapalt",			-1,				-1, -1, -1},
 	{"weaplastused",	-1,				-1, -1, -1},//----(SA)	added
 	{"weapnextinbank",	-1,				-1, -1, -1},//----(SA)	added

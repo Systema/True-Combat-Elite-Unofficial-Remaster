@@ -296,7 +296,8 @@ void CG_PredictedFire(centity_t *cent)
 	}
 	VectorCopy(ps->viewangles, angles);
 	if (!(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
-	    ((ps->persistant[14] & 0x30) || (ps->eFlags & EF_DUCK_TIER)))
+	    ((ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
+	     (ps->eFlags & EF_DUCK_TIER)))
 	{
 		angles[PITCH] += (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 		angles[YAW] += (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;

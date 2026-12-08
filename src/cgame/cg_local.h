@@ -894,6 +894,7 @@ typedef struct
 	refEntity_t tcePortalScopeEntity;
 	int tceStanceTime, tceWeaponDuckTime, tceProneTime, tceDuckOffsetTime;
 	float tceDuckOffsetFrom, tceDuckOffsetTo;
+	int tceStanceImpulse;
 	int tceSwayTime;
 	vec3_t tcePriorForward;
 	float tceSwayHorizontal, tceSwayVertical, tceTacticalScale;

@@ -809,10 +809,12 @@ void SpectatorThink(gentity_t *ent, usercmd_t *ucmd)
 
 		// set up for pmove
 		memset(&pm, 0, sizeof(pm));
+		client->tceStanceImpulse = 0;
 		pm.ps            = &client->ps;
 		pm.pmext         = &client->pmext;
 		pm.character     = client->pers.character;
 		pm.cmd           = *ucmd;
+		pm.tceStanceImpulse = 0;
 		pm.skill         = client->sess.skill;
 		pm.tracemask     = MASK_PLAYERSOLID & ~CONTENTS_BODY; // spectators can fly through bodies
 		pm.trace         = trap_TraceCapsuleNoEnts;
@@ -1643,6 +1645,8 @@ void ClientThink_real(gentity_t *ent)
 	pm.pmext                         = &client->pmext;
 	pm.tceWeaponWallLeanMode         = g_leanmode.integer>0;
 	pm.tceWeaponWallEnabled          = g_weaponWallAvoidance.integer != 0;
+	pm.tceStanceImpulse              = client->ps.pm_type == PM_NORMAL ?
+	                                 client->tceStanceImpulse : 0;
 	pm.character                     = client->pers.character;
 	pm.tceBotFreeClimb               = (ent->r.svFlags & SVF_BOT) && client->tceNavFreeClimbRequested;
 	client->tceNavFreeClimbRequested = qfalse;
@@ -1766,6 +1770,7 @@ void ClientThink_real(gentity_t *ent)
 	G_TCEPoseBeginCommand(ent);
 	monsterslick = Pmove(&pm);
 	G_TCEPoseEndCommand(ent);
+	client->tceStanceImpulse = pm.tceStanceImpulse;
 
 	// Gordon: thx to bani for this
 	// ikkyo - fix leaning players bug

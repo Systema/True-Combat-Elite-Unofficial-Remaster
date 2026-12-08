@@ -1233,6 +1233,10 @@ CG_CalculateWeaponPosition
 */
 static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
 {
+    static const vec3_t standDuckDefaultOffset = { -4.f, 4.f, -9.f };
+    static const vec3_t standDuckDefaultAngle = { -8.f, 4.f, -2.f };
+    static const vec3_t crouchDuckDefaultOffset = { 7.f, -5.f, -25.f };
+    static const vec3_t crouchDuckDefaultAngle = { -12.f, -5.f, 3.f };
     float amount;
     float coverLift = 0.f;
     vec3_t forward, right, up;
@@ -1240,9 +1244,10 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     trace_t wallHit;
     int hitFound = 0;
     const tce_weaponInfo_t *media;
+    const tce_weaponCollisionPose_t *stancePose = NULL;
     const vec3_t *rotationOffset, *rotationOffsetAngle, *reloadOffset, *reloadOffsetAngle;
     qboolean hasRotationOffset, hasRotationOffsetAngle, hasReloadOffset, hasReloadOffsetAngle;
-    qboolean prone, crouched, reloading;
+    qboolean prone, crouched, duckTier, standDuck, crouchDuck, reloading;
     float reloadBlend, collisionBlend, reloadPoseBlend;
     if (cg.renderingThirdPerson || !cgs.tceWeaponWallAvoidance || !TCE_WeaponWallFirearm(weapon)) return;
     amount = cg.pmext.tceWeaponWallAmount;
@@ -1251,13 +1256,18 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     media = weapon >= 0 && weapon < TCE_MAX_WEAPONS ? &tce_cg_weapons[weapon] : NULL;
     prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
     crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
-    reloading = cg.predictedPlayerState.weaponstate == WEAPON_RELOADING && amount > 0.f;
+    duckTier = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) != 0;
+    standDuck = !prone && !crouched && duckTier;
+    crouchDuck = !prone && crouched && duckTier;
+    reloading = cg.predictedPlayerState.weaponstate == WEAPON_RELOADING ||
+                cg.predictedPlayerState.weaponstate == WEAPON_TCE_RELOAD_START ||
+                cg.predictedPlayerState.weaponstate == WEAPON_TCE_RELOAD_END;
     VectorCopy(cg.predictedPlayerState.viewangles, aimAngles);
     aimAngles[ROLL] = 0.f;
     AngleVectors(aimAngles, forward, right, up);
     TCE_WeaponWallTraceFan(&cg.predictedPlayerState, aimAngles, 0, CG_Trace,
                            &wallHit, NULL, &hitFound, &coverLift);
-    if (coverLift > 0.f)
+    if (!reloading && coverLift > 0.f)
     {
         VectorMA(origin, coverLift, up, origin);
     }
@@ -1275,7 +1285,7 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
         if (elapsed > 50) elapsed = 50;
         cg.tceWeaponReloadCollisionLastTime = cg.time;
         step = (float)elapsed / 130.f;
-        if (reloading)
+        if (reloading && amount > 0.f)
         {
             cg.tceWeaponReloadCollisionBlend += step;
             if (cg.tceWeaponReloadCollisionBlend > 1.f) cg.tceWeaponReloadCollisionBlend = 1.f;
@@ -1305,6 +1315,19 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
             hasReloadOffset = media->hasProneCollisionReloadOffset;
             hasReloadOffsetAngle = media->hasProneCollisionReloadOffsetAngle;
         }
+        else if (crouchDuck)
+        {
+            stancePose = weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
+                         &tce_cg_crouchDuckCollisionPose[weapon] : NULL;
+            rotationOffset = &media->crouchRotationCollisionOffset;
+            rotationOffsetAngle = &media->crouchRotationCollisionOffsetAngle;
+            reloadOffset = &media->crouchCollisionReloadOffset;
+            reloadOffsetAngle = &media->crouchCollisionReloadOffsetAngle;
+            hasRotationOffset = media->hasCrouchRotationCollisionOffset;
+            hasRotationOffsetAngle = media->hasCrouchRotationCollisionOffsetAngle;
+            hasReloadOffset = media->hasCrouchCollisionReloadOffset;
+            hasReloadOffsetAngle = media->hasCrouchCollisionReloadOffsetAngle;
+        }
         else if (crouched)
         {
             rotationOffset = &media->crouchRotationCollisionOffset;
@@ -1315,6 +1338,19 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
             hasRotationOffsetAngle = media->hasCrouchRotationCollisionOffsetAngle;
             hasReloadOffset = media->hasCrouchCollisionReloadOffset;
             hasReloadOffsetAngle = media->hasCrouchCollisionReloadOffsetAngle;
+        }
+        else if (standDuck)
+        {
+            stancePose = weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
+                         &tce_cg_standDuckCollisionPose[weapon] : NULL;
+            rotationOffset = &media->standRotationCollisionOffset;
+            rotationOffsetAngle = &media->standRotationCollisionOffsetAngle;
+            reloadOffset = &media->standCollisionReloadOffset;
+            reloadOffsetAngle = &media->standCollisionReloadOffsetAngle;
+            hasRotationOffset = media->hasStandRotationCollisionOffset;
+            hasRotationOffsetAngle = media->hasStandRotationCollisionOffsetAngle;
+            hasReloadOffset = media->hasStandCollisionReloadOffset;
+            hasReloadOffsetAngle = media->hasStandCollisionReloadOffsetAngle;
         }
         else
         {
@@ -1328,12 +1364,36 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
             hasReloadOffsetAngle = media->hasStandCollisionReloadOffsetAngle;
         }
     }
+    if (stancePose)
+    {
+        rotationOffset = &stancePose->rotationCollisionOffset;
+        rotationOffsetAngle = &stancePose->rotationCollisionOffsetAngle;
+        hasRotationOffset = stancePose->hasRotationCollisionOffset;
+        hasRotationOffsetAngle = stancePose->hasRotationCollisionOffsetAngle;
+    }
+    if (standDuck && !hasRotationOffset)
+    {
+        rotationOffset = &standDuckDefaultOffset;
+        hasRotationOffset = qtrue;
+    }
+    if (crouchDuck && !hasRotationOffset)
+    {
+        rotationOffset = &crouchDuckDefaultOffset;
+        hasRotationOffset = qtrue;
+    }
     reloadPoseBlend = (hasReloadOffset || hasReloadOffsetAngle) ? reloadBlend : 0.f;
-    collisionBlend = amount * (1.f - reloadPoseBlend);
+    collisionBlend = reloading ? 0.f : amount * (1.f - reloadPoseBlend);
     if (hasRotationOffsetAngle)
     {
         int i;
         for (i = 0; i < 3; ++i) angles[i] += (*rotationOffsetAngle)[i] * collisionBlend;
+    }
+    else if (standDuck || crouchDuck)
+    {
+        const vec3_t *defaultAngle = standDuck ?
+                                     &standDuckDefaultAngle : &crouchDuckDefaultAngle;
+        int i;
+        for (i = 0; i < 3; ++i) angles[i] += (*defaultAngle)[i] * collisionBlend;
     }
     if (hasReloadOffsetAngle)
     {
@@ -1350,7 +1410,7 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     }
     if (prone)
     {
-        angles[YAW] += cg.pmext.tceWeaponWallProneYaw;
+        if (!reloading) angles[YAW] += cg.pmext.tceWeaponWallProneYaw;
         if (hasReloadOffset) VectorMA(origin, reloadPoseBlend, *reloadOffset, origin);
         if (hasRotationOffset) VectorMA(origin, collisionBlend, *rotationOffset, origin);
         return;
@@ -1387,26 +1447,48 @@ static float CG_TCEWeaponWallViewScale(int weapon)
 {
 	const tce_weaponInfo_t *media;
 	float amount, scale;
-	qboolean prone, crouched, hasReloadPose;
+	qboolean prone, crouched, duckTier, hasReloadPose;
+	const tce_weaponCollisionPose_t *stancePose = NULL;
 	if (cg.renderingThirdPerson || !cgs.tceWeaponWallAvoidance ||
 	    !TCE_WeaponWallFirearm(weapon) || weapon < 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		return 1.f;
+	}
+	if (cg.predictedPlayerState.weaponstate == WEAPON_RELOADING ||
+	    cg.predictedPlayerState.weaponstate == WEAPON_TCE_RELOAD_START ||
+	    cg.predictedPlayerState.weaponstate == WEAPON_TCE_RELOAD_END)
 	{
 		return 1.f;
 	}
 	media = &tce_cg_weapons[weapon];
 	prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
 	crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
+	duckTier = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) != 0;
 	if (prone)
 	{
 		scale = media->proneCollisionScale;
 		hasReloadPose = media->hasProneCollisionReloadOffset ||
 		                media->hasProneCollisionReloadOffsetAngle;
 	}
+	else if (crouched && duckTier)
+	{
+		stancePose = &tce_cg_crouchDuckCollisionPose[weapon];
+		scale = stancePose->hasCollisionScale ? stancePose->collisionScale : 1.f;
+		hasReloadPose = media->hasCrouchCollisionReloadOffset ||
+		                media->hasCrouchCollisionReloadOffsetAngle;
+	}
 	else if (crouched)
 	{
 		scale = media->crouchCollisionScale;
 		hasReloadPose = media->hasCrouchCollisionReloadOffset ||
 		                media->hasCrouchCollisionReloadOffsetAngle;
+	}
+	else if (duckTier)
+	{
+		stancePose = &tce_cg_standDuckCollisionPose[weapon];
+		scale = stancePose->hasCollisionScale ? stancePose->collisionScale : 1.f;
+		hasReloadPose = media->hasStandCollisionReloadOffset ||
+		                media->hasStandCollisionReloadOffsetAngle;
 	}
 	else
 	{
@@ -1451,6 +1533,17 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
 			VectorCopy(cg.tceWeaponViewOrigin, s.viewOrigin);
 			AxisCopy(cg.tceWeaponViewAxis, s.viewAxis);
 			VectorCopy(cg.tceWeaponViewAngles, s.viewAngles);
+		}
+		if (!cg.renderingThirdPerson &&
+		    !(ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
+		    ((ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
+		     (ps->eFlags & EF_DUCK_TIER)))
+		{
+			s.viewAngles[PITCH] +=
+				(ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
+			s.viewAngles[YAW] +=
+				(ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+			AnglesToAxis(s.viewAngles, s.viewAxis);
 		}
 		VectorCopy(tce_cg_weapons[weapon].gunViewAngles, s.gunViewAngles);
 		s.proneMovingTime                                 = cg.proneMovingTime;

@@ -922,6 +922,7 @@ struct gclient_s
 	qboolean maxlivescalced;
 	/* Consumed by the next real ClientThink Pmove. Never a playerState flag. */
 	qboolean tceNavFreeClimbRequested;
+	int tceStanceImpulse;               /* Private pending one-step stance input. */
 };
 
 typedef struct

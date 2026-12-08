@@ -111,13 +111,15 @@ static float TCE_WeaponWall3PFraction(const playerState_t *ps, int leanMode,
                   const vec3_t, int, int))
 {
     trace_t hit;
-    vec3_t start, end, angles, forward, right, mins = { 0.f, 0.f, 0.f };
-    vec3_t maxs = { 0.f, 0.f, 0.f };
+    vec3_t start, end, angles, forward, right, mins = { -1.f, -1.f, -1.f };
+    vec3_t maxs = { 1.f, 1.f, 1.f };
     float reach, lean;
 
     if (!TCE_WeaponWallFirearm(ps->weapon))
         return 1.f;
     reach = BG_GetMD3CollisionReach(ps->weapon);
+    if (!(reach > 0.f))
+        reach = 48.f;
     if (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4)
         reach *= BG_GetMD3AdsCollisionScale(ps->weapon);
     if (!(reach > 0.f))
@@ -189,6 +191,7 @@ static void TCE_WeaponWallProtectHead(playerState_t *ps, const vec3_t bodyMins,
 {
     vec3_t angles={0,0,0},forward,right,start,end,offset,wanted;
     vec3_t mins,maxs;trace_t head,body;float scale,reach,lean,pitch,length,back;int i;
+    if (!(ps->eFlags & EF_PRONE)) return;
     if (ps->pm_type!=PM_NORMAL || (ps->eFlags&EF_DEAD) || (ps->pm_flags&PMF_LADDER)) return;
     scale=(ps->stats[STAT_TCE_FLAGS]&0x200)?1.25f:1.f;
     angles[YAW]=ps->viewangles[YAW];AngleVectors(angles,forward,right,NULL);

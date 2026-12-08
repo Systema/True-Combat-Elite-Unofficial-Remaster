@@ -7,6 +7,7 @@
 
 #include "cg_local.h"
 #include "../game/tce_bg.h"
+#include "../game/tce_numeric.h"
 #include "tce_flash.h"
 
 /*
@@ -618,14 +619,6 @@ void CG_TransitionPlayerState(playerState_t *ps, playerState_t *ops)
 
 	if (ps->eFlags & EF_PRONE_MOVING)
 	{
-		if (ps->weapon == 20)
-		{
-			if (ps->eFlags & EF_ZOOMING)
-			{
-				trap_SendConsoleCommand("-zoom\n");
-			}
-		}
-
 		if (!(ops->eFlags & EF_PRONE_MOVING))
 		{
 			// ydnar: this screws up auto-switching when dynamite planted or grenade thrown/out of ammo
@@ -653,8 +646,32 @@ void CG_TransitionPlayerState(playerState_t *ps, playerState_t *ops)
 	// smooth the ducking viewheight change
 	if (ps->viewheight != ops->viewheight && ps->persistant[PERS_TEAM] != TEAM_SPECTATOR)
 	{
-		cg.duckChange = ps->viewheight - ops->viewheight;
-		cg.duckTime   = cg.time;
+		float oldViewHeight = (float)ops->viewheight;
+		int duration, elapsed;
+#if defined(__linux__)
+		duration = ((ps->eFlags & EF_PRONE) ||
+		            ((ps->eFlags ^ ops->eFlags) & EF_PRONE) ||
+		            TCE_AddInt32(cg.tceProneTime, cg.time) < 750) ? 750 : 250;
+		elapsed = TCE_SubInt32(cg.time, cg.duckTime);
+#else
+		duration = ((ps->eFlags & EF_PRONE) ||
+		            ((ps->eFlags ^ ops->eFlags) & EF_PRONE) ||
+		            cg.tceProneTime + cg.time < 750) ? 750 : 250;
+		elapsed = cg.time - cg.duckTime;
+#endif
+		if (elapsed >= 0 && elapsed < duration)
+		{
+#if defined(__linux__)
+			long double change = (long double)(duration - elapsed) * cg.duckChange *
+			                     (duration == 750 ? .0013333333190530539f : .004f);
+			oldViewHeight = (float)((long double)oldViewHeight - change);
+#else
+			oldViewHeight -= (float)(duration - elapsed) * cg.duckChange *
+			                 (duration == 750 ? .0013333333190530539f : .004f);
+#endif
+		}
+		cg.duckChange = (float)ps->viewheight - oldViewHeight;
+		cg.duckTime = cg.time;
 	}
 	/* Original CG_TransitionPlayerState30057060: signed posture timers
 	 * feed the complete weapon-position controller, independently of viewheight. */

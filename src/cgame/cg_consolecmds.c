@@ -1329,10 +1329,12 @@ static void CG_FreeLookUp_f(void)
 }
 static void CG_StanceUp_f(void)
 {
+	cg.tceStanceImpulse = 1;
 	trap_SendClientCommand("stanceup");
 }
 static void CG_StanceDown_f(void)
 {
+	cg.tceStanceImpulse = -1;
 	trap_SendClientCommand("stancedown");
 }
 

@@ -4166,14 +4166,8 @@ void ClientCommand(int clientNum)
 		if (!level.intermissiontime && ps->pm_type == PM_NORMAL &&
 		    ps->stats[STAT_HEALTH] > 0 && !(ps->pm_flags & PMF_FOLLOW))
 		{
-			int flags = ps->stats[STAT_TCE_WEAPON_FLAGS];
-			flags &= ~(TCE_STAT_STANCE_INPUT_PENDING | TCE_STAT_STANCE_INPUT_DOWN);
-			flags |= TCE_STAT_STANCE_INPUT_PENDING;
-			if (Q_stricmp(cmd, "stancedown") == 0)
-			{
-				flags |= TCE_STAT_STANCE_INPUT_DOWN;
-			}
-			ps->stats[STAT_TCE_WEAPON_FLAGS] = flags;
+			ent->client->tceStanceImpulse =
+				Q_stricmp(cmd, "stancedown") == 0 ? -1 : 1;
 		}
 		return;
 	}

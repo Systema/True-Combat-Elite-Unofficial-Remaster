@@ -1440,8 +1440,16 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
 	int            legsSet, torsoSet;
 	clientInfo_t   *ci;
 	bg_character_t *character;
+	qboolean       wallReloading = qfalse;
 
 	ci = &cgs.clientinfo[cent->currentState.clientNum];
+	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
+	{
+		int weaponstate = cg.predictedPlayerState.weaponstate;
+		wallReloading = weaponstate == WEAPON_RELOADING ||
+		                weaponstate == WEAPON_TCE_RELOAD_START ||
+		                weaponstate == WEAPON_TCE_RELOAD_END;
+	}
 
 	character = CG_CharacterForClientinfo(ci, cent);
 
@@ -1589,11 +1597,18 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
 		headAngles[ROLL]  += lean*1.2f;
 	}
 
-	if (cent->currentState.eType==ET_PLAYER &&
-	    !(cent->currentState.eFlags&(EF_DEAD|EF_PRONE|EF_FIRING)))
-		torsoAngles[PITCH] = TCE_WeaponWallTorsoPitch(torsoAngles[PITCH],cent->tceWeaponWallPitch);
+	if (cent->currentState.eType == ET_PLAYER &&
+	    !(cent->currentState.eFlags & (EF_DEAD | EF_PRONE | EF_FIRING)) &&
+	    !wallReloading &&
+	    !(cent->pe.torso.animation &&
+	      (cent->pe.torso.animation->flags & ANIMFL_FIRINGANIM)))
+	{
+		torsoAngles[PITCH] = TCE_WeaponWallTorsoPitch(torsoAngles[PITCH],
+		                                                cent->tceWeaponWallPitch);
+	}
 
-    if((cent->currentState.eFlags&EF_PRONE) && fabsf(cent->tceWeaponWallPitch)<=70.5f)
+    if((cent->currentState.eFlags&EF_PRONE) && !wallReloading &&
+       fabsf(cent->tceWeaponWallPitch)<=70.5f)
         torsoAngles[YAW]+=cent->tceWeaponWallPitch;
 	// pain twitch
 	CG_AddPainTwitch(cent, torsoAngles);
@@ -2340,6 +2355,16 @@ void CG_TCEWeaponWallPose(refEntity_t *body, const bg_character_t *character,
 	     (cent->pe.torso.animation->flags & ANIMFL_FIRINGANIM)))
 	{
 		return;
+	}
+	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
+	{
+		int weaponstate = cg.predictedPlayerState.weaponstate;
+		if (weaponstate == WEAPON_RELOADING ||
+		    weaponstate == WEAPON_TCE_RELOAD_START ||
+		    weaponstate == WEAPON_TCE_RELOAD_END)
+		{
+			return;
+		}
 	}
 	if (!(wallAmount > .05f))
 	{

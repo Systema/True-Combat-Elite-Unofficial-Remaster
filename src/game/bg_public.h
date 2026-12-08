@@ -84,6 +84,7 @@
 #define CROUCH_VIEWHEIGHT   16
 #define DUCK_CROUCH_VIEWHEIGHT 8
 #define DEAD_VIEWHEIGHT     -16
+#define TCE_PERS_CQB_IDLE_FREEAIM 0x20
 
 #define PRONE_VIEWHEIGHT    -8
 
@@ -615,6 +616,7 @@ typedef struct
 #endif
 	int tceWeaponWallLeanMode;
 	qboolean tceWeaponWallEnabled; /* Shared mod-private movement option. */
+	int tceStanceImpulse; /* Local one-step stance input; never networked in playerState. */
 } pmove_t;
 
 // if a full pmove isn't done on the client, you can just update the angles
@@ -663,8 +665,6 @@ typedef enum
 #define STAT_TCE_AIM_PHASE 13
 #define TCE_STAT_STANCE_SHIFT 16
 #define TCE_STAT_STANCE_MASK 0x00030000
-#define TCE_STAT_STANCE_INPUT_PENDING 0x00040000
-#define TCE_STAT_STANCE_INPUT_DOWN 0x00080000
 
 // player_state->persistant[] indexes
 // these fields are the only part of player_state that isn't
