@@ -1549,7 +1549,8 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
 		s.proneMovingTime                                 = cg.proneMovingTime;
 		s.flags_3407dfb0                                  = ps->stats[STAT_TCE_WEAPON_FLAGS];
 		s.stanceTime                                      = cg.tceStanceTime; s.pmFlags = ps->pm_flags;
-		s.duckTime                                        = cg.tceWeaponDuckTime; s.lean = ps->leanf;
+		s.duckTime                                        = cg.tceWeaponDuckTime;
+		s.lean                                            = (ps->eFlags & EF_DUCK_TIER) ? 0.0f : ps->leanf;
 		s.aiming                                          = cg.tceAimActive; s.leanTime = cg.zoomTime;
 		s.shotTime                                        = cg.predictedPlayerEntity.muzzleFlashTime;
 		s.count_3407dff8                                  = ps->persistant[PERS_BLEH_2];
@@ -1927,12 +1928,6 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		{
 			CG_MG42EFX(cent);
 		}
-		return;
-	}
-
-	if ((!ps || cg.renderingThirdPerson) &&
-	    (cent->currentState.eFlags & 0x00900000) == 0x00100000)
-	{
 		return;
 	}
 

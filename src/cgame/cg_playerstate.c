@@ -643,6 +643,19 @@ void CG_TransitionPlayerState(playerState_t *ps, playerState_t *ops)
 	// run events
 	CG_CheckPlayerstateEvents(ps, ops);
 
+	if ((ps->stats[STAT_TCE_WEAPON_FLAGS] ^ ops->stats[STAT_TCE_WEAPON_FLAGS]) & 4)
+	{
+		qboolean aiming = (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4) != 0;
+		if (cg.tceAimRequested != aiming || cg.tceAimActive != aiming)
+		{
+			cg.tceAimRequested = cg.tceAimActive = aiming;
+			cg.tceAimComplete = 0;
+			cg.tceAimWeaponLatch = 0;
+			cg.tceAimRetryTime = 0;
+			cg.zoomTime = cg.tceAimSyncTime = cg.time;
+		}
+	}
+
 	// smooth the ducking viewheight change
 	if (ps->viewheight != ops->viewheight && ps->persistant[PERS_TEAM] != TEAM_SPECTATOR)
 	{

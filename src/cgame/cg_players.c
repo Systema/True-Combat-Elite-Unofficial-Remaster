@@ -1101,8 +1101,7 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
 	{
 		duckFlags = cent->currentState.eFlags & (EF_DUCK_TIER | EF_CROUCHING);
-		if (duckStateValid[clientNum] && duckState[clientNum] != duckFlags &&
-		    ((duckState[clientNum] | duckFlags) & EF_DUCK_TIER))
+		if (duckStateValid[clientNum] && duckState[clientNum] != duckFlags)
 		{
 			memset(&animPs, 0, sizeof(animPs));
 			animPs.clientNum = clientNum;
@@ -1113,11 +1112,18 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 
 			animIndex = animPs.legsAnim & ~ANIM_TOGGLEBIT;
 			moveType  = character->animModelInfo->animations[animIndex]->movetype;
-			if (moveType <= ANIM_MT_UNUSED || moveType >= NUM_ANIM_MOVETYPES)
+			if (cent->currentState.eFlags & EF_CROUCHING)
 			{
-				moveType = ANIM_MT_IDLE;
+				moveType = (moveType == ANIM_MT_IDLE || moveType == ANIM_MT_IDLECR) ?
+				           ANIM_MT_IDLECR : ANIM_MT_WALKCR;
+			}
+			else
+			{
+				moveType = (moveType == ANIM_MT_IDLE || moveType == ANIM_MT_IDLECR) ?
+				           ANIM_MT_IDLE : ANIM_MT_WALK;
 			}
 			BG_AnimScriptAnimation(&animPs, character->animModelInfo, moveType, qtrue);
+			cent->currentState.legsAnim = animPs.legsAnim;
 			cent->currentState.torsoAnim = animPs.torsoAnim;
 		}
 		duckState[clientNum]      = duckFlags;

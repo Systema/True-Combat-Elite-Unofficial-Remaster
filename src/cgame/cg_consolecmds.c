@@ -1337,6 +1337,16 @@ static void CG_StanceDown_f(void)
 	cg.tceStanceImpulse = -1;
 	trap_SendClientCommand("stancedown");
 }
+void CG_ZoomDown_f(void)
+{
+	if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
+	{
+		CG_StanceUp_f();
+	}
+}
+void CG_ZoomUp_f(void)
+{
+}
 
 static consoleCommand_t commands[] =
 {
@@ -1345,6 +1355,8 @@ static consoleCommand_t commands[] =
 	{ "setGroupName",        CG_SetGroupName_f           },
 	{ "setWaypointName",     CG_SetWaypointName_f        },
 #endif
+	{ "+zoom",              CG_ZoomDown_f              },
+	{ "-zoom",              CG_ZoomUp_f                },
 	{ "+freelook",           CG_FreeLookDown_f           },
 	{ "-freelook",           CG_FreeLookUp_f             },
 	{ "testgun",             CG_TestGun_f                },

@@ -1072,15 +1072,6 @@ void CG_ToggleAiming(void)
 	unsigned int transitionBits;
 	int          transition;
 
-	if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
-	{
-		cg.tceAimRequested = cg.tceAimComplete = cg.tceAimActive = 0;
-		cg.tceAimWeaponLatch = 0;
-		cg.tceAimRetryTime = 0;
-		cg.zoomTime = cg.tceAimSyncTime = cg.time;
-		return;
-	}
-
 	/* The original clamps the sign bit after a wrapping 32-bit subtraction. */
 	if (elapsed & 0x80000000u)
 	{
@@ -1112,10 +1103,6 @@ Fixed fov at intermissions, otherwise account for fov variable and zooms.
 static int CG_CalcFov(void)
 {
 	static float lastfov = 90.0f;
-	/* The latest received snapshot can predate the aiming input by a full
-	 * round trip. Reconcile local presentation with the same predicted state
-	 * that positions the weapon; followers/demos use snapshot prediction. */
-	const playerState_t *aimState = &cg.predictedPlayerState;
 #if defined(__linux__)
 	long double  base, fov_x, zoomFov, f;
 	float        fov_y, x, v;
@@ -1123,48 +1110,6 @@ static int CG_CalcFov(void)
 	float        base, fov_x, fov_y, zoomFov, f, x, v;
 #endif
 	int          contents, inwater;
-	if (aimState->eFlags & EF_DUCK_TIER)
-	{
-		if (cg.tceAimRequested || cg.tceAimActive)
-		{
-			cg.zoomTime = cg.tceAimSyncTime = cg.time;
-		}
-		cg.tceAimRequested = cg.tceAimActive = 0;
-		cg.tceAimComplete = 1;
-		cg.tceAimRetryTime = 0;
-	}
-	if (cg.tceAimRetryTime && cg.time >= cg.tceAimRetryTime && cg.tceAimRequested)
-	{
-		if (cg.tceAimActive)
-		{
-			cg.tceAimActive = 0;
-#if defined(__linux__)
-			cg.tceAimRetryTime = TCE_AddInt32(cg.time, 1300);
-#else
-			cg.tceAimRetryTime = cg.time + 1300;
-#endif
-		}
-		else
-		{
-			cg.tceAimActive = 1; cg.tceAimRetryTime = 0;
-		}
-		cg.tceAimComplete = 0; cg.zoomTime = cg.time; cg.tceAimSyncTime = cg.time;
-	}
-#if defined(__linux__)
-	if (TCE_SubInt32(cg.time, cg.tceAimSyncTime) > 750)
-#else
-	if (cg.time - cg.tceAimSyncTime > 750)
-#endif
-	{
-		if ((aimState->stats[STAT_TCE_WEAPON_FLAGS] & 4) && !cg.tceAimRequested)
-		{
-			cg.tceAimRequested = cg.tceAimComplete = cg.tceAimActive = 1;
-		}
-		else if (!(aimState->stats[STAT_TCE_WEAPON_FLAGS] & 4) && cg.tceAimRequested)
-		{
-			cg.tceAimRequested = cg.tceAimComplete = cg.tceAimActive = 0;
-		}
-	}
 	CG_Zoom();
 	if (cg.predictedPlayerState.stats[STAT_HEALTH] < 1 && !(cg.snap->ps.pm_flags & PMF_FOLLOW))
 	{

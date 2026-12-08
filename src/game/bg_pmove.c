@@ -1838,6 +1838,24 @@ static qboolean PM_TCEStanceClearance(int stance)
 	return !trace.allsolid && !trace.startsolid;
 }
 
+static void PM_TCERefreshStanceAnimation(int previousStance, int stance)
+{
+	qboolean previousCrouched = previousStance >= STANCE_CROUCH;
+	qboolean crouched = stance >= STANCE_CROUCH;
+	scriptAnimMoveTypes_t moveType;
+
+	if (previousCrouched == crouched || pm->ps->pm_type != PM_NORMAL ||
+	    !pm->character || !pm->character->animModelInfo)
+	{
+		return;
+	}
+	BG_AnimUpdatePlayerStateConditions(pm);
+	moveType = (pm->cmd.forwardmove || pm->cmd.rightmove) ?
+	           (crouched ? ANIM_MT_WALKCR : ANIM_MT_WALK) :
+	           (crouched ? ANIM_MT_IDLECR : ANIM_MT_IDLE);
+	BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
+}
+
 static void PM_TCEHandleProneStanceImpulse(void)
 {
 	playerState_t *ps = pm->ps;
@@ -4549,6 +4567,7 @@ static void PM_CheckDuck(void)
 	int           stance, previousStance, impulse;
 	qboolean      toggle, crouchControlsAvailable;
 	unsigned      jumpBits;
+	int           unDuckedStance;
 
 	memcpy(pm->mins, ps->mins, 2 * sizeof(float));
 	memcpy(pm->maxs, ps->maxs, 2 * sizeof(float));
@@ -4587,6 +4606,28 @@ static void PM_CheckDuck(void)
 	{
 		--stance;
 	}
+	if ((ps->eFlags & EF_DUCK_TIER) &&
+	    (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4))
+	{
+		if (stance == STANCE_DUCK_STAND)
+		{
+			stance = STANCE_STAND;
+		}
+		else if (stance == STANCE_DUCK_CROUCH &&
+		         PM_TCEStanceClearance(STANCE_CROUCH))
+		{
+			stance = STANCE_CROUCH;
+		}
+	}
+	if ((ps->eFlags & EF_DUCK_TIER) && (pm->cmd.wbuttons & WBUTTON_ZOOM) &&
+	    (stance == STANCE_DUCK_STAND || stance == STANCE_DUCK_CROUCH))
+	{
+		unDuckedStance = stance == STANCE_DUCK_STAND ? STANCE_STAND : STANCE_CROUCH;
+		if (PM_TCEStanceClearance(unDuckedStance))
+		{
+			stance = unDuckedStance;
+		}
+	}
 
 	toggle = (ps->persistant[14] & 4) != 0;
 	crouchControlsAvailable = !(ps->eFlags & 0x1008000) &&
@@ -4598,9 +4639,16 @@ static void PM_CheckDuck(void)
 			if (!(ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x400))
 			{
 				ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x400;
-				ps->stats[STAT_TCE_WEAPON_FLAGS] ^= 0x200;
-				stance = (ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x200) ?
-				         STANCE_CROUCH : STANCE_STAND;
+				if (stance < STANCE_CROUCH)
+				{
+					ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x200;
+					stance = STANCE_CROUCH;
+				}
+				else
+				{
+					ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x200;
+					stance = STANCE_STAND;
+				}
 			}
 		}
 		else
@@ -4618,6 +4666,12 @@ static void PM_CheckDuck(void)
 		{
 			stance = STANCE_STAND;
 		}
+	}
+	if ((pm->cmd.buttons & BUTTON_SPRINT) &&
+	    (previousStance == STANCE_DUCK_STAND || previousStance == STANCE_DUCK_CROUCH) &&
+	    PM_TCEStanceClearance(STANCE_STAND))
+	{
+		stance = STANCE_STAND;
 	}
 	if (!impulse && pm->cmd.upmove > 10 && stance > STANCE_STAND)
 	{
@@ -4662,6 +4716,7 @@ static void PM_CheckDuck(void)
 	}
 	pm->maxs[2]    = PM_TCEStanceMaxZ(stance);
 	ps->viewheight = PM_ViewHeightInteger(PM_TCEStanceViewHeight(stance));
+	PM_TCERefreshStanceAnimation(previousStance, stance);
 }
 
 
@@ -9744,9 +9799,9 @@ void PM_TCEUpdateViewAngles(playerState_t *ps, pmoveExt_t *pmext, usercmd_t *cmd
 void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
                          void(trace)(trace_t *, const vec3_t, const vec3_t, const vec3_t, const vec3_t, int, int), int tracemask)
 {
-	float   pitch, yaw, radius, step, dt, kick[2], desired[2], raw[2], limit;
+	float   pitch, yaw, radius, step, dt, kick[2], raw[2], limit;
 	int     i;
-	pmove_t leanMove;
+	qboolean freeaim;
 	dt = pml.frametime;
 	if (dt <= 0 || dt > .2f)
 	{
@@ -9768,9 +9823,37 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
 		return;
 	}
+	freeaim = (cmd->buttons & BUTTON_FREELOOK) ||
+	          (ps->eFlags & EF_DUCK_TIER) ||
+	          (ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM);
 	pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 	yaw   = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
-	if (!(cmd->buttons & BUTTON_FREELOOK))
+	if (freeaim)
+	{
+		limit = 640.f * dt;
+		for (i = 0; i < 2; ++i)
+		{
+			raw[i] = SHORT2ANGLE((short)(cmd->angles[i] + ps->delta_angles[i]));
+			raw[i] = AngleNormalize180(raw[i] - kick[i] - ps->viewangles[i]);
+			if (raw[i] > limit)
+			{
+				raw[i] = limit;
+			}
+			else if (raw[i] < -limit)
+			{
+				raw[i] = -limit;
+			}
+		}
+		pitch += raw[PITCH];
+		yaw += raw[YAW];
+		radius = sqrt(pitch * pitch * (pitch > 0 ? 56.f : 14.f) + yaw * yaw);
+		if (radius > 75.f)
+		{
+			pitch *= 75.f / radius;
+			yaw *= 75.f / radius;
+		}
+	}
+	else
 	{
 		radius = sqrt(pitch * pitch + yaw * yaw);
 		step   = (8.533333778381348f * radius + 15.f) * dt;
@@ -9780,53 +9863,13 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 		}
 		else
 		{
-			pitch *= (radius - step) / radius; yaw *= (radius - step) / radius;
+			pitch *= (radius - step) / radius;
+			yaw *= (radius - step) / radius;
 		}
-		ps->holdable[TCE_FREELOOK_PITCH] = (int)(pitch * 100 + TCE_FREELOOK_CENTER);
-		ps->holdable[TCE_FREELOOK_YAW]   = (int)(yaw * 100 + TCE_FREELOOK_CENTER);
-		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
-		return;
-	}
-	limit = 640.f * dt;
-	for (i = 0; i < 2; ++i)
-	{
-		raw[i] = SHORT2ANGLE((short)(cmd->angles[i] + ps->delta_angles[i]));
-		raw[i] = AngleNormalize180(raw[i] - kick[i] - ps->viewangles[i]);
-		if (raw[i] > limit)
-		{
-			raw[i] = limit;
-		}
-		else if (raw[i] < -limit)
-		{
-			raw[i] = -limit;
-		}
-	}
-	pitch         += raw[PITCH]; yaw += raw[YAW];
-	radius         = sqrt(pitch * pitch * (pitch > 0 ? 56.f : 14.f) + yaw * yaw);
-	desired[PITCH] = ps->viewangles[PITCH] + kick[PITCH];
-	desired[YAW]   = ps->viewangles[YAW] + kick[YAW];
-	if (radius > 75.f)
-	{
-		desired[PITCH] += pitch - pitch * 75.f / radius;
-		desired[YAW]   += yaw - yaw * 75.f / radius;
-		pitch          *= 75.f / radius; yaw *= 75.f / radius;
 	}
 	ps->holdable[TCE_FREELOOK_PITCH] = (int)(pitch * 100 + TCE_FREELOOK_CENTER);
 	ps->holdable[TCE_FREELOOK_YAW]   = (int)(yaw * 100 + TCE_FREELOOK_CENTER);
-	for (i = 0; i < 2; ++i)
-		ps->delta_angles[i] = ANGLE2SHORT(desired[i]) - cmd->angles[i];
-	if (radius > 75.f)
-	{
-		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
-	}
-	else
-	{
-		ps->viewangles[PITCH] = AngleNormalize180(desired[PITCH]);
-		ps->viewangles[YAW]   = AngleNormalize180(desired[YAW]);
-		memset(&leanMove, 0, sizeof(leanMove));
-		leanMove.trace = trace;
-		PM_UpdateLean(ps, cmd, &leanMove);
-	}
+	PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
 }
 
 /*
@@ -10894,6 +10937,7 @@ void PmoveSingle(pmove_t *pmove)
 	if (pm->ps->pm_type == PM_SPECTATOR)
 	{
 		PM_CheckDuck();
+		BG_AnimUpdatePlayerStateConditions(pmove);
 		PM_FlyMove();
 		PM_DropTimers();
 		return;
@@ -10935,6 +10979,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_CheckDuck();
 	}
+	BG_AnimUpdatePlayerStateConditions(pmove);
 	PM_GroundTrace();
 	if (pm->ps->pm_type == PM_DEAD)
 	{
@@ -11177,6 +11222,7 @@ void PmoveSingle(pmove_t *pmove)
 	if (pm->ps->pm_type == PM_SPECTATOR)
 	{
 		PM_CheckDuck();
+		BG_AnimUpdatePlayerStateConditions(pmove);
 		PM_FlyMove();
 		PM_DropTimers();
 		return;
@@ -11261,6 +11307,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_CheckDuck();
 	}
+	BG_AnimUpdatePlayerStateConditions(pmove);
 
 	// set groundentity
 	PM_GroundTrace();
