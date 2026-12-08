@@ -1071,9 +1071,14 @@ CG_PlayerAnimation
 */
 static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 {
+	static qboolean duckStateValid[MAX_CLIENTS];
+	static int      duckState[MAX_CLIENTS];
 	clientInfo_t   *ci;
 	int            clientNum;
 	int            animIndex, tempIndex;
+	int            duckFlags;
+	scriptAnimMoveTypes_t moveType;
+	playerState_t  animPs;
 	bg_character_t *character;
 
 	clientNum = cent->currentState.clientNum;
@@ -1091,6 +1096,32 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 		body->frame      = body->oldframe = body->torsoFrame = body->oldTorsoFrame = 0;
 		body->frameModel = body->oldframeModel = body->torsoFrameModel = body->oldTorsoFrameModel = character->animModelInfo->animations[0]->mdxFile;
 		return;
+	}
+
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		duckFlags = cent->currentState.eFlags & (EF_DUCK_TIER | EF_CROUCHING);
+		if (duckStateValid[clientNum] && duckState[clientNum] != duckFlags &&
+		    ((duckState[clientNum] | duckFlags) & EF_DUCK_TIER))
+		{
+			memset(&animPs, 0, sizeof(animPs));
+			animPs.clientNum = clientNum;
+			animPs.aiState   = cent->currentState.aiState;
+			animPs.eFlags    = cent->currentState.eFlags;
+			animPs.legsAnim  = cent->currentState.legsAnim;
+			animPs.torsoAnim = cent->currentState.torsoAnim;
+
+			animIndex = animPs.legsAnim & ~ANIM_TOGGLEBIT;
+			moveType  = character->animModelInfo->animations[animIndex]->movetype;
+			if (moveType <= ANIM_MT_UNUSED || moveType >= NUM_ANIM_MOVETYPES)
+			{
+				moveType = ANIM_MT_IDLE;
+			}
+			BG_AnimScriptAnimation(&animPs, character->animModelInfo, moveType, qtrue);
+			cent->currentState.torsoAnim = animPs.torsoAnim;
+		}
+		duckState[clientNum]      = duckFlags;
+		duckStateValid[clientNum] = qtrue;
 	}
 
 	// default to whatever the legs are currently doing
