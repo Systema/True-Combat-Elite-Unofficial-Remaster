@@ -5383,9 +5383,173 @@ qboolean IsSilencedWeapon
 	}
 	;
 
-	// Otherwise, not silenced
-	return qfalse;
+	// Otherwise, not silenced                   // existing line
+	return qfalse;                               // existing line
+}                                                // existing line
+//                                               // existing line
+// IsSilencedWeapon                              // existing line
+//                                               // existing line
+
+static int G_GetTCEKickMaterialFromFlags(int surfaceFlags, qboolean isFlesh)
+{
+	if (isFlesh)
+	{
+		return KICK_MAT_FLESH;
+	}
+	if (surfaceFlags & SURF_WOOD)
+	{
+		return KICK_MAT_WOOD;
+	}
+	if (surfaceFlags & SURF_METAL)
+	{
+		return KICK_MAT_METAL;
+	}
+	if (surfaceFlags & SURF_GLASS)
+	{
+		return KICK_MAT_GLASS;
+	}
+	if (surfaceFlags & SURF_GRASS)
+	{
+		return KICK_MAT_GRASS;
+	}
+	if (surfaceFlags & (SURF_GRAVEL | SURF_ROOF))
+	{
+		return KICK_MAT_STONE;
+	}
+	return KICK_MAT_DEFAULT;
 }
-//
-// IsSilencedWeapon
-//
+
+static int G_GetTCEDoorMaterial(gentity_t *door, int surfaceFlags)
+{
+	if (surfaceFlags & SURF_METAL)
+	{
+		return DOOR_MAT_METAL;
+	}
+	if (surfaceFlags & SURF_GLASS)
+	{
+		return DOOR_MAT_GLASS;
+	}
+	return DOOR_MAT_WOOD;
+}
+
+void G_ExecuteTCEKickTrace(gentity_t *ent)
+{
+	vec3_t    yawAngles, forward, start, end, mins, maxs;
+	trace_t   tr;
+	gentity_t *hitEnt;
+	int       mat;
+
+	if (!ent || !ent->client)
+	{
+		return;
+	}
+
+	/* Strictly horizontal yaw trace (ignores pitch) */
+	VectorSet(yawAngles, 0.0f, ent->client->ps.viewangles[YAW], 0.0f);
+	AngleVectors(yawAngles, forward, NULL, NULL);
+
+	VectorCopy(ent->client->ps.origin, start);
+	start[2] += 28.0f; /* Knee / lower-torso height */
+	VectorMA(start, 60.0f, forward, end);
+
+	VectorSet(mins, -8.0f, -8.0f, -8.0f);
+	VectorSet(maxs,  8.0f,  8.0f,  8.0f);
+
+	trap_Trace(&tr, start, mins, maxs, end, ent->s.number, MASK_SHOT | CONTENTS_TRIGGER);
+	if (tr.fraction >= 1.0f)
+	{
+		return;
+	}
+
+	hitEnt = &g_entities[tr.entityNum];
+
+	/* 1. Strict Exclusion: NEVER move, launch, or defuse Objective C4 */
+	if (hitEnt->s.eType == ET_BOMB || hitEnt->s.weapon == TCE_WP_DC1 || hitEnt->s.weapon == WP_DYNAMITE)
+	{
+		VectorMA(ent->client->ps.velocity, -110.0f, forward, ent->client->ps.velocity);
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_METAL);
+		return;
+	}
+
+	/* 2. Kick Any Live/Thrown Grenade */
+	if (hitEnt->s.eType == ET_MISSILE && (TCE_IS_HAND_GRENADE(hitEnt->s.weapon) || hitEnt->s.weapon == 30))
+	{
+		vec3_t kickVel;
+		BG_EvaluateTrajectory(&hitEnt->s.pos, level.time, hitEnt->s.pos.trBase, qfalse, hitEnt->s.effect2Time);
+		VectorScale(forward, 520.0f, kickVel);
+		kickVel[2] = 190.0f;
+		VectorCopy(kickVel, hitEnt->s.pos.trDelta);
+		hitEnt->s.pos.trType = TR_GRAVITY;
+		hitEnt->s.pos.trTime = level.time;
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_METAL);
+		return;
+	}
+
+	/* 3. Kick Dropped Weapons */
+	if (hitEnt->s.eType == ET_ITEM && hitEnt->item && hitEnt->item->giType == IT_WEAPON)
+	{
+		vec3_t puntVel;
+		BG_EvaluateTrajectory(&hitEnt->s.pos, level.time, hitEnt->s.pos.trBase, qfalse, hitEnt->s.effect2Time);
+		VectorScale(forward, 360.0f, puntVel);
+		puntVel[2] = 175.0f;
+		VectorCopy(puntVel, hitEnt->s.pos.trDelta);
+		hitEnt->s.pos.trType = TR_GRAVITY;
+		hitEnt->s.pos.trTime = level.time;
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_METAL);
+		return;
+	}
+
+	/* Light backward push on kicker for solid/door/player contact */
+	VectorMA(ent->client->ps.velocity, -110.0f, forward, ent->client->ps.velocity);
+
+	/* 4. Doors (func_door_rotating) */
+	if (hitEnt->s.eType == ET_MOVER && !Q_stricmp(hitEnt->classname, "func_door_rotating"))
+	{
+		int      doorMat  = G_GetTCEDoorMaterial(hitEnt, tr.surfaceFlags);
+		int      dir      = G_GetRotatingDoorHintDirection(hitEnt, ent);
+		qboolean locked   = (hitEnt->key != 0 || !G_AllowTeamsAllowed(hitEnt, ent)) ? qtrue : qfalse;
+		qboolean pullSide = (dir == 3 || dir == 4) ? qtrue : qfalse;
+
+		if (locked || pullSide || hitEnt->moverState != MOVER_POS1ROTATE)
+		{
+			G_AddEvent(hitEnt, EV_TCE_DOOR_KICK, doorMat);
+			G_AddEvent(ent, EV_TCE_KICK_CONTACT, (doorMat == DOOR_MAT_METAL) ? KICK_MAT_METAL : KICK_MAT_WOOD);
+			return;
+		}
+
+		if (hitEnt->tceKickTarget < 2 || hitEnt->tceKickTarget > 4)
+		{
+			hitEnt->tceKickTarget = 2 + (rand() % 3); /* 2 to 4 attempts randomly */
+		}
+		hitEnt->tceKickCount++;
+
+		if (hitEnt->tceKickCount >= hitEnt->tceKickTarget)
+		{
+			hitEnt->tceKickCount  = 0;
+			hitEnt->tceKickTarget = 0;
+			hitEnt->flags |= FL_KICKACTIVATE;
+			Use_BinaryMover(hitEnt, ent, ent);
+			G_AddEvent(hitEnt, EV_TCE_DOOR_KICK_OPEN, doorMat);
+		}
+		else
+		{
+			G_AddEvent(hitEnt, EV_TCE_DOOR_KICK, doorMat);
+		}
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, (doorMat == DOOR_MAT_METAL) ? KICK_MAT_METAL : KICK_MAT_WOOD);
+		return;
+	}
+
+	/* 5. Other Players (Light Bash Damage + MOD_KICKED Killfeed) */
+	if (tr.entityNum < MAX_CLIENTS && hitEnt->client && hitEnt->health > 0)
+	{
+		G_Damage(hitEnt, ent, ent, forward, tr.endpos, 18, DAMAGE_NO_ARMOR, MOD_KICKED);
+		VectorMA(hitEnt->client->ps.velocity, 180.0f, forward, hitEnt->client->ps.velocity);
+		hitEnt->client->ps.velocity[2] += 90.0f;
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_FLESH);
+		return;
+	}
+
+	/* 6. World / Surface Material Contact */
+	mat = G_GetTCEKickMaterialFromFlags(tr.surfaceFlags, qfalse);
+	G_AddEvent(ent, EV_TCE_KICK_CONTACT, mat);
+}
