@@ -1842,8 +1842,12 @@ static float CG_WeaponSmokeAlpha(int elapsed, float reciprocal)
 void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 {
 	refEntity_t tceBrassParent;
+	refEntity_t muzzleBarrel;
+	refEntity_t muzzleFlash;
+	orientation_t muzzleTag;
 	qboolean    tceBrassParentReady  = qfalse;
 	qboolean    tceRestoreDualFrames = qfalse;
+	qboolean    muzzleBarrelValid   = qfalse;
 	int         tceDualFrame = 0, tceDualOldFrame = 0;
 	vec3_t      tceSecondaryOffset = { 0, 0, 0 };
 
@@ -2647,6 +2651,21 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 						const tce_partModel_t *part = &tce_cg_weapons[weaponNum].partModels[W_FP_MODEL][i];
 						qboolean              aimed = cg.tceAimActive && cg.tceAimComplete &&
 						                              !cg.tceScopeBlocked && !cg.renderingThirdPerson;
+						qboolean              muzzlePartDrawn;
+						if (aimed && cg_portalScopes.integer && weaponDef[weaponNum].scoped > 1.f)
+						{
+							muzzlePartDrawn = !part->portalScope && !part->noPortalScope;
+						}
+						else
+						{
+							muzzlePartDrawn = !(part->tacView && !aimed) && !(part->noTacView && aimed);
+						}
+						if (muzzlePartDrawn && ps && isPlayer && !cg.renderingThirdPerson &&
+						    !muzzleBarrelValid && trap_R_LerpTag(&muzzleTag, &barrel, "tag_flash", 0) >= 0)
+						{
+							muzzleBarrel = barrel;
+							muzzleBarrelValid = qtrue;
+						}
 						if (aimed && cg_portalScopes.integer && weaponDef[weaponNum].scoped > 1.f)
 						{
 							if (part->portalScope)
@@ -2662,12 +2681,12 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 								cg.tcePortalScopeEntity.customShader = barrel.customShader;
 								cg.tcePortalScopeEntity.customSkin = barrel.customSkin;
 							}
-							else if (!part->noPortalScope)
+							else if (muzzlePartDrawn)
 							{
 								CG_AddWeaponWithPowerups(&barrel, cent->currentState.powerups, ps, cent);
 							}
 						}
-						else if (!(part->tacView && !aimed) && !(part->noTacView && aimed))
+						else if (muzzlePartDrawn)
 						{
 							CG_AddWeaponWithPowerups(&barrel, cent->currentState.powerups, ps, cent);
 						}
@@ -2854,7 +2873,20 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	    cent->currentState.clientNum == cg.snap->ps.clientNum &&
 	    !cg.renderingThirdPerson)
 	{
-		VectorCopy(flash.origin, cg.tceViewMuzzleOrigin);
+		if (muzzleBarrelValid && (!BG_IsAkimboWeapon(weaponNum) || cent->akimboFire))
+		{
+			memset(&muzzleFlash, 0, sizeof(muzzleFlash));
+			CG_PositionRotatedEntityOnTag(&muzzleFlash, &muzzleBarrel, "tag_flash");
+			if (BG_IsAkimboWeapon(weaponNum))
+			{
+				VectorAdd(muzzleFlash.origin, tceSecondaryOffset, muzzleFlash.origin);
+			}
+			VectorCopy(muzzleFlash.origin, cg.tceViewMuzzleOrigin);
+		}
+		else
+		{
+			VectorCopy(flash.origin, cg.tceViewMuzzleOrigin);
+		}
 		cg.tceViewMuzzleValid = qtrue;
 	}
 
