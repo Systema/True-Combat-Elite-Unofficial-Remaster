@@ -1305,18 +1305,22 @@ void G_CheckForCursorHints(gentity_t *ent)
 						hintType = HINT_ACTIVATE;
 					}
 				}
-				else if (!Q_stricmp(checkEnt->classname, "func_door_rotating"))
-				{
-					if (checkEnt->moverState == MOVER_POS1ROTATE && !(traceEnt->spawnflags & 128))        // stationary/closed
-					{
-						hintDist = CH_DOOR_DIST;
-						hintType = HINT_DOOR_ROTATING;
-						if (checkEnt->key == -1 || !G_AllowTeamsAllowed(checkEnt, ent))          // locked
+				else if (!Q_stricmp(checkEnt->classname, "func_door_rotating"))                         // line 1308
+				{                                                                                       // line 1309
+					if (checkEnt->moverState == MOVER_POS1ROTATE && !(traceEnt->spawnflags & 128))      // line 1310
+					{                                                                                   // line 1311
+						hintDist = CH_DOOR_DIST;                                                        // line 1312
+						if (checkEnt->key == -1 || !G_AllowTeamsAllowed(checkEnt, ent))                 // line 1314
+						{                                                                               // line 1315
+							hintType = HINT_DOOR_ROTATING_LOCKED;                                       // line 1316
+						}                                                                               // line 1317
+						else
 						{
-							hintType = HINT_DOOR_ROTATING_LOCKED;
+							hintType = HINT_DOOR_ROTATING;
+							hintVal  = G_GetRotatingDoorHintDirection(checkEnt, ent);
 						}
-					}
-				}
+					}                                                                                   
+				}                                                                                       
 				else if (!Q_stricmp(checkEnt->classname, "func_door"))
 				{
 					if (checkEnt->moverState == MOVER_POS1)      // stationary/closed
