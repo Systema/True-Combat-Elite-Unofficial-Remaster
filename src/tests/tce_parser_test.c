@@ -233,6 +233,7 @@ static void compareParser(char *text, const char *filename) {
     static tce_weaponDef_t a, b; /* Survive setjmp/longjmp error callbacks. */
     int resultA, resultB, freedA;
     memset(&a, 0x5a, sizeof(a)); b = a;
+    a.hasFlashlight = b.hasFlashlight = qfalse;
     input = text; freed = 0;
     resultA = setjmp(parserAbort) ? -1 : BG_ParseWeaponDef(filename, &a); freedA = freed;
     freed = 0;
@@ -306,8 +307,24 @@ int testWeaponParser(unsigned char *base, const char *directory, int server) {
             fprintf(stderr, "Tracer defaults are not disabled\n"); exit(1);
         }
         ++count;
+        memset(&tracerWeapon, 0, sizeof(tracerWeapon));
+        input = "weaponDef { hAsFlAsHlIgHt 1 }";
+        if (!BG_ParseWeaponDef("flashlight-fixture", &tracerWeapon) ||
+            !tracerWeapon.hasFlashlight)
+        {
+            fprintf(stderr, "Flashlight spec parsing failed\n"); exit(1);
+        }
+        ++count;
+        tracerWeapon.hasFlashlight = qtrue;
+        input = "weaponDef { }";
+        if (!BG_ParseWeaponDef("flashlight-default-fixture", &tracerWeapon) ||
+            tracerWeapon.hasFlashlight)
+        {
+            fprintf(stderr, "Flashlight default is not disabled\n"); exit(1);
+        }
+        ++count;
     }
-    printf("%d parser cases matched return values, all 468 output bytes and source releases.\n", count);
+    printf("%d parser cases matched return values, all 472 output bytes and source releases.\n", count);
     printf("38 original weapon specifications also passed parser-to-initializer comparison.\n");
     count += testGearParser(directory);
     testGearLoader(base, server);

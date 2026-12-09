@@ -57,6 +57,7 @@ void testWeaponInitializer(unsigned char *base, int server) {
                 input.burst = sample % 5;
                 input.pump = (sample >> 6) & 1;
                 input.bolt = (sample >> 7) & 1;
+                input.hasFlashlight = sample & 1 ? qtrue : qfalse;
                 compareWeaponInit(&input);
             }
     /* Unknown class must preserve and initialize from each incoming table row. */
@@ -65,5 +66,5 @@ void testWeaponInitializer(unsigned char *base, int server) {
         strcpy(input.weapClass,"unknown"); input.characteristic=n; input.startClips=-1;
         compareWeaponInit(&input);
     }
-    printf("%d initializer cases matched all 460 output bytes and return values.\n", initChecks);
+    printf("%d initializer cases matched all 472 output bytes and return values.\n", initChecks);
 }

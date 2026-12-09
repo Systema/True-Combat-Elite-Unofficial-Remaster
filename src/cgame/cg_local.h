@@ -1382,6 +1382,11 @@ typedef struct
 	qhandle_t tracerShader;
 	qhandle_t tracerRedShader;
 	qhandle_t tracerGreenShader;
+	qhandle_t flashlightWallShader;
+	qhandle_t flashlightFlareShader;
+	qhandle_t flashlightBackdropShader;
+	qhandle_t flashlightConeShader;
+	qhandle_t flashlightWorldConeShader;
 	qhandle_t crosshairShader[NUM_CROSSHAIRS];
 	qhandle_t lagometerShader;
 	qhandle_t backTileShader;
@@ -2266,6 +2271,7 @@ extern vmCvar_t cg_cursorHints;
 extern vmCvar_t cg_letterbox;           //----(SA)	added
 extern vmCvar_t cg_tracerChance;
 extern vmCvar_t cg_debugTracers;
+extern vmCvar_t cg_debugFlashlight;
 extern vmCvar_t cg_tracerWidth;
 extern vmCvar_t cg_tracerLength;
 extern vmCvar_t cg_tracerSpeed;
@@ -2761,6 +2767,8 @@ void CG_EliteImpactMark(qhandle_t shader, vec3_t origin, vec3_t dir,
                         float orientation, float red, float green, float blue,
                         float alpha, qboolean alphaFade, float radius,
                         qboolean temporary, int duration);
+void CG_FlashlightSpot(qhandle_t shader, const vec3_t origin, const vec3_t normal,
+                       float radius, float brightness);
 void    CG_ImpactMark(qhandle_t markShader,
                       vec3_t origin, vec4_t projection, float radius, float orientation,
                       float r, float g, float b, float a, int lifeTime);

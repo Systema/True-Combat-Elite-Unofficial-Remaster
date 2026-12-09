@@ -57,7 +57,8 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		{ "HasTracerGreen", offsetof(tce_weaponDef_t, hasTracerGreen), FIELD_INT, "expected HasTracerGreen value" },
 		FIELD(usesWolfAnim, FIELD_INT, "expected usesWolfAnimvalue"),
 		FIELD(usesPistolAnimMod, FIELD_INT, "expected usesPistolAnimMod value"),
-		FIELD(usesRecoilAnimMod, FIELD_INT, "expected usesRecoilAnimMod value")
+		FIELD(usesRecoilAnimMod, FIELD_INT, "expected usesRecoilAnimMod value"),
+		{ "HasFlashlight", offsetof(tce_weaponDef_t, hasFlashlight), FIELD_INT, "expected HasFlashlight value" }
 #undef FIELD
 	};
 	pc_token_t   token;
@@ -67,6 +68,7 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	{
 		return 0;
 	}
+	definition->hasFlashlight = qfalse;
 	if (!trap_PC_ReadToken(handle, &token) || Q_stricmp(token.string, "weaponDef"))
 	{
 		return TCE_PWF_ParseError(handle, "expected 'weaponDef'");

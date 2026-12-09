@@ -1839,15 +1839,246 @@ static float CG_WeaponSmokeAlpha(int elapsed, float reciprocal)
 }
 #endif
 
+static void CG_FlashlightSetVertex(polyVert_t *vertex, const vec3_t point,
+                                   float s, float t, const byte color[4])
+{
+	VectorCopy(point, vertex->xyz);
+	vertex->st[0] = s;
+	vertex->st[1] = t;
+	memcpy(vertex->modulate, color, 4);
+}
+
+static void CG_FlashlightQuad(qhandle_t shader, const vec3_t origin,
+                              const vec3_t right, const vec3_t up,
+                              float radius, const byte color[4])
+{
+	polyVert_t verts[4];
+	vec3_t point;
+	if (!shader || !(radius > 0.0f))
+	{
+		return;
+	}
+	VectorMA(origin, -radius, right, point);
+	VectorMA(point, radius, up, point);
+	CG_FlashlightSetVertex(&verts[0], point, 0.0f, 0.0f, color);
+	VectorMA(origin, radius, right, point);
+	VectorMA(point, radius, up, point);
+	CG_FlashlightSetVertex(&verts[1], point, 1.0f, 0.0f, color);
+	VectorMA(origin, radius, right, point);
+	VectorMA(point, -radius, up, point);
+	CG_FlashlightSetVertex(&verts[2], point, 1.0f, 1.0f, color);
+	VectorMA(origin, -radius, right, point);
+	VectorMA(point, -radius, up, point);
+	CG_FlashlightSetVertex(&verts[3], point, 0.0f, 1.0f, color);
+	trap_R_AddPolyToScene(shader, 4, verts);
+}
+
+static void CG_FlashlightCone(qhandle_t shader, const vec3_t origin,
+                              const vec3_t direction, const vec3_t endpoint,
+                              float length,
+                              float brightness)
+{
+	enum { CONE_SIDES = 12 };
+	polyVert_t verts[3];
+	vec3_t right, up, p0, p1;
+	byte color[4];
+	float radius, a0, a1;
+	int i;
+	if (!shader || !(length > 1.0f) || !(brightness > 0.0f))
+	{
+		return;
+	}
+	if (brightness > 1.0f)
+	{
+		brightness = 1.0f;
+	}
+	PerpendicularVector(right, direction);
+	CrossProduct(direction, right, up);
+	radius = length * 0.075f;
+	color[0] = 255;
+	color[1] = 255;
+	color[2] = 255;
+	color[3] = (byte)(int)(brightness * 56.0f);
+	for (i = 0; i < CONE_SIDES; ++i)
+	{
+		a0 = (float)i * 6.28318530718f / (float)CONE_SIDES;
+		a1 = (float)(i + 1) * 6.28318530718f / (float)CONE_SIDES;
+		VectorScale(right, (float)cos(a0), p0);
+		VectorMA(p0, (float)sin(a0), up, p0);
+		VectorMA(endpoint, radius, p0, p0);
+		VectorScale(right, (float)cos(a1), p1);
+		VectorMA(p1, (float)sin(a1), up, p1);
+		VectorMA(endpoint, radius, p1, p1);
+		CG_FlashlightSetVertex(&verts[0], origin, 0.5f, 0.0f, color);
+		CG_FlashlightSetVertex(&verts[1], p0, 0.0f, 1.0f, color);
+		CG_FlashlightSetVertex(&verts[2], p1, 1.0f, 1.0f, color);
+		trap_R_AddPolyToScene(shader, 3, verts);
+	}
+}
+
+static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
+                                   qboolean firstPersonView, qboolean localFirstPerson)
+{
+	static int dlightFrame = -1;
+	static int dlightCount;
+	trace_t rayTrace, viewTrace;
+	vec3_t direction, rayEnd, rayDelta, toView, viewOrigin, lightOrigin, dlightOrigin;
+	float distance, incidence, distanceFade, coneBrightness, viewDistance;
+	float viewDot, range, flareBrightness, flareRadius;
+	byte color[4];
+	int i;
+	VectorCopy(source->origin, lightOrigin);
+	VectorCopy(source->axis[0], direction);
+	VectorNormalize(direction);
+	if (VectorLengthSquared(direction) == 0.0f)
+	{
+		return;
+	}
+	VectorMA(lightOrigin, 900.0f, direction, rayEnd);
+	CG_Trace(&rayTrace, lightOrigin, NULL, NULL, rayEnd,
+	         cent->currentState.number, MASK_SOLID);
+	if (rayTrace.startsolid || rayTrace.allsolid)
+	{
+		return;
+	}
+	VectorCopy(rayTrace.endpos, rayEnd);
+	VectorSubtract(rayEnd, lightOrigin, rayDelta);
+	distance = VectorLength(rayDelta);
+	if (distance < 0.0f)
+	{
+		distance = 0.0f;
+	}
+	if (distance > 900.0f)
+	{
+		distance = 900.0f;
+	}
+	VectorSubtract(cg.refdef_current->vieworg, lightOrigin, toView);
+	viewDistance = VectorNormalize(toView);
+	if (viewDistance > 0.0f)
+	{
+		viewDot = DotProduct(direction, toView);
+	}
+	else
+	{
+		viewDot = 0.0f;
+	}
+	distanceFade = 1.0f - distance / 1200.0f;
+	if (distanceFade < 0.0f)
+	{
+		distanceFade = 0.0f;
+	}
+	coneBrightness = distanceFade;
+	if (viewDot > 0.65f)
+	{
+		coneBrightness *= 1.0f - (viewDot - 0.65f) / 0.35f;
+	}
+	if (coneBrightness < 0.0f)
+	{
+		coneBrightness = 0.0f;
+	}
+	CG_FlashlightCone(firstPersonView ? cgs.media.flashlightConeShader :
+	                  cgs.media.flashlightWorldConeShader,
+	                  lightOrigin, direction, rayEnd, distance, coneBrightness);
+	if (rayTrace.fraction < 1.0f && !(rayTrace.surfaceFlags & SURF_SKY))
+	{
+		incidence = -DotProduct(direction, rayTrace.plane.normal);
+		if (incidence < 0.0f)
+		{
+			incidence = 0.0f;
+		}
+		if (incidence > 1.0f)
+		{
+			incidence = 1.0f;
+		}
+		incidence *= incidence;
+		CG_FlashlightSpot(cgs.media.flashlightWallShader, rayTrace.endpos,
+		                  rayTrace.plane.normal, 18.0f + distance * 0.14f,
+		                  incidence * (1.0f - distance / 1200.0f));
+		if (dlightFrame != cg.clientFrame)
+		{
+			dlightFrame = cg.clientFrame;
+			dlightCount = 0;
+		}
+		if (dlightCount < 6)
+		{
+			VectorMA(rayTrace.endpos, 8.0f, rayTrace.plane.normal, dlightOrigin);
+			trap_R_AddLightToScene(dlightOrigin, 96.0f + distance * 0.08f,
+			                       incidence * 0.18f, 0.78f, 0.88f, 1.0f, 0, 0);
+			++dlightCount;
+		}
+	}
+	if (localFirstPerson)
+	{
+		return;
+	}
+	if (viewDot <= 0.35f)
+	{
+		return;
+	}
+	VectorCopy(cg.refdef_current->vieworg, viewOrigin);
+	CG_Trace(&viewTrace, lightOrigin, NULL, NULL, viewOrigin,
+	         cent->currentState.number, MASK_SOLID);
+	if (viewTrace.startsolid || viewTrace.allsolid || viewTrace.fraction < 1.0f)
+	{
+		return;
+	}
+	range = 900.0f / (900.0f + viewDistance);
+	flareBrightness = range * viewDot;
+	if (flareBrightness > 1.0f)
+	{
+		flareBrightness = 1.0f;
+	}
+	VectorCopy(cg.refdef_current->viewaxis[1], direction);
+	VectorCopy(cg.refdef_current->viewaxis[2], rayEnd);
+	flareRadius = 10.0f + 52.0f * flareBrightness;
+	color[0] = (byte)(int)(96.0f * flareBrightness);
+	color[1] = (byte)(int)(220.0f * flareBrightness);
+	color[2] = (byte)(int)(128.0f * flareBrightness);
+	color[3] = (byte)(int)(180.0f * flareBrightness);
+	CG_FlashlightQuad(cgs.media.flashlightBackdropShader, lightOrigin,
+	                  direction, rayEnd, flareRadius, color);
+	flareRadius = 4.0f + 22.0f * flareBrightness;
+	for (i = 0; i < 3; ++i)
+	{
+		color[i] = (byte)(int)(255.0f * flareBrightness);
+	}
+	color[3] = (byte)(int)(255.0f * flareBrightness);
+	CG_FlashlightQuad(cgs.media.flashlightFlareShader, lightOrigin,
+	                  direction, rayEnd, flareRadius, color);
+}
+
+static qboolean CG_FlashlightHasTag(const refEntity_t *entity, const char *tagName)
+{
+	orientation_t tag;
+	return trap_R_LerpTag(&tag, entity, tagName, 0) >= 0;
+}
+
+static qboolean CG_FlashlightPositionOnTag(refEntity_t *result,
+                                           const refEntity_t *entity,
+                                           const char *tagName)
+{
+	if (!CG_FlashlightHasTag(entity, tagName))
+	{
+		return qfalse;
+	}
+	memset(result, 0, sizeof(*result));
+	CG_PositionRotatedEntityOnTag(result, entity, tagName);
+	return qtrue;
+}
+
 void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 {
 	refEntity_t tceBrassParent;
 	refEntity_t muzzleBarrel;
 	refEntity_t muzzleFlash;
+	refEntity_t flashlightAttachment;
+	refEntity_t flashlightFlashAttachment;
+	refEntity_t flashlightSource;
 	orientation_t muzzleTag;
 	qboolean    tceBrassParentReady  = qfalse;
 	qboolean    tceRestoreDualFrames = qfalse;
 	qboolean    muzzleBarrelValid   = qfalse;
+	qboolean    flashlightActive, flashlightBarrelLightValid, flashlightBarrelFlashValid;
 	int         tceDualFrame = 0, tceDualOldFrame = 0;
 	vec3_t      tceSecondaryOffset = { 0, 0, 0 };
 
@@ -1874,6 +2105,10 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	isPlayer = (qboolean)(cent->currentState.clientNum == cg.snap->ps.clientNum);
 
 	weaponNum = cent->currentState.weapon;
+	flashlightActive = weaponDef[weaponNum].hasFlashlight ||
+	                   (developer.integer >= 2 && cg_debugFlashlight.integer != 0);
+	flashlightBarrelLightValid = qfalse;
+	flashlightBarrelFlashValid = qfalse;
 
 	if (ps && cg.cameraMode)
 	{
@@ -2349,6 +2584,25 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	if (ps && !cg.renderingThirdPerson && cg.tceAimActive &&
 	    weaponDef[weaponNum].scoped > 1.f && !cg_portalScopes.integer)
 	{
+		if (flashlightActive)
+		{
+			qboolean flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource, &gun, "tag_light");
+			if (!flashlightSourceValid)
+			{
+				flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource, &gun, "tag_flash");
+			}
+			if (!flashlightSourceValid)
+			{
+				flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource, parent,
+				                                                       BG_IsAkimboWeapon(weaponNum) && !cent->akimboFire ?
+				                                                       "tag_flash2" : "tag_flash");
+			}
+			if (flashlightSourceValid)
+			{
+				CG_AddWeaponFlashlight(&flashlightSource, cent, qtrue,
+				                       isPlayer && !cg.renderingThirdPerson);
+			}
+		}
 		if (cent->tceEjectPending)
 		{
 			tce_brassContext_t context;
@@ -2660,6 +2914,18 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 						{
 							muzzlePartDrawn = !(part->tacView && !aimed) && !(part->noTacView && aimed);
 						}
+						if (flashlightActive && muzzlePartDrawn &&
+						    !flashlightBarrelLightValid && CG_FlashlightHasTag(&barrel, "tag_light"))
+						{
+							flashlightAttachment = barrel;
+							flashlightBarrelLightValid = qtrue;
+						}
+						if (flashlightActive && muzzlePartDrawn &&
+						    !flashlightBarrelFlashValid && CG_FlashlightHasTag(&barrel, "tag_flash"))
+						{
+							flashlightFlashAttachment = barrel;
+							flashlightBarrelFlashValid = qtrue;
+						}
 						if (muzzlePartDrawn && ps && isPlayer && !cg.renderingThirdPerson &&
 						    !muzzleBarrelValid && trap_R_LerpTag(&muzzleTag, &barrel, "tag_flash", 0) >= 0)
 						{
@@ -2867,6 +3133,37 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		CG_PositionRotatedEntityOnTag(&flash,
 		                              (tce_cg_weapons[weaponNum].tagsInMain && isPlayer && !cg.renderingThirdPerson && tceBrassParentReady)
 		    ? &tceBrassParent : &gun, "tag_flash");
+	}
+
+	if (flashlightActive)
+	{
+		qboolean flashlightSourceValid = qfalse;
+		if (flashlightBarrelLightValid)
+		{
+			flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource,
+			                                                   &flashlightAttachment, "tag_light");
+		}
+		if (!flashlightSourceValid)
+		{
+			flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource, &gun, "tag_light");
+		}
+		if (!flashlightSourceValid && flashlightBarrelFlashValid)
+		{
+			flashlightSourceValid = CG_FlashlightPositionOnTag(&flashlightSource,
+			                                                   &flashlightFlashAttachment, "tag_flash");
+		}
+		if (!flashlightSourceValid)
+		{
+			flashlightSource = flash;
+			flashlightSourceValid = qtrue;
+		}
+		if (flashlightSourceValid &&
+		    !(isPlayer && !cg.renderingThirdPerson && !ps && !cg.tcePortalScopeRendering))
+		{
+			CG_AddWeaponFlashlight(&flashlightSource, cent,
+			                      ps && !cg.renderingThirdPerson,
+			                      isPlayer && !cg.renderingThirdPerson);
+		}
 	}
 
 	if (ps && isPlayer && cg.snap &&

@@ -44,6 +44,7 @@ typedef struct
 	int parsed;
 	int unknown_1c8;
 	qboolean hasTracerRed, hasTracerGreen;
+	qboolean hasFlashlight;
 } tce_weaponDef_t;
 
 typedef struct
@@ -60,7 +61,7 @@ typedef struct
 } tce_gearDef_t;
 
 /* C89-compatible compile-time checks for the recovered 32-bit layouts. */
-typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1d4 ? 1 : -1];
+typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1d8 ? 1 : -1];
 typedef char tce_maxclip_offset_check[offsetof(tce_weaponDef_t, maxclip) == 0x0d8 ? 1 : -1];
 typedef char tce_single_reload_offset_check[offsetof(tce_weaponDef_t, singleReload) == 0x170 ? 1 : -1];
 typedef char tce_weight_offset_check[offsetof(tce_weaponDef_t, loadoutWeight) == 0x11c ? 1 : -1];

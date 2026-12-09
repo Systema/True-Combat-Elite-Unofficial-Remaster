@@ -648,6 +648,90 @@ void CG_EliteImpactMark(qhandle_t shader, vec3_t origin, vec3_t dir,
 	}
 }
 
+void CG_FlashlightSpot(qhandle_t shader, const vec3_t origin, const vec3_t normal,
+                       float radius, float brightness)
+{
+	enum { FLASHLIGHT_MARK_FRAGMENTS = 64, FLASHLIGHT_MARK_POINTS = 512 };
+	markFragment_t fragments[FLASHLIGHT_MARK_FRAGMENTS];
+	vec5_t         pointsOnSurface[FLASHLIGHT_MARK_POINTS];
+	vec3_t         axis[3], center, points[4], projection, delta;
+	polyVert_t     verts[MAX_VERTS_ON_POLY];
+	byte           color[4];
+	int            count, i, j;
+	if (!shader || !(radius > 0.0f) || !(brightness > 0.0f))
+	{
+		return;
+	}
+	if (brightness > 1.0f)
+	{
+		brightness = 1.0f;
+	}
+	VectorNormalize2(normal, axis[0]);
+	if (VectorLengthSquared(axis[0]) == 0.0f)
+	{
+		return;
+	}
+	PerpendicularVector(axis[1], axis[0]);
+	CrossProduct(axis[0], axis[1], axis[2]);
+	VectorMA(origin, -1.0f, axis[0], center);
+	for (i = 0; i < 3; ++i)
+	{
+		points[0][i] = center[i] - radius * axis[1][i] - radius * axis[2][i];
+		points[1][i] = center[i] + radius * axis[1][i] - radius * axis[2][i];
+		points[2][i] = center[i] + radius * axis[1][i] + radius * axis[2][i];
+		points[3][i] = center[i] - radius * axis[1][i] + radius * axis[2][i];
+		projection[i] = axis[0][i] * 4.0f;
+	}
+	count = trap_CM_MarkFragments(0, points, projection, FLASHLIGHT_MARK_POINTS,
+	                              (float *)pointsOnSurface, FLASHLIGHT_MARK_FRAGMENTS, fragments);
+	if (count < 0 || count > FLASHLIGHT_MARK_FRAGMENTS)
+	{
+		return;
+	}
+	color[0] = (byte)(int)(brightness * 224.0f);
+	color[1] = (byte)(int)(brightness * 236.0f);
+	color[2] = (byte)(int)(brightness * 255.0f);
+	color[3] = (byte)(int)(brightness * 192.0f);
+	for (i = 0; i < count; ++i)
+	{
+		markFragment_t *fragment = &fragments[i];
+		qboolean hasST;
+		if (fragment->numPoints > MAX_VERTS_ON_POLY ||
+		    fragment->numPoints < -MAX_VERTS_ON_POLY)
+		{
+			continue;
+		}
+		hasST = fragment->numPoints < 0;
+		if (hasST)
+		{
+			fragment->numPoints = -fragment->numPoints;
+		}
+		if (fragment->numPoints < 3 || fragment->firstPoint < 0 ||
+		    fragment->firstPoint > FLASHLIGHT_MARK_POINTS - fragment->numPoints)
+		{
+			continue;
+		}
+		for (j = 0; j < fragment->numPoints; ++j)
+		{
+			float *point = pointsOnSurface[fragment->firstPoint + j];
+			VectorCopy(point, verts[j].xyz);
+			if (hasST)
+			{
+				verts[j].st[0] = point[3];
+				verts[j].st[1] = point[4];
+			}
+			else
+			{
+				VectorSubtract(point, center, delta);
+				verts[j].st[0] = 0.5f + DotProduct(delta, axis[1]) * (0.5f / radius);
+				verts[j].st[1] = 0.5f + DotProduct(delta, axis[2]) * (0.5f / radius);
+			}
+			memcpy(verts[j].modulate, color, sizeof(color));
+		}
+		trap_R_AddPolyToScene(shader, fragment->numPoints, verts);
+	}
+}
+
 void CG_AddMarks(void)
 {
 	int        j;

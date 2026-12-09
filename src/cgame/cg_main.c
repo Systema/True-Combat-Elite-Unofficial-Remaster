@@ -152,6 +152,7 @@ vmCvar_t cg_debugTracers;
 vmCvar_t cg_tracerWidth;
 vmCvar_t cg_tracerLength;
 vmCvar_t cg_tracerSpeed;
+vmCvar_t cg_debugFlashlight;
 vmCvar_t cg_tracerWidth1P;
 vmCvar_t cg_tracerLength1P;
 vmCvar_t cg_tracerSpeed1P;
@@ -439,6 +440,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_footsteps,                "cg_footsteps",                "1",     CVAR_CHEAT                   },
 	{ &cg_tracerChance,             "cg_tracerchance",             "0.4",   CVAR_CHEAT                   },
 	{ &cg_debugTracers,             "cg_debugTracers",              "0",     0                            },
+	{ &cg_debugFlashlight,           "cg_debugFlashlight",           "0",     0                            },
 	{ &cg_tracerWidth,              "cg_tracerwidth",              "0.9",   CVAR_CHEAT                   },
 	{ &cg_tracerSpeed,              "cg_tracerSpeed",              "9000",  CVAR_CHEAT                   },
 	{ &cg_tracerLength,             "cg_tracerlength",             "160",   CVAR_CHEAT                   },
@@ -1626,6 +1628,11 @@ static void CG_RegisterGraphics(void)
 	{
 		cgs.media.tracerGreenShader = cgs.media.tracerShader;
 	}
+	cgs.media.flashlightWallShader     = trap_R_RegisterShader("models/weapons2/p_flashlight/FlashlightWallShader");
+	cgs.media.flashlightFlareShader    = trap_R_RegisterShader("models/weapons2/p_flashlight/Flashlight_flash");
+	cgs.media.flashlightBackdropShader = trap_R_RegisterShader("models/weapons2/p_flashlight/green_flare");
+	cgs.media.flashlightConeShader     = trap_R_RegisterShader("models/weapons2/p_flashlight/PistolCone");
+	cgs.media.flashlightWorldConeShader = trap_R_RegisterShader("models/weapons2/p_flashlight/PistolCone_world");
 	cgs.media.usableHintShader         = trap_R_RegisterShader("gfx/2d/usableHint");
 	cgs.media.notUsableHintShader      = trap_R_RegisterShader("gfx/2d/notUsableHint");
 	cgs.media.doorHintShader           = trap_R_RegisterShader("gfx/2d/doorHint");
