@@ -2641,10 +2641,71 @@ void DoorSetSounds(gentity_t *ent, int doortype, qboolean isRotating)
 	ent->soundSoftendc  = G_SoundIndex(va("sound/movers/doors/door%i_endcq.wav", doortype));    // closed quietly
 }
 
-//----(SA)	added
+//----(SA)	added                                                        // existing line
 /*
-==============
-G_TryDoor
+ * Returns:
+ * 1 = PushLeft  (door swings away from player, hinge on left)
+ * 2 = PushRight (door swings away from player, hinge on right)
+ * 3 = PullLeft  (door swings toward player, hinge on left)
+ * 4 = PullRight (door swings toward player, hinge on right)
+ */
+int G_GetRotatingDoorHintDirection(gentity_t *door, gentity_t *player)
+{
+	vec3_t center, hingeToCenter, swingNormal;
+	vec3_t viewFwd, viewRight, toHinge;
+	float  dirSign, pushDot, sideDot;
+	qboolean isPush, hingeRight;
+
+	if (!door || !player || !player->client)
+	{
+		return 0;
+	}
+
+	VectorAdd(door->r.absmin, door->r.absmax, center);
+	VectorScale(center, 0.5f, center);
+
+	VectorSubtract(center, door->s.origin, hingeToCenter);
+	hingeToCenter[2] = 0.0f;
+	if (VectorNormalize(hingeToCenter) == 0.0f)
+	{
+		return 0;
+	}
+
+	/* Standard vertical Z-axis rotation: positive angle rotates counter-clockwise (+Y from +X) */
+	dirSign = (door->angle < 0.0f) ? -1.0f : 1.0f;
+	if (door->spawnflags & 16) /* REVERSE */
+	{
+		dirSign = -dirSign;
+	}
+
+	swingNormal[0] = -hingeToCenter[1] * dirSign;
+	swingNormal[1] =  hingeToCenter[0] * dirSign;
+	swingNormal[2] = 0.0f;
+
+	AngleVectors(player->client->ps.viewangles, viewFwd, viewRight, NULL);
+	viewFwd[2] = 0.0f;
+	viewRight[2] = 0.0f;
+	VectorNormalize(viewFwd);
+	VectorNormalize(viewRight);
+
+	pushDot = DotProduct(swingNormal, viewFwd);
+	isPush  = (pushDot > 0.0f) ? qtrue : qfalse;
+
+	VectorSubtract(door->s.origin, player->client->ps.origin, toHinge);
+	toHinge[2] = 0.0f;
+	sideDot    = DotProduct(toHinge, viewRight);
+	hingeRight = (sideDot > 0.0f) ? qtrue : qfalse;
+
+	if (isPush)
+	{
+		return hingeRight ? 2 : 1; /* 2 = PushRight, 1 = PushLeft */
+	}
+	return hingeRight ? 4 : 3;     /* 4 = PullRight, 3 = PullLeft */
+}
+
+/*                                                                       // existing line
+==============                                                           // existing line
+G_TryDoor                                                                // existing line
 	seemed better to have this isolated.  this way i can get func_invisible_user's using the
 	regular rules of doors.
 ==============
