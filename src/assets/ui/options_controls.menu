@@ -107,9 +107,10 @@ menuDef {
 
 	SUBWINDOW( 6+(SUBWINDOW_WIDTH)+6, 32, (SUBWINDOW_WIDTH), 80, "Weapon Use" )
 	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 48, (SUBWINDOW_WIDTH)-4, 10, "Attack:", .2, 8, "+attack", "" )
-	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 60, (SUBWINDOW_WIDTH)-4, 10, "Aim / Iron Sights:", .2, 8, "+zoom", "" )
-	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 72, (SUBWINDOW_WIDTH)-4, 10, "Reload Weapon:", .2, 8, "+reload", "" )
-	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 84, (SUBWINDOW_WIDTH)-4, 10, "Switch Firemode:", .2, 8, "+firemode", "" )
+	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 58, (SUBWINDOW_WIDTH)-4, 10, "Aim / Iron Sights:", .2, 8, "+zoom", "" )
+	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 68, (SUBWINDOW_WIDTH)-4, 10, "Reload Weapon:", .2, 8, "+reload", "" )
+	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 78, (SUBWINDOW_WIDTH)-4, 10, "Switch Firemode:", .2, 8, "+firemode", "" )
+	BIND( 6+(SUBWINDOW_WIDTH)+6+2, 88, (SUBWINDOW_WIDTH)-4, 10, "Kick:", .2, 8, "+kick", "" )
 
 	CHECKBOXALIGNX( 8+(SUBWINDOW_WIDTH)+6, 100, .5*((SUBWINDOW_WIDTH)-4), 10, "Aim is persitant:", .2, 24, 8, "cg_toggleaiming", "Auto return to aim mode after jump/sprint/reload" )
 

@@ -1994,6 +1994,15 @@ void ClientThink(int clientNum)
 	ent                      = g_entities + clientNum;
 	ent->client->pers.oldcmd = ent->client->pers.cmd;
 	trap_GetUsercmd(clientNum, &ent->client->pers.cmd);
+	if (ent->client->pers.cmd.flags & UCMD_FLAG_TCE_KICK)
+	{
+		ent->client->pers.cmd.wbuttons |= WBUTTON_KICK;
+	}
+	else
+	{
+		ent->client->pers.cmd.wbuttons =
+			(byte)(ent->client->pers.cmd.wbuttons & ~WBUTTON_KICK);
+	}
 
 	// mark the time we got info, so we can display the
 	// phone jack if they don't get any for a while

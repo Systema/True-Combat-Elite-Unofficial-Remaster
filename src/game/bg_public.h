@@ -1193,6 +1193,10 @@ typedef enum
 	EV_TCE_GRENADE_PRIME, /* Original137; append to preserve reconstructed event IDs. */
 	EV_MOLOTOV_SHATTER,
 	EV_SHIELD_MOLOTOV_DEFLECT,
+	EV_TCE_KICK,
+	EV_TCE_KICK_CONTACT,
+	EV_TCE_DOOR_KICK,
+	EV_TCE_DOOR_KICK_OPEN,
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 

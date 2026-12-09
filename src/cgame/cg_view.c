@@ -3042,6 +3042,7 @@ qboolean CG_CalcMuzzlePoint(int entityNum, vec3_t muzzle);
 void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoPlayback)
 {
 	int inwater;
+	int userCmdFlags;
 
 #ifdef DEBUGTIME_ENABLED
 	int dbgTime = trap_Milliseconds(), elapsed;
@@ -3341,5 +3342,10 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	DEBUGTIME
 
 	// let the client system know what our weapon, holdable item and zoom settings are
-	trap_SetUserCmdValue(cg.weaponSelect, cg.showGameView ? 0x01 : 0x00, cg.zoomSensitivity, cg.identifyClientRequest);
+	userCmdFlags = cg.showGameView ? 0x01 : 0x00;
+	if (cg.tceKickHeld)
+	{
+		userCmdFlags |= UCMD_FLAG_TCE_KICK;
+	}
+	trap_SetUserCmdValue(cg.weaponSelect, userCmdFlags, cg.zoomSensitivity, cg.identifyClientRequest);
 }

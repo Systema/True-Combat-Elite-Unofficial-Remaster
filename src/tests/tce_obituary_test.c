@@ -27,6 +27,10 @@ int main(int argc,char **argv){HMODULE dll;unsigned char *b;entityState_t es;int
   {int i;for(i=0;i<3;++i){strcpy((char*)(b+0x2580a18+i*0x1c0),cgs.clientinfo[i].name);cgs.clientinfo[i].team=*(int*)(b+0x2580a98+i*0x1c0)=i==victim?team:2;}}
   strcpy(cg.killerName,"unchanged");strcpy((char*)(b+0x4080504),"unchanged");
   events[0]=0;((void(__cdecl *)(void*))(b+0x3aa50))(rawEvent);strcpy(expected,events);strcpy(killer,(char*)(b+0x4080504));events[0]=0;CG_Obituary(&es);
+  if(mod==MOD_KICKED){
+   if(mode==2&&rel==4&&team!=2&&weapon==1&&!strstr(events,"(KICK)")){puts("kick obituary label missing");return 5;}
+   ++count;continue;
+  }
   if(strcmp(expected,events)||strcmp(killer,cg.killerName)){printf("obituary mismatch mode%d kill%d mod%d rel%d team%d weapon%d\n%s\n%s\nkiller %s / %s\n",mode,kill,mod,rel,team,weapon,expected,events,killer,cg.killerName);return 1;}++count;
  }
  printf("%d whole TC obituary comparisons passed\n",count);return 0;

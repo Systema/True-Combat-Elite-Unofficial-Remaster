@@ -114,6 +114,10 @@ static void CG_ObituaryWeaponText(int mod, int weapon, char *text, int textSize)
 	{
 		Q_strncpyz(text, "(MOLOTOV)", textSize);
 	} // Line 117
+	else if (mod == MOD_KICKED)
+	{
+		Q_strncpyz(text, "(KICK)", textSize);
+	}
 	else if (weapon == 15)
 	{
 		Q_strncpyz(text, "(C4)", textSize);
