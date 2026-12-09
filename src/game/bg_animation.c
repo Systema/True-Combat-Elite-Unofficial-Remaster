@@ -1546,8 +1546,13 @@ int BG_AnimScriptAnimation(playerState_t *ps, animModelInfo_t *animModelInfo, sc
 {
 	animScript_t        *script        = NULL;
 	animScriptItem_t    *scriptItem    = NULL;
+	animScriptItem_t    *baseScriptItem;
 	animScriptCommand_t *scriptCommand = NULL;
+	animScriptCommand_t *baseScriptCommand;
+	animScriptCommand_t legsCommand;
 	int                 state          = ps->aiState;
+	int                 baseState, partIndex;
+	qboolean            hasLegs;
 
 	// Allow fallen movetype while dead
 	if (ps->eFlags & EF_DEAD && movetype != ANIM_MT_FALLEN && movetype != ANIM_MT_FLAILING)
@@ -1590,6 +1595,60 @@ int BG_AnimScriptAnimation(playerState_t *ps, animModelInfo_t *animModelInfo, sc
 	BG_UpdateConditionValue(ps->clientNum, ANIM_COND_MOVETYPE, movetype, qtrue);
 	// pick the correct animation for this character (animations must be constant for each character, otherwise they'll constantly change)
 	scriptCommand = &scriptItem->commands[ps->clientNum % scriptItem->numCommands];
+
+	hasLegs = qfalse;
+	for (partIndex = 0; partIndex < 2; ++partIndex)
+	{
+		if (scriptCommand->bodyPart[partIndex] == ANIM_BP_LEGS ||
+		    scriptCommand->bodyPart[partIndex] == ANIM_BP_BOTH)
+		{
+			hasLegs = qtrue;
+		}
+	}
+	if (!hasLegs && state == AISTATE_COMBAT &&
+	    (scriptCommand->bodyPart[0] == ANIM_BP_TORSO ||
+	     scriptCommand->bodyPart[1] == ANIM_BP_TORSO))
+	{
+		BG_ExecuteCommand(ps, animModelInfo, scriptCommand, qfalse, isContinue, qfalse);
+		baseState = AISTATE_RELAXED;
+		while (baseState < state)
+		{
+			script = &animModelInfo->scriptAnims[baseState][movetype];
+			baseScriptItem = script->numItems ? BG_FirstValidItem(ps->clientNum, script) : NULL;
+			if (!baseScriptItem)
+			{
+				++baseState;
+				continue;
+			}
+			baseScriptCommand = &baseScriptItem->commands[ps->clientNum % baseScriptItem->numCommands];
+			hasLegs = qfalse;
+			legsCommand = *baseScriptCommand;
+			for (partIndex = 0; partIndex < 2; ++partIndex)
+			{
+				if (legsCommand.bodyPart[partIndex] == ANIM_BP_BOTH)
+				{
+					legsCommand.bodyPart[partIndex] = ANIM_BP_LEGS;
+					hasLegs = qtrue;
+				}
+				else if (legsCommand.bodyPart[partIndex] == ANIM_BP_LEGS)
+				{
+					hasLegs = qtrue;
+				}
+				else if (legsCommand.bodyPart[partIndex] == ANIM_BP_TORSO)
+				{
+					legsCommand.bodyPart[partIndex] = 0;
+				}
+			}
+			if (hasLegs)
+			{
+				legsCommand.soundIndex = 0;
+				return BG_ExecuteCommand(ps, animModelInfo, &legsCommand,
+				                         qfalse, isContinue, qfalse) != -1;
+			}
+			++baseState;
+		}
+		return 0;
+	}
 
 #ifdef DBGANIMS
 	if (scriptCommand->bodyPart[0])

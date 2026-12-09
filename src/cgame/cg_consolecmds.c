@@ -1339,10 +1339,7 @@ static void CG_StanceDown_f(void)
 }
 void CG_ZoomDown_f(void)
 {
-	if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
-	{
-		CG_StanceUp_f();
-	}
+	/* PM_CheckDuck consumes WBUTTON_ZOOM for duck-tier exits. */
 }
 void CG_ZoomUp_f(void)
 {

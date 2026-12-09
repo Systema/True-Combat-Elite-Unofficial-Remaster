@@ -1273,6 +1273,9 @@ void G_TCEUserinfoOptions(playerState_t *ps, const char *userinfo)
 		"cg_toggleCrouch", "cg_toggleAiming", "cg_freeAim", "cg_cqbIdleFreeaim"
 	};
 	int               i;
+	float             yawLimit, pitchLimit;
+	int               encodedYaw, encodedPitch;
+	const char        *value;
 	for (i = 0; i < 4; ++i)
 	{
 		int bit = 4 << i;
@@ -1285,6 +1288,42 @@ void G_TCEUserinfoOptions(playerState_t *ps, const char *userinfo)
 			ps->persistant[14] &= ~bit;
 		}
 	}
+	value = Info_ValueForKey(userinfo, "cg_cqbFreeaimYaw");
+	yawLimit = value[0] ? (float)atof(value) : 10.0f;
+	value = Info_ValueForKey(userinfo, "cg_cqbFreeaimPitch");
+	pitchLimit = value[0] ? (float)atof(value) : 7.0f;
+	if (yawLimit != yawLimit)
+	{
+		yawLimit = 10.0f;
+	}
+	else if (yawLimit < 0.0f)
+	{
+		yawLimit = 0.0f;
+	}
+	else if (yawLimit > 75.0f)
+	{
+		yawLimit = 75.0f;
+	}
+	if (pitchLimit != pitchLimit)
+	{
+		pitchLimit = 7.0f;
+	}
+	else if (pitchLimit < 0.0f)
+	{
+		pitchLimit = 0.0f;
+	}
+	else if (pitchLimit > 75.0f)
+	{
+		pitchLimit = 75.0f;
+	}
+	encodedYaw = (int)(yawLimit * 10.0f + 0.5f);
+	encodedPitch = (int)(pitchLimit * 10.0f + 0.5f);
+	ps->persistant[14] &= ~(TCE_CQB_FREEAIM_LIMIT_VALID |
+	                        (TCE_CQB_FREEAIM_LIMIT_MASK << TCE_CQB_FREEAIM_YAW_SHIFT) |
+	                        (TCE_CQB_FREEAIM_LIMIT_MASK << TCE_CQB_FREEAIM_PITCH_SHIFT));
+	ps->persistant[14] |= TCE_CQB_FREEAIM_LIMIT_VALID |
+	                      (encodedYaw << TCE_CQB_FREEAIM_YAW_SHIFT) |
+	                      (encodedPitch << TCE_CQB_FREEAIM_PITCH_SHIFT);
 }
 
 void ClientUserinfoChanged(int clientNum)

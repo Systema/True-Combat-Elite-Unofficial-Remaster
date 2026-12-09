@@ -1080,6 +1080,7 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 	scriptAnimMoveTypes_t moveType;
 	playerState_t  animPs;
 	bg_character_t *character;
+	qboolean       crouched, previousCrouched;
 
 	clientNum = cent->currentState.clientNum;
 
@@ -1103,28 +1104,27 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 		duckFlags = cent->currentState.eFlags & (EF_DUCK_TIER | EF_CROUCHING);
 		if (duckStateValid[clientNum] && duckState[clientNum] != duckFlags)
 		{
-			memset(&animPs, 0, sizeof(animPs));
-			animPs.clientNum = clientNum;
-			animPs.aiState   = cent->currentState.aiState;
-			animPs.eFlags    = cent->currentState.eFlags;
-			animPs.legsAnim  = cent->currentState.legsAnim;
-			animPs.torsoAnim = cent->currentState.torsoAnim;
+			crouched = (cent->currentState.eFlags & EF_CROUCHING) != 0;
+			previousCrouched = (duckState[clientNum] & EF_CROUCHING) != 0;
+			animIndex = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
+			if (previousCrouched != crouched &&
+			    CG_IsCrouchingAnim(character->animModelInfo, animIndex) != crouched)
+			{
+				memset(&animPs, 0, sizeof(animPs));
+				animPs.clientNum = clientNum;
+				animPs.aiState   = cent->currentState.aiState;
+				animPs.eFlags    = cent->currentState.eFlags;
+				animPs.legsAnim  = cent->currentState.legsAnim;
+				animPs.torsoAnim = cent->currentState.torsoAnim;
 
-			animIndex = animPs.legsAnim & ~ANIM_TOGGLEBIT;
-			moveType  = character->animModelInfo->animations[animIndex]->movetype;
-			if (cent->currentState.eFlags & EF_CROUCHING)
-			{
+				moveType = character->animModelInfo->animations[animIndex]->movetype;
 				moveType = (moveType == ANIM_MT_IDLE || moveType == ANIM_MT_IDLECR) ?
-				           ANIM_MT_IDLECR : ANIM_MT_WALKCR;
+				           (crouched ? ANIM_MT_IDLECR : ANIM_MT_IDLE) :
+				           (crouched ? ANIM_MT_WALKCR : ANIM_MT_WALK);
+				BG_AnimScriptAnimation(&animPs, character->animModelInfo, moveType, qtrue);
+				cent->currentState.legsAnim = animPs.legsAnim;
+				cent->currentState.torsoAnim = animPs.torsoAnim;
 			}
-			else
-			{
-				moveType = (moveType == ANIM_MT_IDLE || moveType == ANIM_MT_IDLECR) ?
-				           ANIM_MT_IDLE : ANIM_MT_WALK;
-			}
-			BG_AnimScriptAnimation(&animPs, character->animModelInfo, moveType, qtrue);
-			cent->currentState.legsAnim = animPs.legsAnim;
-			cent->currentState.torsoAnim = animPs.torsoAnim;
 		}
 		duckState[clientNum]      = duckFlags;
 		duckStateValid[clientNum] = qtrue;
@@ -1475,6 +1475,8 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
 	float          speed;
 	float          clampTolerance;
 	int            legsSet, torsoSet;
+	usercmd_t      cmd;
+	qboolean       moving;
 	clientInfo_t   *ci;
 	bg_character_t *character;
 	qboolean       wallReloading = qfalse;
@@ -1497,6 +1499,18 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
 
 	legsSet  = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
 	torsoSet = cent->currentState.torsoAnim & ~ANIM_TOGGLEBIT;
+	moving = sqrt(cent->currentState.pos.trDelta[0] *
+	              cent->currentState.pos.trDelta[0] +
+	              cent->currentState.pos.trDelta[1] *
+	              cent->currentState.pos.trDelta[1]) > 5.0f;
+	if (cg.snap && cent->currentState.number == cg.snap->ps.clientNum)
+	{
+		trap_GetUserCmd(trap_GetCurrentCmdNumber(), &cmd);
+		if (cmd.forwardmove || cmd.rightmove)
+		{
+			moving = qtrue;
+		}
+	}
 
 	VectorCopy(cent->lerpAngles, headAngles);
 	headAngles[YAW] = AngleMod(headAngles[YAW]);
@@ -1649,6 +1663,10 @@ static void CG_PlayerAngles(centity_t *cent, vec3_t legs[3], vec3_t torso[3], ve
         torsoAngles[YAW]+=cent->tceWeaponWallPitch;
 	// pain twitch
 	CG_AddPainTwitch(cent, torsoAngles);
+	if (moving)
+	{
+		cent->pe.legs.yawing = qfalse;
+	}
 
 	/* Only the head follows free look; torso and weapon retain aim direction. */
 	if (!(cent->currentState.eFlags & EF_DEAD))

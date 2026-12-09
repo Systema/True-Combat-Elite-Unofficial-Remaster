@@ -3793,6 +3793,8 @@ extern vmCvar_t cg_dynamicEye;
 extern vmCvar_t cg_aspectFovMode;
 extern vmCvar_t cg_freeAim;
 extern vmCvar_t cg_cqbIdleFreeaim;
+extern vmCvar_t cg_cqbFreeaimYaw;
+extern vmCvar_t cg_cqbFreeaimPitch;
 extern vmCvar_t cg_recording_showstatusline;
 
 #endif /* TCE_CG_LOCAL_H */

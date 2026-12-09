@@ -340,6 +340,8 @@ vmCvar_t cg_dynamicEye;
 vmCvar_t cg_aspectFovMode;
 vmCvar_t cg_freeAim;
 vmCvar_t cg_cqbIdleFreeaim;
+vmCvar_t cg_cqbFreeaimYaw;
+vmCvar_t cg_cqbFreeaimPitch;
 vmCvar_t cg_recording_showstatusline;
 
 #if defined(FEATURE_OMNIBOT) && defined(FEATURE_NAVSTUDIO)
@@ -611,6 +613,8 @@ cvarTable_t cvarTable[] =
 
 	{ &cg_freeAim,                  "cg_freeAim",                  "0",     3                            },
 	{ &cg_cqbIdleFreeaim,           "cg_cqbIdleFreeaim",           "0",     3                            },
+	{ &cg_cqbFreeaimYaw,            "cg_cqbFreeaimYaw",            "10.0",  3                            },
+	{ &cg_cqbFreeaimPitch,          "cg_cqbFreeaimPitch",          "7.0",   3                            },
 
 	{ &cg_recording_showstatusline, "cg_recording_showstatusline", "0",     0                            },
 

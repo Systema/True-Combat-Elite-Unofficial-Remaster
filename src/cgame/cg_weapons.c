@@ -1539,10 +1539,14 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
 		    ((ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
 		     (ps->eFlags & EF_DUCK_TIER)))
 		{
-			s.viewAngles[PITCH] +=
+			float freeaimPitch, freeaimYaw;
+			freeaimPitch =
 				(ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
-			s.viewAngles[YAW] +=
+			freeaimYaw =
 				(ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+			TCE_CQB_CLAMP_FREEAIM_OFFSETS(ps, freeaimPitch, freeaimYaw);
+			s.viewAngles[PITCH] += freeaimPitch;
+			s.viewAngles[YAW] += freeaimYaw;
 			AnglesToAxis(s.viewAngles, s.viewAxis);
 		}
 		VectorCopy(tce_cg_weapons[weapon].gunViewAngles, s.gunViewAngles);

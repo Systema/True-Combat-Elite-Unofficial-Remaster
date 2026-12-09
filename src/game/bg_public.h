@@ -85,6 +85,27 @@
 #define DUCK_CROUCH_VIEWHEIGHT 8
 #define DEAD_VIEWHEIGHT     -16
 #define TCE_PERS_CQB_IDLE_FREEAIM 0x20
+#define TCE_CQB_FREEAIM_YAW_SHIFT 6
+#define TCE_CQB_FREEAIM_PITCH_SHIFT 16
+#define TCE_CQB_FREEAIM_LIMIT_MASK 0x3ff
+#define TCE_CQB_FREEAIM_LIMIT_VALID 0x40000000
+#define TCE_CQB_FREEAIM_YAW_LIMIT(ps) \
+	(((ps)->persistant[14] & TCE_CQB_FREEAIM_LIMIT_VALID) ? \
+	 (((ps)->persistant[14] >> TCE_CQB_FREEAIM_YAW_SHIFT) & TCE_CQB_FREEAIM_LIMIT_MASK) : 100)
+#define TCE_CQB_FREEAIM_PITCH_LIMIT(ps) \
+	(((ps)->persistant[14] & TCE_CQB_FREEAIM_LIMIT_VALID) ? \
+	 (((ps)->persistant[14] >> TCE_CQB_FREEAIM_PITCH_SHIFT) & TCE_CQB_FREEAIM_LIMIT_MASK) : 70)
+#define TCE_CQB_CLAMP_FREEAIM_OFFSETS(ps, pitch, yaw) \
+	do { \
+		int _tceYawLimit = TCE_CQB_FREEAIM_YAW_LIMIT(ps); \
+		int _tcePitchLimit = TCE_CQB_FREEAIM_PITCH_LIMIT(ps); \
+		float _tceYawMax = _tceYawLimit * 0.1f; \
+		float _tcePitchMax = _tcePitchLimit * 0.1f; \
+		if ((yaw) > _tceYawMax) (yaw) = _tceYawMax; \
+		else if ((yaw) < -_tceYawMax) (yaw) = -_tceYawMax; \
+		if ((pitch) > _tcePitchMax) (pitch) = _tcePitchMax; \
+		else if ((pitch) < -_tcePitchMax) (pitch) = -_tcePitchMax; \
+	} while (0)
 
 #define PRONE_VIEWHEIGHT    -8
 

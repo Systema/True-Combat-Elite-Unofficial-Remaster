@@ -299,8 +299,12 @@ void CG_PredictedFire(centity_t *cent)
 	    ((ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
 	     (ps->eFlags & EF_DUCK_TIER)))
 	{
-		angles[PITCH] += (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
-		angles[YAW] += (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+		float freeaimPitch, freeaimYaw;
+		freeaimPitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
+		freeaimYaw = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+		TCE_CQB_CLAMP_FREEAIM_OFFSETS(ps, freeaimPitch, freeaimYaw);
+		angles[PITCH] += freeaimPitch;
+		angles[YAW] += freeaimYaw;
 	}
 	if (!weaponDef[ps->weapon].noTacMode && (ps->stats[STAT_TCE_WEAPON_FLAGS] & 4))
 	{

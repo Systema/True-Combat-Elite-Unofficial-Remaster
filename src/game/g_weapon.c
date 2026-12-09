@@ -3570,6 +3570,7 @@ Bullet_Endpos
 static void G_TCEWallShotAngles(gentity_t *ent, const vec3_t base, vec3_t result)
 {
 	qboolean proneWall;
+	float freeaimPitch, freeaimYaw;
     VectorCopy(base, result);
     proneWall = g_weaponWallAvoidance.integer &&
         TCE_WeaponWallFirearm(ent->client->ps.weapon) &&
@@ -3582,10 +3583,13 @@ static void G_TCEWallShotAngles(gentity_t *ent, const vec3_t base, vec3_t result
         ((ent->client->ps.persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM) ||
          (ent->client->ps.eFlags & EF_DUCK_TIER)))
     {
-        result[PITCH] +=
+        freeaimPitch =
             (ent->client->ps.holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
-        result[YAW] +=
+        freeaimYaw =
             (ent->client->ps.holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
+        TCE_CQB_CLAMP_FREEAIM_OFFSETS(&ent->client->ps, freeaimPitch, freeaimYaw);
+        result[PITCH] += freeaimPitch;
+        result[YAW] += freeaimYaw;
     }
     if (proneWall)
     {

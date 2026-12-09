@@ -1843,9 +1843,20 @@ static void PM_TCERefreshStanceAnimation(int previousStance, int stance)
 	qboolean previousCrouched = previousStance >= STANCE_CROUCH;
 	qboolean crouched = stance >= STANCE_CROUCH;
 	scriptAnimMoveTypes_t moveType;
+	animation_t *animation;
+	int animIndex;
 
-	if (previousCrouched == crouched || pm->ps->pm_type != PM_NORMAL ||
+	if (previousStance == stance || previousCrouched == crouched ||
+	    pm->ps->pm_type != PM_NORMAL ||
 	    !pm->character || !pm->character->animModelInfo)
+	{
+		return;
+	}
+	animIndex = pm->ps->legsAnim & ~ANIM_TOGGLEBIT;
+	animation = BG_GetAnimationForIndex(pm->character->animModelInfo, animIndex);
+	if (((animation->movetype & ((1 << ANIM_MT_IDLECR) |
+	                             (1 << ANIM_MT_WALKCR) |
+	                             (1 << ANIM_MT_WALKCRBK))) != 0) == crouched)
 	{
 		return;
 	}
@@ -4660,10 +4671,12 @@ static void PM_CheckDuck(void)
 	{
 		if (pm->cmd.upmove < 0)
 		{
+			ps->stats[STAT_TCE_WEAPON_FLAGS] |= 0x200;
 			stance = STANCE_CROUCH;
 		}
 		else if (pm->oldcmd.upmove < 0)
 		{
+			ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x200;
 			stance = STANCE_STAND;
 		}
 	}
@@ -5990,7 +6003,7 @@ static qboolean PM_TCECancelAim(void)
 		return qfalse;
 	}
 
-	ps->stats[STAT_TCE_WEAPON_FLAGS] = flags & ~4;
+	ps->stats[STAT_TCE_WEAPON_FLAGS] = flags & ~(4 | 8 | 0x8000);
 	if (pm->ps->weaponstate == WEAPON_DROPPING &&
 	    (pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 8))
 	{
@@ -6068,7 +6081,7 @@ static qboolean PM_TCECancelAim(void)
 	{
 		return qfalse;
 	}
-	ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~4;
+	ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(4 | 8 | 0x8000);
 	if (state == WEAPON_DROPPING || !(ps->persistant[14] & 8))
 	{
 		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~8;
@@ -7204,11 +7217,21 @@ static qboolean PM_TCEUpdateAimInput(qboolean delayedFire)
 	playerState_t *ps     = pm->ps;
 	int           flags   = ps->stats[STAT_TCE_WEAPON_FLAGS];
 	qboolean      pressed = (pm->cmd.wbuttons & WBUTTON_ZOOM) != 0;
+	qboolean      pressedEdge;
 	qboolean      requested;
 
+	pressedEdge = pressed && !(flags & tceAimButtonLatched);
 	if (ps->eFlags & EF_DUCK_TIER)
 	{
-		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~(tceAimRequested | tceAimButtonLatched);
+		ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~tceAimRequested;
+		if (pressed)
+		{
+			ps->stats[STAT_TCE_WEAPON_FLAGS] |= tceAimButtonLatched;
+		}
+		else
+		{
+			ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~tceAimButtonLatched;
+		}
 		return qfalse;
 	}
 
@@ -7218,7 +7241,11 @@ static qboolean PM_TCEUpdateAimInput(qboolean delayedFire)
 	}
 	else
 	{
-		requested = pressed && !(flags & tceAimButtonLatched) &&
+		if (pressedEdge)
+		{
+			ps->stats[STAT_TCE_WEAPON_FLAGS] |= tceAimButtonLatched;
+		}
+		requested = pressedEdge &&
 		            ps->weaponTime <= 0 && !delayedFire && ps->weaponstate == WEAPON_READY;
 		if (!requested)
 		{
@@ -7241,9 +7268,8 @@ static qboolean PM_TCEUpdateAimInput(qboolean delayedFire)
 		    PM_TCEAimPostureSettled() && !(ps->eFlags & EF_PRONE_MOVING) &&
 		    ps->weapon != TCE_WP_NONE)
 		{
-			if (pressed)
+			if (pressedEdge)
 			{
-				ps->stats[STAT_TCE_WEAPON_FLAGS]     |= tceAimButtonLatched;
 				pm->ps->stats[STAT_TCE_WEAPON_FLAGS] ^= tceAimRequested;
 			}
 			flags = pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & (tceAimActive | tceAimRequested);
@@ -9801,7 +9827,8 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 {
 	float   pitch, yaw, radius, step, dt, kick[2], raw[2], limit;
 	int     i;
-	qboolean freeaim;
+	qboolean freelook, cqbFreeaim;
+	int yawLimit, pitchLimit;
 	dt = pml.frametime;
 	if (dt <= 0 || dt > .2f)
 	{
@@ -9823,12 +9850,12 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
 		return;
 	}
-	freeaim = (cmd->buttons & BUTTON_FREELOOK) ||
-	          (ps->eFlags & EF_DUCK_TIER) ||
-	          (ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM);
+	freelook = (cmd->buttons & BUTTON_FREELOOK) != 0;
+	cqbFreeaim = (ps->eFlags & EF_DUCK_TIER) ||
+	             (ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM);
 	pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 	yaw   = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
-	if (freeaim)
+	if (freelook || cqbFreeaim)
 	{
 		limit = 640.f * dt;
 		for (i = 0; i < 2; ++i)
@@ -9846,11 +9873,37 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 		}
 		pitch += raw[PITCH];
 		yaw += raw[YAW];
-		radius = sqrt(pitch * pitch * (pitch > 0 ? 56.f : 14.f) + yaw * yaw);
-		if (radius > 75.f)
+		if (freelook)
 		{
-			pitch *= 75.f / radius;
-			yaw *= 75.f / radius;
+			radius = sqrt(pitch * pitch * (pitch > 0 ? 56.f : 14.f) + yaw * yaw);
+			if (radius > 75.f)
+			{
+				pitch *= 75.f / radius;
+				yaw *= 75.f / radius;
+			}
+		}
+		else
+		{
+			yawLimit = TCE_CQB_FREEAIM_YAW_LIMIT(ps);
+			pitchLimit = TCE_CQB_FREEAIM_PITCH_LIMIT(ps);
+			limit = yawLimit * 0.1f;
+			if (yaw > limit)
+			{
+				yaw = limit;
+			}
+			else if (yaw < -limit)
+			{
+				yaw = -limit;
+			}
+			limit = pitchLimit * 0.1f;
+			if (pitch > limit)
+			{
+				pitch = limit;
+			}
+			else if (pitch < -limit)
+			{
+				pitch = -limit;
+			}
 		}
 	}
 	else
