@@ -9845,11 +9845,30 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 	if (ps->pm_type != PM_NORMAL || ps->stats[STAT_HEALTH] <= 0 ||
 	    (ps->pm_flags & (PMF_TIME_LOCKPLAYER | PMF_LIMBO)) ||
 	    BG_PlayerMounted(ps->eFlags) || (ps->eFlags & 0x01000000))
+		{                                                                                          // line 9848
+		ps->holdable[TCE_FREELOOK_PITCH] = ps->holdable[TCE_FREELOOK_YAW] = TCE_FREELOOK_CENTER; // line 9849
+		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);                                // line 9850
+		return;                                                                                // line 9851
+	}                                                                                          // line 9852
+	if (pm && pm->tceKickTime > 0)
 	{
-		ps->holdable[TCE_FREELOOK_PITCH] = ps->holdable[TCE_FREELOOK_YAW] = TCE_FREELOOK_CENTER;
-		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
+		float dPitch = AngleNormalize180(SHORT2ANGLE((short)(cmd->angles[PITCH] + ps->delta_angles[PITCH])) - kick[0] - ps->viewangles[PITCH]);
+		float dYaw   = AngleNormalize180(SHORT2ANGLE((short)(cmd->angles[YAW]   + ps->delta_angles[YAW]))   - kick[1] - ps->viewangles[YAW]);
+
+		pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f + dPitch;
+		yaw   = (ps->holdable[TCE_FREELOOK_YAW]   - TCE_FREELOOK_CENTER) * .01f + dYaw;
+		TCE_CQB_CLAMP_FREEAIM_OFFSETS(ps, pitch, yaw);
+
+		ps->holdable[TCE_FREELOOK_PITCH] = (int)(pitch * 100 + TCE_FREELOOK_CENTER);
+		ps->holdable[TCE_FREELOOK_YAW]   = (int)(yaw * 100 + TCE_FREELOOK_CENTER);
+
+		/* Freeze camera turning up/down and left/right during kick */
+		ps->delta_angles[PITCH] = ANGLE2SHORT(ps->viewangles[PITCH]) - cmd->angles[PITCH];
+		ps->delta_angles[YAW]   = ANGLE2SHORT(ps->viewangles[YAW])   - cmd->angles[YAW];
 		return;
 	}
+	freelook = (cmd->buttons & BUTTON_FREELOOK) != 0;                                          // line 9853
+
 	freelook = (cmd->buttons & BUTTON_FREELOOK) != 0;
 	cqbFreeaim = (ps->eFlags & EF_DUCK_TIER) ||
 	             (ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM);
@@ -10883,6 +10902,73 @@ PmoveSingle
 */
 void trap_SnapVector(float *v);
 
+static void PM_TCEUpdateKick(void)
+{
+	if (!pm || !pm->ps)
+	{
+		return;
+	}
+
+	if (pm->tceKickTime > 0)
+	{
+		pm->tceKickTime -= pml.msec;
+		if (pm->tceKickTime < 0)
+		{
+			pm->tceKickTime = 0;
+		}
+		/* Lock directional movement keys until kicking is over */
+		pm->cmd.forwardmove = 0;
+		pm->cmd.rightmove   = 0;
+		pm->cmd.upmove      = 0;
+		pm->cmd.doubleTap   = 0;
+		return;
+	}
+
+	if (pm->ps->pm_type == PM_NORMAL &&
+	    !(pm->ps->pm_flags & (PMF_LADDER | PMF_FOLLOW | PMF_LIMBO | PMF_TIME_LOCKPLAYER)) &&
+	    !(pm->ps->eFlags & (EF_PRONE | EF_DEAD | EF_MG42_ACTIVE | EF_MOUNTEDTANK | EF_AAGUN_ACTIVE)) &&
+	    !(pm->ps->stats[STAT_TCE_FLAGS] & TCE_STAT_WARMUP_LOCK) &&
+	    pm->waterlevel < 2)
+	{
+		int      stanceTier  = PM_TCEStanceTier(pm->ps);
+		qboolean kickPressed = (pm->cmd.wbuttons & WBUTTON_KICK) ? qtrue : qfalse;
+
+		if (kickPressed && !pm->tceKickPendingStand)
+		{
+			if (stanceTier == STANCE_STAND)
+			{
+				pm->tceKickDuration   = 520;
+				pm->tceKickTime       = 520;
+				pm->tceKickTraceFired = qfalse;
+				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_KICK, qfalse, qtrue);
+				PM_AddEvent(EV_TCE_KICK);
+			}
+			else if (stanceTier == STANCE_DUCK_STAND)
+			{
+				if (PM_TCEStanceClearance(STANCE_STAND))
+				{
+					PM_TCESetStanceTier(pm->ps, STANCE_STAND);
+					pm->tceKickPendingStand = qtrue;
+				}
+			}
+			/* STANCE_CROUCH and STANCE_DUCK_CROUCH ignore kick input */
+		}
+		else if (pm->tceKickPendingStand)
+		{
+			if (stanceTier == STANCE_STAND)
+			{
+				pm->tceKickPendingStand = qfalse;
+				pm->tceKickDuration     = 520;
+				pm->tceKickTime         = 520;
+				pm->tceKickTraceFired   = qfalse;
+				BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, ANIM_ET_KICK, qfalse, qtrue);
+				PM_AddEvent(EV_TCE_KICK);
+			}
+		}
+	}
+}
+
+
 #if defined(_MSC_VER) && defined(_M_IX86) && defined(GAMEDLL)
 /* Native movement layout and protocol bounds retained after C reconstruction. */
 typedef char single833Layouts[(sizeof(pml_t) == 156 && offsetof(pmove_t, ps) == 0 && sizeof(tce_weaponDef_t) == 472 && offsetof(tce_weaponDef_t, noTacMode) == 0x194) ? 1 : -1];
@@ -10964,6 +11050,7 @@ void PmoveSingle(pmove_t *pmove)
 	VectorCopy(pm->ps->origin, pml.previous_origin);
 	VectorCopy(pm->ps->velocity, pml.previous_velocity);
 	pml.frametime = (float)((long double)pml.msec * 0.001);
+	PM_TCEUpdateKick();
 	if (pm->ps->pm_type != PM_FREEZE && !(pm->ps->pm_flags & PMF_LIMBO))
 	{
 		PM_UpdateViewAngles(pm->ps, pm->pmext, &pm->cmd, pm->trace, pm->tracemask);
@@ -11235,7 +11322,12 @@ void PmoveSingle(pmove_t *pmove)
 	// save old velocity for crashlanding
 	VectorCopy(pm->ps->velocity, pml.previous_velocity);
 
-	pml.frametime = pml.msec * 0.001;
+	pml.frametime = pml.msec * 0.001;                                  // line 11325
+	PM_TCEUpdateKick();
+
+	// update the viewangles                                           // line 11327
+	if (pm->ps->pm_type != PM_FREEZE)   // Arnout: added PM_FREEZE     // line 11328
+
 
 	// update the viewangles
 	if (pm->ps->pm_type != PM_FREEZE)   // Arnout: added PM_FREEZE
