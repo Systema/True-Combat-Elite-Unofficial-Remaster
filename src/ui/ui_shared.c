@@ -6234,7 +6234,7 @@ static bind_t g_bindings[] =
 	{ "+sprint",             K_SHIFT,         -1,  K_MOUSE3,        -1,  -1, -1 },
 	{ "+speed",              K_CAPSLOCK,      -1,  K_CAPSLOCK,      -1,  -1, -1 },
 	{ "+activate",           'f',             -1,  K_ENTER,         -1,  -1, -1 },
-	{ "+zoom",               'b',             -1,  'b',             -1,  -1, -1 },
+	{ "+zoom",               K_MOUSE2,        -1,  K_MOUSE2,        -1,  -1, -1 },
 	{ "+reload",             'r',             -1,  K_END,           -1,  -1, -1 },
 	{ "+scores",             K_TAB,           -1,  K_TAB,           -1,  -1, -1 },
 	{ "+stats",              K_ALT,           -1,  K_F9,            -1,  -1, -1 },
@@ -6277,6 +6277,7 @@ static bind_t g_bindings[] =
 	{ "commandmap",          -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "+mapexpand",          -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "dropobj",             -1,              -1,  -1,              -1,  -1, -1, -1 },
+	{ "+kick",               'b',             -1,  'b',             -1,  -1, -1 },
 
 /*	{"+scores", 		-1,				-1, -1, -1},
 	{"+speed",			K_SHIFT,		-1, -1, -1},

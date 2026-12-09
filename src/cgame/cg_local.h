@@ -858,6 +858,7 @@ typedef struct
 
 	// input state sent to server
 	int weaponSelect;
+	qboolean tceKickHeld;
 	int tceCycleTime, tceCycleOffset, tceCycleSelected;
 
 	// auto rotating items

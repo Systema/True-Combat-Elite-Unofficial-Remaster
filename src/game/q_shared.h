@@ -1406,12 +1406,15 @@ typedef struct playerState_s
 //----(SA) wolf buttons
 #define WBUTTON_ATTACK2     1
 #define WBUTTON_ZOOM        2
+#define WBUTTON_KICK        4
 #define WBUTTON_RELOAD      8
 #define WBUTTON_LEANLEFT    16
 #define WBUTTON_LEANRIGHT   32
 #define WBUTTON_DROP        64 // JPW NERVE
 #define WBUTTON_PRONE       128 // Arnout: wbutton now
 //----(SA) end
+
+#define UCMD_FLAG_TCE_KICK  0x02
 
 #define MOVE_RUN            120         // if forwardmove or rightmove are >= MOVE_RUN,
                                         // then BUTTON_WALKING should be set
