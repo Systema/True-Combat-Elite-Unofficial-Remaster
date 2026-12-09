@@ -450,9 +450,26 @@ void CG_DrawCursorhint(rectDef_t *rect)
 	case HINT_DOOR:
 		icon = cgs.media.doorHintShader;
 		break;
-	case HINT_DOOR_ROTATING:
-		icon = cgs.media.doorRotateHintShader;
-		break;
+	case HINT_DOOR_ROTATING: // line 453
+		switch (cg.cursorHintValue)
+		{
+		case 1:
+			icon = cgs.media.doorPushLeftHint;
+			break;
+		case 2:
+			icon = cgs.media.doorPushRightHint;
+			break;
+		case 3:
+			icon = cgs.media.doorPullLeftHint;
+			break;
+		case 4:
+			icon = cgs.media.doorPullRightHint;
+			break;
+		default:
+			icon = cgs.media.doorRotateHintShader; // line 454
+			break;
+		}
+		break; 
 	case HINT_DOOR_LOCKED:
 		icon = cgs.media.doorLockHintShader;
 		break;
