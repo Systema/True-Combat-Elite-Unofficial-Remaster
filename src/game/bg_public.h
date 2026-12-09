@@ -638,7 +638,12 @@ typedef struct
 	int tceWeaponWallLeanMode;
 	qboolean tceWeaponWallEnabled; /* Shared mod-private movement option. */
 	int tceStanceImpulse; /* Local one-step stance input; never networked in playerState. */
+	int tceKickTime;
+	int tceKickDuration;
+	qboolean tceKickPendingStand;
+	qboolean tceKickTraceFired;
 } pmove_t;
+
 
 // if a full pmove isn't done on the client, you can just update the angles
 void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *pmext, usercmd_t *cmd, void(trace)(trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask), int tracemask);
@@ -1190,6 +1195,25 @@ typedef enum
 	EV_SHIELD_MOLOTOV_DEFLECT,
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
+
+typedef enum {
+	DOOR_MAT_WOOD = 0,
+	DOOR_MAT_METAL,
+	DOOR_MAT_GLASS,
+	DOOR_MAT_MAX
+} tceDoorMaterial_t;
+
+typedef enum {
+	KICK_MAT_DEFAULT = 0,
+	KICK_MAT_WOOD,
+	KICK_MAT_METAL,
+	KICK_MAT_STONE,
+	KICK_MAT_GLASS,
+	KICK_MAT_GRASS,
+	KICK_MAT_FLESH,
+	KICK_MAT_MAX
+} tceKickMaterial_t;
+
 
 
 
