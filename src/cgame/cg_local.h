@@ -237,7 +237,10 @@ typedef struct
 	headAnimation_t *headAnim;
 	// done.
 
+	qboolean tceKickReversing;
+	int      tceKickContactFrame;
 } lerpFrame_t;
+
 
 typedef struct
 {
