@@ -1434,6 +1434,13 @@ typedef struct
 	qhandle_t notUsableHintShader;
 	qhandle_t doorHintShader;
 	qhandle_t doorRotateHintShader;
+	qhandle_t doorPushLeftHint;
+	qhandle_t doorPushRightHint;
+	qhandle_t doorPullLeftHint;
+	qhandle_t doorPullRightHint;
+	sfxHandle_t tceDoorKick[DOOR_MAT_MAX][4];
+	sfxHandle_t tceDoorKickOpen[DOOR_MAT_MAX][2];
+	sfxHandle_t tceKickMaterial[KICK_MAT_MAX][4];
 	qhandle_t doorLockHintShader;
 	qhandle_t doorRotateLockHintShader;
 	qhandle_t mg42HintShader;
