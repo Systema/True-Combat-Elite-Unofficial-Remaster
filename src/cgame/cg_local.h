@@ -521,6 +521,7 @@ typedef struct localEntity_s
 	int tracerColor;
 	float tracerLength;
 	float tracerWidth;
+	qboolean tracerFirstPerson;
 	// done.
 
 } localEntity_t;
@@ -1376,6 +1377,8 @@ typedef struct
 
 //	qhandle_t	selectShader;
 	qhandle_t viewBloodShader;
+	qhandle_t tracerRedModel;
+	qhandle_t tracerGreenModel;
 	qhandle_t tracerShader;
 	qhandle_t tracerRedShader;
 	qhandle_t tracerGreenShader;

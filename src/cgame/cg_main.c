@@ -1613,6 +1613,8 @@ static void CG_RegisterGraphics(void)
 	cgs.media.oilParticle              = trap_R_RegisterShader("oilParticle");
 	cgs.media.oilSlick                 = trap_R_RegisterShader("oilSlick");
 	cgs.media.waterBubbleShader        = trap_R_RegisterShader("waterBubble");
+	cgs.media.tracerRedModel           = trap_R_RegisterModel("models/weapons2/tracer/tracer_red.md3");
+	cgs.media.tracerGreenModel         = trap_R_RegisterModel("models/weapons2/tracer/tracer_green.md3");
 	cgs.media.tracerShader             = trap_R_RegisterShader("gfx/misc/tracer");
 	cgs.media.tracerRedShader          = trap_R_RegisterShader("gfx/misc/tracer_red");
 	if (!cgs.media.tracerRedShader)

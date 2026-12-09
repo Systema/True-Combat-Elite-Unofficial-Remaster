@@ -6503,8 +6503,8 @@ BULLETS
 CG_SpawnTracer
 ===============
 */
-static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracerColor,
-                           float tracerSpeed, float tracerLength, float tracerWidth)
+static localEntity_t *CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracerColor,
+                                     float tracerSpeed, float tracerLength, float tracerWidth)
 {
 	localEntity_t *le;
 	float         dist, travelTime;
@@ -6525,7 +6525,7 @@ static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracer
 	dist = VectorNormalize(dir);
 	if (!(dist > 0) || !(tracerSpeed > 0))
 	{
-		return;
+		return NULL;
 	}
 	if (!(tracerLength > 0))
 	{
@@ -6553,6 +6553,7 @@ static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracer
 	le->pos.trTime = le->startTime;
 	VectorCopy(start, le->pos.trBase);
 	VectorScale(dir, tracerSpeed, le->pos.trDelta);
+	return le;
 }
 
 int CG_WeaponTracerColor(int sourceEntityNum)
@@ -6593,6 +6594,7 @@ int CG_WeaponTracerColor(int sourceEntityNum)
 
 void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
 {
+	localEntity_t *le;
 	int tracerColor;
 	vec3_t start;
 	orientation_t orientation;
@@ -6637,8 +6639,12 @@ void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
 			VectorCopy(orientation.origin, start);
 		}
 	}
-	CG_SpawnTracer(sourceEntityNum, start, end, tracerColor, tracerSpeed,
-	               tracerLength, tracerWidth);
+	le = CG_SpawnTracer(sourceEntityNum, start, end, tracerColor, tracerSpeed,
+	                    tracerLength, tracerWidth);
+	if (le)
+	{
+		le->tracerFirstPerson = firstPerson;
+	}
 }
 
 /*

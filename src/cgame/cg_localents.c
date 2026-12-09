@@ -278,10 +278,13 @@ CG_AddMovingTracer
 /* Whole TC30045a80 / Linux0007f16e. */
 void CG_AddMovingTracer(localEntity_t *le)
 {
-#if defined(__linux__) && !defined(Q3_VM)
-	vec3_t start, end, direction;
-	float length;
+	vec3_t start, end, direction, angles;
+	float length, width, impactDistance;
 	int axis;
+	qhandle_t model;
+	refEntity_t re;
+
+#if defined(__linux__) && !defined(Q3_VM)
 	TCE_BG_EvaluateTrajectory(&le->pos, cg.time, start, qfalse, -1, 1.0f);
 	VectorNormalize2(le->pos.trDelta, direction);
 	length = le->tracerLength > 0 ? le->tracerLength : cg_tracerLength.value;
@@ -289,19 +292,58 @@ void CG_AddMovingTracer(localEntity_t *le)
 	{
 		end[axis] = (float)((long double)direction[axis] * length + start[axis]);
 	}
-	CG_DrawTracer(start, end, le->tracerColor, le->tracerWidth);
 #else
-	vec3_t start, end, direction;
-	float  length;
-	int    axis;
 	TCE_BG_EvaluateTrajectory(&le->pos, cg.time, start, qfalse, -1, 1.0f);
 	VectorNormalize2(le->pos.trDelta, direction);
 	length = le->tracerLength > 0 ? le->tracerLength : cg_tracerLength.value;
 	/* Original x87 rounds only after the multiply and add (30045ab6..af2). */
 	for (axis = 0; axis < 3; axis++)
 		end[axis] = (float)((double)length * direction[axis] + start[axis]);
-	CG_DrawTracer(start, end, le->tracerColor, le->tracerWidth);
 #endif
+	if (!le->tracerFirstPerson)
+	{
+		CG_DrawTracer(start, end, le->tracerColor, le->tracerWidth);
+		return;
+	}
+
+	model = le->tracerColor == 2 ? cgs.media.tracerGreenModel : cgs.media.tracerRedModel;
+	if (!model)
+	{
+		return;
+	}
+	memset(&re, 0, sizeof(re));
+	VectorNormalize2(le->pos.trDelta, direction);
+	vectoangles(direction, angles);
+	AnglesToAxis(angles, re.axis);
+	impactDistance = VectorLength(le->pos.trDelta) *
+	                 (float)(le->endTime - cg.time) * 0.001f + le->tracerLength;
+	if (length > impactDistance)
+	{
+		length = impactDistance;
+	}
+	width = le->tracerWidth > 0.0f ? le->tracerWidth : cg_tracerWidth1P.value;
+	VectorScale(re.axis[0], length, re.axis[0]);
+	VectorScale(re.axis[1], width, re.axis[1]);
+	VectorScale(re.axis[2], width, re.axis[2]);
+	re.nonNormalizedAxes = qtrue;
+	re.reType = RT_MODEL;
+	re.hModel = model;
+	VectorCopy(start, re.origin);
+	re.renderfx = RF_NOSHADOW;
+	if (le->tracerColor == 2)
+	{
+		re.shaderRGBA[0] = 18;
+		re.shaderRGBA[1] = 255;
+		re.shaderRGBA[2] = 45;
+	}
+	else
+	{
+		re.shaderRGBA[0] = 255;
+		re.shaderRGBA[1] = 18;
+		re.shaderRGBA[2] = 8;
+	}
+	re.shaderRGBA[3] = 255;
+	trap_R_AddRefEntityToScene(&re);
 }
 
 /*
