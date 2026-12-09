@@ -7,6 +7,7 @@
 
 
 #include "g_local.h"
+#include "tce_kick.h"
 #include "tce_lua.h"
 #include "tce_weapon_wall.h"
 #ifdef FEATURE_OMNIBOT
@@ -5389,3 +5390,285 @@ qboolean IsSilencedWeapon
 //
 // IsSilencedWeapon
 //
+
+/*
+==============
+TCE directional kick
+==============
+*/
+#define TCE_KICK_TRACE_BACKUP 10.0f
+#define TCE_KICK_TRACE_REACH  60.0f
+#define TCE_KICK_HEIGHT       28.0f
+
+#define TCE_KICK_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
+                                     (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || \
+                                     (w) == TCE_WP_G7)
+
+static int G_TCEKickSurfaceMaterial(int surfaceFlags)
+{
+	if (surfaceFlags & SURF_WOOD)
+	{
+		return KICK_MAT_WOOD;
+	}
+	if (surfaceFlags & SURF_METAL)
+	{
+		return KICK_MAT_METAL;
+	}
+	if (surfaceFlags & SURF_GLASS)
+	{
+		return KICK_MAT_GLASS;
+	}
+	if (surfaceFlags & SURF_GRASS)
+	{
+		return KICK_MAT_GRASS;
+	}
+	if (surfaceFlags & (SURF_GRAVEL | SURF_ROOF))
+	{
+		return KICK_MAT_STONE;
+	}
+	return KICK_MAT_DEFAULT;
+}
+
+static int G_TCEKickDoorMaterial(const gentity_t *door, int surfaceFlags)
+{
+	if (surfaceFlags & SURF_GLASS)
+	{
+		return KICK_MAT_GLASS;
+	}
+	switch (door->tceDoorType)
+	{
+		case 4:
+		case 7:
+			return KICK_MAT_WOOD;
+		case 0:
+			return KICK_MAT_WOOD;
+		default:
+			return KICK_MAT_METAL;
+	}
+}
+
+static void G_TCEKickPunt(gentity_t *target, const vec3_t forward, float speed, float lift)
+{
+	vec3_t origin;
+
+	if (target->s.pos.trType == TR_STATIONARY)
+	{
+		VectorCopy(target->r.currentOrigin, origin);
+	}
+	else
+	{
+		BG_EvaluateTrajectory(&target->s.pos, level.time, origin, qfalse, 0);
+	}
+	VectorCopy(origin, target->s.pos.trBase);
+	VectorCopy(origin, target->r.currentOrigin);
+	VectorScale(forward, speed, target->s.pos.trDelta);
+	target->s.pos.trDelta[2] += lift;
+	target->s.pos.trType        = TR_GRAVITY;
+	target->s.pos.trTime        = level.time;
+	target->s.groundEntityNum   = ENTITYNUM_NONE;
+	trap_LinkEntity(target);
+}
+
+static void G_TCEKickContact(gentity_t *kicker, int material, int flags)
+{
+	G_AddEvent(kicker, EV_TCE_KICK_CONTACT, material | flags);
+}
+
+static gentity_t *G_TCEKickRotatingDoor(gentity_t *hit)
+{
+	if (!hit || !hit->inuse)
+	{
+		return NULL;
+	}
+	if (hit->classname && !Q_stricmp(hit->classname, "func_door_rotating"))
+	{
+		return hit;
+	}
+	if (hit->teammaster && hit->teammaster->classname &&
+	    !Q_stricmp(hit->teammaster->classname, "func_door_rotating"))
+	{
+		return hit->teammaster;
+	}
+	if (hit->parent && hit->parent->inuse && hit->parent->classname &&
+	    !Q_stricmp(hit->parent->classname, "func_door_rotating"))
+	{
+		return hit->parent;
+	}
+	return NULL;
+}
+
+static void G_TCEKickDoor(gentity_t *kicker, gentity_t *door, const vec3_t point, int surfaceFlags)
+{
+	int       material = G_TCEKickDoorMaterial(door, surfaceFlags);
+	int       dir      = G_GetRotatingDoorHintDirection(door, kicker);
+	qboolean  closed   = door->moverState == MOVER_POS1ROTATE;
+	qboolean  locked   = door->key == -1 || !G_AllowTeamsAllowed(door, kicker);
+	gentity_t *te;
+
+	if (!locked && closed && (dir == 1 || dir == 2))
+	{
+		if (door->tceKickTarget <= 0)
+		{
+			door->tceKickTarget = 2 + rand() % 3;
+			door->tceKickCount  = 0;
+		}
+		if (++door->tceKickCount >= door->tceKickTarget)
+		{
+			door->tceKickTarget = 0;
+			door->tceKickCount  = 0;
+			door->flags        |= FL_KICKACTIVATE;
+			Use_BinaryMover(door, kicker, kicker);
+			te = G_TempEntity((float *)point, EV_TCE_DOOR_KICK_OPEN);
+		}
+		else
+		{
+			te = G_TempEntity((float *)point, EV_TCE_DOOR_KICK);
+		}
+		te->s.eventParm = material;
+	}
+	else
+	{
+		te = G_TempEntity((float *)point, EV_TCE_DOOR_KICK);
+		te->s.eventParm = material | (dir >= 3 ? TCE_KICK_PARM_PULL : 0) |
+		                  (locked ? TCE_KICK_PARM_LOCKED : 0);
+	}
+	G_TCEKickContact(kicker, material, TCE_KICK_PARM_NOSOUND);
+}
+
+/*
+Called once per kick at the impact frame. Traces strictly along view yaw so the
+pitch of the camera never changes what gets kicked.
+*/
+void G_ExecuteTCEKickTrace(gentity_t *ent)
+{
+	static const vec3_t hullMins = { -4, -4, -4 };
+	static const vec3_t hullMaxs = { 4, 4, 4 };
+	vec3_t    angles, forward, origin, start, end, boxMins, boxMaxs, flat;
+	trace_t   tr;
+	int       entityList[MAX_GENTITIES], count, i, material;
+	gentity_t *hit, *door, *candidate = NULL;
+	float     candidateDist = 0, worldDist, dist, dot;
+
+	if (!ent->client || ent->health <= 0)
+	{
+		return;
+	}
+	VectorSet(angles, 0, ent->client->ps.viewangles[YAW], 0);
+	AngleVectors(angles, forward, NULL, NULL);
+	VectorCopy(ent->client->ps.origin, origin);
+	VectorCopy(origin, start);
+	start[2] += TCE_KICK_HEIGHT;
+	VectorMA(start, TCE_KICK_TRACE_REACH, forward, end);
+	VectorMA(start, -TCE_KICK_TRACE_BACKUP, forward, start);
+
+	trap_Trace(&tr, start, hullMins, hullMaxs, end, ent->s.number, MASK_PLAYERSOLID | CONTENTS_BODY);
+	if (tr.startsolid)
+	{
+		/* Flush against geometry: retry from the player's own position. */
+		VectorCopy(origin, start);
+		start[2] += TCE_KICK_HEIGHT;
+		trap_Trace(&tr, start, vec3_origin, vec3_origin, end, ent->s.number,
+		           MASK_PLAYERSOLID | CONTENTS_BODY);
+	}
+	worldDist = tr.fraction < 1.0f ?
+	            tr.fraction * (TCE_KICK_TRACE_REACH + TCE_KICK_TRACE_BACKUP) - TCE_KICK_TRACE_BACKUP :
+	            TCE_KICK_TRACE_REACH + 1.0f;
+
+	/* Loose items and projectiles have no solid contents, so scan for them. */
+	VectorSet(boxMins, origin[0] - 72, origin[1] - 72, origin[2] - 24);
+	VectorSet(boxMaxs, origin[0] + 72, origin[1] + 72, origin[2] + 60);
+	count = trap_EntitiesInBox(boxMins, boxMaxs, entityList, MAX_GENTITIES);
+	for (i = 0; i < count; i++)
+	{
+		hit = &g_entities[entityList[i]];
+		if (hit == ent || !hit->inuse)
+		{
+			continue;
+		}
+		if (hit->s.eType != ET_MISSILE && hit->s.eType != ET_BOMB &&
+		    !(hit->s.eType == ET_ITEM && hit->item && hit->item->giType == IT_WEAPON))
+		{
+			continue;
+		}
+		VectorSubtract(hit->r.currentOrigin, origin, flat);
+		flat[2] = 0;
+		dist    = VectorNormalize(flat);
+		dot     = DotProduct(flat, forward);
+		if (dist > TCE_KICK_TRACE_REACH + 6.0f || (dist > 14.0f && dot < 0.7f))
+		{
+			continue;
+		}
+		if (!candidate || dist < candidateDist)
+		{
+			candidate     = hit;
+			candidateDist = dist;
+		}
+	}
+
+	if (candidate && candidateDist <= worldDist + 4.0f)
+	{
+		qboolean isBomb = TCE_KickIsObjectiveBomb(candidate->s.eType, candidate->s.weapon);
+
+		if (isBomb)
+		{
+			/* Objective explosives are never moved, launched or defused. */
+			VectorMA(ent->client->ps.velocity, -110.0f, forward, ent->client->ps.velocity);
+			G_TCEKickContact(ent, KICK_MAT_METAL, 0);
+		}
+		else if (candidate->s.eType == ET_MISSILE &&
+		         (candidate->s.pos.trType == TR_GRAVITY || TCE_KICK_IS_HAND_GRENADE(candidate->s.weapon)))
+		{
+			G_TCEKickPunt(candidate, forward, 520.0f, 190.0f);
+			G_TCEKickContact(ent, KICK_MAT_METAL, 0);
+		}
+		else if (candidate->s.eType == ET_ITEM)
+		{
+			G_TCEKickPunt(candidate, forward, 360.0f, 175.0f);
+			G_TCEKickContact(ent, KICK_MAT_METAL, 0);
+		}
+		else
+		{
+			G_TCEKickContact(ent, KICK_MAT_METAL, 0);
+		}
+		return;
+	}
+
+	if (tr.fraction >= 1.0f && !tr.startsolid)
+	{
+		return;
+	}
+	if (tr.entityNum >= ENTITYNUM_MAX_NORMAL)
+	{
+		if (tr.entityNum == ENTITYNUM_WORLD)
+		{
+			material = G_TCEKickSurfaceMaterial(tr.surfaceFlags);
+			G_TCEKickContact(ent, material, 0);
+		}
+		return;
+	}
+
+	hit = &g_entities[tr.entityNum];
+	if (tr.entityNum < MAX_CLIENTS)
+	{
+		if (hit->client && hit->health > 0 && hit->client->sess.sessionTeam != TEAM_SPECTATOR)
+		{
+			G_Damage(hit, ent, ent, forward, tr.endpos, 18, 0, MOD_KICKED);
+			if (hit->client)
+			{
+				VectorMA(hit->client->ps.velocity, 180.0f, forward, hit->client->ps.velocity);
+				hit->client->ps.velocity[2] += 90.0f;
+			}
+			VectorMA(ent->client->ps.velocity, -110.0f, forward, ent->client->ps.velocity);
+			G_TCEKickContact(ent, KICK_MAT_FLESH, 0);
+		}
+		return;
+	}
+
+	door = G_TCEKickRotatingDoor(hit);
+	if (door)
+	{
+		G_TCEKickDoor(ent, door, tr.endpos, tr.surfaceFlags);
+		return;
+	}
+	G_TCEKickContact(ent, G_TCEKickSurfaceMaterial(tr.surfaceFlags), 0);
+}

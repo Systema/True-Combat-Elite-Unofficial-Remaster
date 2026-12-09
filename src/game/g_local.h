@@ -489,6 +489,9 @@ struct gentity_s
 
 	//bani
 	int etpro_misc_1;
+
+	int tceKickTarget, tceKickCount;    // kicks needed / taken to breach a func_door_rotating
+	int tceDoorType;                    // func_door_rotating "type" (sound/material class)
 };
 
 // Ridah
@@ -923,6 +926,9 @@ struct gclient_s
 	/* Consumed by the next real ClientThink Pmove. Never a playerState flag. */
 	qboolean tceNavFreeClimbRequested;
 	int tceStanceImpulse;               /* Private pending one-step stance input. */
+	/* Kick state mirrored from the playerState kick bits after each Pmove. */
+	int tceKickTime, tceKickDuration;
+	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 };
 
 typedef struct
@@ -1469,6 +1475,8 @@ qboolean SpotWouldTelefrag(gentity_t *spot);
 qboolean G_SpawnOriginWorldClear(const vec3_t baseOrigin);
 qboolean G_CheckForExistingModelInfo(bg_playerclass_t *classInfo, const char *modelName, animModelInfo_t **modelInfo);
 void G_StartPlayerAppropriateSound(gentity_t *ent, char *soundType);
+void G_ExecuteTCEKickTrace(gentity_t *ent);
+int G_GetRotatingDoorHintDirection(gentity_t *door, gentity_t *player);
 void SetWolfSpawnWeapons(gclient_t *client);
 void limbo(gentity_t *ent, qboolean makeCorpse);   // JPW NERVE
 void reinforce(gentity_t *ent, qboolean hostage); // JPW NERVE

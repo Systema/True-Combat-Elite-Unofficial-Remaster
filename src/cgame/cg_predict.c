@@ -1042,6 +1042,18 @@ to ease the jerk.
 
 pmoveExt_t oldpmext[CMD_BACKUP];
 
+static void CG_ApplyKickHeldToUsercmd(usercmd_t *cmd, qboolean held)
+{
+	if (held)
+	{
+		cmd->wbuttons |= WBUTTON_KICK;
+	}
+	else
+	{
+		cmd->wbuttons = (byte)(cmd->wbuttons & ~WBUTTON_KICK);
+	}
+}
+
 static void CG_ClearWeaponWallHistory(pmoveExt_t *history)
 {
     history->tceWeaponWallAmount=0.f;history->tceWeaponWallWeapon=0;
@@ -1241,6 +1253,11 @@ void CG_PredictPlayerState(void)
 		trap_GetUserCmd(cmdNum, &cg_pmove.cmd);
 		// get the previous command
 		trap_GetUserCmd(cmdNum - 1, &cg_pmove.oldcmd);
+		CG_ApplyKickHeldToUsercmd(&cg_pmove.cmd,
+		                          cmdNum == current ? cg.tceKickHeld :
+		                          (cg_pmove.cmd.flags & UCMD_FLAG_TCE_KICK) != 0);
+		CG_ApplyKickHeldToUsercmd(&cg_pmove.oldcmd,
+		                          (cg_pmove.oldcmd.flags & UCMD_FLAG_TCE_KICK) != 0);
 
 		if (cg_pmove.pmove_fixed)
 		{
@@ -1374,6 +1391,11 @@ void CG_PredictPlayerState(void)
 
 		fflush(stdout);
 
+		cg_pmove.tceKickTime         = 0;
+		cg_pmove.tceKickDuration     = 0;
+		cg_pmove.tceKickPendingStand = qfalse;
+		cg_pmove.tceKickTraceFired   = qfalse;
+		cg_pmove.tceKickButtonHeld   = qfalse;
 		cg_pmove.tceStanceImpulse =
 			cmdNum == current && cg_pmove.ps->pm_type == PM_NORMAL ? cg.tceStanceImpulse : 0;
 		Pmove(&cg_pmove);

@@ -1192,6 +1192,46 @@ CG_RegisterSounds
 called during a precache command
 =================
 */
+sfxHandle_t cg_tceKickMatSounds[KICK_MAT_MAX][TCE_KICK_VARIATIONS];
+sfxHandle_t cg_tceKickDoorSounds[3][TCE_KICK_VARIATIONS];
+sfxHandle_t cg_tceKickDoorOpenSounds[3][2];
+sfxHandle_t cg_tceKickDoorPullSounds[TCE_KICK_VARIATIONS];
+qhandle_t   cg_tceDoorHintShaders[4];
+
+static void CG_RegisterKickMedia(void)
+{
+	static const char *matNames[KICK_MAT_MAX] = { "default", "wood", "metal", "stone", "glass", "grass", "flesh" };
+	static const char *doorNames[3]           = { "wood", "metal", "glass" };
+	int                i, j;
+
+	for (i = 0; i < KICK_MAT_MAX; i++)
+	{
+		for (j = 0; j < TCE_KICK_VARIATIONS; j++)
+		{
+			cg_tceKickMatSounds[i][j] = trap_S_RegisterSound(va("sound/player/kick/mat_%s_%i.wav", matNames[i], j + 1), qfalse);
+		}
+	}
+	for (i = 0; i < 3; i++)
+	{
+		for (j = 0; j < TCE_KICK_VARIATIONS; j++)
+		{
+			cg_tceKickDoorSounds[i][j] = trap_S_RegisterSound(va("sound/player/kick/door_%s_%i.wav", doorNames[i], j + 1), qfalse);
+		}
+		for (j = 0; j < 2; j++)
+		{
+			cg_tceKickDoorOpenSounds[i][j] = trap_S_RegisterSound(va("sound/player/kick/door_%s_open_%i.wav", doorNames[i], j + 1), qfalse);
+		}
+	}
+	for (j = 0; j < TCE_KICK_VARIATIONS; j++)
+	{
+		cg_tceKickDoorPullSounds[j] = trap_S_RegisterSound(va("sound/player/kick/door_pull_%i.wav", j + 1), qfalse);
+	}
+	cg_tceDoorHintShaders[0] = trap_R_RegisterShader("gfx/2d/doorPushLeftHint");
+	cg_tceDoorHintShaders[1] = trap_R_RegisterShader("gfx/2d/doorPushRightHint");
+	cg_tceDoorHintShaders[2] = trap_R_RegisterShader("gfx/2d/doorPullLeftHint");
+	cg_tceDoorHintShaders[3] = trap_R_RegisterShader("gfx/2d/doorPullRightHint");
+}
+
 static void CG_RegisterSounds(void)
 {
 	int          i;
@@ -1381,6 +1421,7 @@ static void CG_RegisterSounds(void)
 		cgs.media.sfx_rubbleBounce[i]                 = trap_S_RegisterSound(va("sound/world/debris%i.wav", i + 1), qfalse);
 		cgs.media.tceGlassFallSounds[i]               = trap_S_RegisterSound(va("sound/world/glassfall%i.wav", i + 1), qfalse);
 	}
+	CG_RegisterKickMedia();
 	cgs.media.tceFiremodeSound = trap_S_RegisterSound("sound/weapons/misc/firemode.wav", qfalse);
 	cgs.media.tceHeartbeat     = trap_S_RegisterSound("sound/misc/heartbeat.wav", qfalse);
 	cgs.media.tceDeafBeep      = trap_S_RegisterSound("sound/misc/deafbeep.wav", qfalse);
@@ -3146,6 +3187,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	// clear everything
 	memset(&cgs, 0, sizeof(cgs));
 	memset(&cg, 0, sizeof(cg));
+	cg.tceKickHeld = qfalse;
 	memset(cg_entities, 0, sizeof(cg_entities));
 	memset(cg_weapons, 0, sizeof(cg_weapons));
 	memset(cg_items, 0, sizeof(cg_items));
@@ -3379,6 +3421,7 @@ Called before every level change or subsystem restart
 */
 void CG_Shutdown(void)
 {
+	cg.tceKickHeld = qfalse;
 #if defined(FEATURE_OMNIBOT) && defined(FEATURE_NAVSTUDIO)
 	OmnibotResetClient();
 #endif

@@ -638,6 +638,9 @@ typedef struct
 	int tceWeaponWallLeanMode;
 	qboolean tceWeaponWallEnabled; /* Shared mod-private movement option. */
 	int tceStanceImpulse; /* Local one-step stance input; never networked in playerState. */
+	/* Kick state mirrors STAT_TCE_FLAGS kick bits; reloaded each PmoveSingle. */
+	int tceKickTime, tceKickDuration;
+	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 } pmove_t;
 
 // if a full pmove isn't done on the client, you can just update the angles
@@ -686,6 +689,41 @@ typedef enum
 #define STAT_TCE_AIM_PHASE 13
 #define TCE_STAT_STANCE_SHIFT 16
 #define TCE_STAT_STANCE_MASK 0x00030000
+
+/* Directional kick state lives in the high bits of STAT_TCE_FLAGS so client
+ * prediction and the server share it through the snapshot (low bits are used
+ * by other TC:E flags). Bits 16-25: remaining kick ms; 26-28: state bits. */
+#define TCE_KICK_DURATION 520
+#define TCE_KICK_IMPACT_TIME 340
+#define TCE_STAT_KICK_TIME_SHIFT 16
+#define TCE_STAT_KICK_TIME_MASK 0x03ff0000
+#define TCE_STAT_KICK_PENDING_STAND 0x04000000
+#define TCE_STAT_KICK_TRACE_FIRED 0x08000000
+#define TCE_STAT_KICK_BUTTON_HELD 0x10000000
+#define TCE_KICK_TIME(ps) \
+	(((ps)->stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TIME_MASK) >> TCE_STAT_KICK_TIME_SHIFT)
+
+/* Kick contact material, carried in event parms. */
+typedef enum
+{
+	KICK_MAT_DEFAULT = 0,
+	KICK_MAT_WOOD,
+	KICK_MAT_METAL,
+	KICK_MAT_STONE,
+	KICK_MAT_GLASS,
+	KICK_MAT_GRASS,
+	KICK_MAT_FLESH,
+	KICK_MAT_MAX
+} tceKickMaterial_t;
+#define DOOR_MAT_WOOD  KICK_MAT_WOOD
+#define DOOR_MAT_METAL KICK_MAT_METAL
+#define DOOR_MAT_GLASS KICK_MAT_GLASS
+
+/* EV_TCE_DOOR_KICK parm: material in the low nibble plus side flags. */
+#define TCE_KICK_PARM_MAT_MASK 0x0f
+#define TCE_KICK_PARM_PULL     0x10
+#define TCE_KICK_PARM_LOCKED   0x20
+#define TCE_KICK_PARM_NOSOUND  0x40 /* EV_TCE_KICK_CONTACT: another event owns the sound */
 
 // player_state->persistant[] indexes
 // these fields are the only part of player_state that isn't
@@ -1188,6 +1226,10 @@ typedef enum
 	EV_TCE_GRENADE_PRIME, /* Original137; append to preserve reconstructed event IDs. */
 	EV_MOLOTOV_SHATTER,
 	EV_SHIELD_MOLOTOV_DEFLECT,
+	EV_TCE_KICK,
+	EV_TCE_KICK_CONTACT,
+	EV_TCE_DOOR_KICK,
+	EV_TCE_DOOR_KICK_OPEN,
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 

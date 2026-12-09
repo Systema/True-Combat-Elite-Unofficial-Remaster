@@ -237,6 +237,11 @@ typedef struct
 	headAnimation_t *headAnim;
 	// done.
 
+	// kick contact: play the kick back to its first frame, then hand legs back to the script anim
+	qboolean tceKickReversing;
+	qboolean tceKickDone;
+	int tceKickAnim;
+
 } lerpFrame_t;
 
 typedef struct
@@ -858,6 +863,7 @@ typedef struct
 
 	// input state sent to server
 	int weaponSelect;
+	qboolean tceKickHeld;
 	int tceCycleTime, tceCycleOffset, tceCycleSelected;
 
 	// auto rotating items
@@ -2214,6 +2220,16 @@ typedef struct
 //==============================================================================
 
 extern cgs_t        cgs;
+void CG_TCEKickContactAnimation(centity_t *cent);
+
+/* Kick feedback assets (kept outside cgs.media to leave its layout alone). */
+#define TCE_KICK_VARIATIONS 4
+extern sfxHandle_t cg_tceKickMatSounds[KICK_MAT_MAX][TCE_KICK_VARIATIONS];
+extern sfxHandle_t cg_tceKickDoorSounds[3][TCE_KICK_VARIATIONS];     /* wood, metal, glass */
+extern sfxHandle_t cg_tceKickDoorOpenSounds[3][2];
+extern sfxHandle_t cg_tceKickDoorPullSounds[TCE_KICK_VARIATIONS];
+extern qhandle_t   cg_tceDoorHintShaders[4];                          /* push L/R, pull L/R */
+
 extern cg_t         cg;
 extern centity_t    cg_entities[MAX_GENTITIES];
 extern weaponInfo_t cg_weapons[MAX_WEAPONS];

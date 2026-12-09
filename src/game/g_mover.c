@@ -7,6 +7,7 @@
 */
 
 #include "g_local.h"
+#include "tce_kick.h"
 #include "tce_numeric.h"
 #include "tce_x87_sum.h"
 #include "tce_train_precision.h"
@@ -2641,6 +2642,41 @@ void DoorSetSounds(gentity_t *ent, int doortype, qboolean isRotating)
 	ent->soundSoftendc  = G_SoundIndex(va("sound/movers/doors/door%i_endcq.wav", doortype));    // closed quietly
 }
 
+/*
+==============
+G_GetRotatingDoorHintDirection
+
+Returns where the hinge is relative to the player and whether the door swings
+away from (push) or towards (pull) them:
+1 PushLeft, 2 PushRight, 3 PullLeft, 4 PullRight
+==============
+*/
+int G_GetRotatingDoorHintDirection(gentity_t *door, gentity_t *player)
+{
+	vec3_t hinge, center, playerPos;
+
+	if (VectorCompare(door->r.currentOrigin, vec3_origin))
+	{
+		VectorCopy(door->s.origin, hinge);
+	}
+	else
+	{
+		VectorCopy(door->r.currentOrigin, hinge);
+	}
+	VectorAdd(door->r.absmin, door->r.absmax, center);
+	VectorScale(center, 0.5f, center);
+
+	if (player->client)
+	{
+		VectorCopy(player->client->ps.origin, playerPos);
+	}
+	else
+	{
+		VectorCopy(player->r.currentOrigin, playerPos);
+	}
+	return TCE_KickDoorHintDirection(hinge, center, door->rotate, door->angle, playerPos);
+}
+
 //----(SA)	added
 /*
 ==============
@@ -2792,6 +2828,7 @@ void SP_func_door(gentity_t *ent)
 	int    key, doortype;
 
 	G_SpawnInt("type", "0", &doortype);
+	ent->tceDoorType = doortype;
 
 	if (doortype)  // /*why on earthy did this check for <=8?*/ && doortype <= 8)	// no doortype = silent
 	{

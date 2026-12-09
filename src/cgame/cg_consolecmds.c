@@ -1344,6 +1344,14 @@ void CG_ZoomDown_f(void)
 void CG_ZoomUp_f(void)
 {
 }
+static void CG_KickDown_f(void)
+{
+	cg.tceKickHeld = qtrue;
+}
+static void CG_KickUp_f(void)
+{
+	cg.tceKickHeld = qfalse;
+}
 
 static consoleCommand_t commands[] =
 {
@@ -1354,6 +1362,8 @@ static consoleCommand_t commands[] =
 #endif
 	{ "+zoom",              CG_ZoomDown_f              },
 	{ "-zoom",              CG_ZoomUp_f                },
+	{ "+kick",              CG_KickDown_f              },
+	{ "-kick",              CG_KickUp_f                },
 	{ "+freelook",           CG_FreeLookDown_f           },
 	{ "-freelook",           CG_FreeLookUp_f             },
 	{ "testgun",             CG_TestGun_f                },

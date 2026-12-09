@@ -750,6 +750,22 @@ static int CG_CorpseAnimationEndFrame(const animation_t *anim, const bg_characte
     return terminal;
 }
 
+#define TCE_KICK_REVERSE_SCALE 1.65f /* +0.65 over normal speed */
+
+/* A kick connected: rewind the legs animation from the current frame back to its first frame. */
+void CG_TCEKickContactAnimation(centity_t *cent)
+{
+	lerpFrame_t *lf = &cent->pe.legs;
+
+	if (!lf->animation || lf->tceKickReversing || cent->currentState.eFlags & EF_DEAD)
+	{
+		return;
+	}
+	lf->tceKickReversing = qtrue;
+	lf->tceKickDone      = qfalse;
+	lf->tceKickAnim      = lf->animationNumber;
+}
+
 void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, centity_t *cent, int recursion)
 {
 	int         f;
@@ -898,7 +914,26 @@ void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, ce
 		}
 
 		// get the next frame based on the animation
-		if (!lf->animSpeedScale)
+		if (lf->tceKickReversing && lf == &cent->pe.legs)
+		{
+			lf->animSpeedScale *= TCE_KICK_REVERSE_SCALE;
+			lf->frameTime       = lf->oldFrameTime + (int)((float)anim->frameLerp / lf->animSpeedScale);
+			if (lf->frameTime < cg.time)
+			{
+				lf->frameTime = cg.time;
+			}
+			f = (lf->frame - anim->firstFrame) - 1;
+			if (f <= 0)
+			{
+				// back at the first frame: stop reversing and let the legs return to their normal anim
+				f                    = 0;
+				lf->tceKickReversing = qfalse;
+				lf->tceKickDone      = qtrue;
+				lf->animationTime    = cg.time;
+				lf->frameTime        = cg.time;
+			}
+		}
+		else if (!lf->animSpeedScale)
 		{
 			// stopped on the ladder, so stay on the same frame
 			f              = lf->frame - anim->firstFrame;
@@ -1153,6 +1188,27 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 		if (tempIndex > -1)
 		{
 			animIndex = tempIndex;
+		}
+	}
+	if (cent->pe.legs.tceKickReversing)
+	{
+		animIndex = cent->pe.legs.tceKickAnim;
+	}
+	else if (cent->pe.legs.tceKickDone)
+	{
+		if ((animIndex & ~ANIM_TOGGLEBIT) == (cent->pe.legs.tceKickAnim & ~ANIM_TOGGLEBIT))
+		{
+			// the playerstate still reports the finished kick; use the stance idle instead
+			tempIndex = BG_GetAnimScriptAnimation(clientNum, character->animModelInfo, cent->currentState.aiState,
+			                                      (cent->currentState.eFlags & EF_CROUCHING) ? ANIM_MT_IDLECR : ANIM_MT_IDLE);
+			if (tempIndex > -1)
+			{
+				animIndex = tempIndex;
+			}
+		}
+		else
+		{
+			cent->pe.legs.tceKickDone = qfalse;
 		}
 	}
 	// run the animation

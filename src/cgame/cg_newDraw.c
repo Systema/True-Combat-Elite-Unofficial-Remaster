@@ -452,6 +452,11 @@ void CG_DrawCursorhint(rectDef_t *rect)
 		break;
 	case HINT_DOOR_ROTATING:
 		icon = cgs.media.doorRotateHintShader;
+		if (cg.cursorHintValue >= 1 && cg.cursorHintValue <= 4 &&
+		    cg_tceDoorHintShaders[cg.cursorHintValue - 1])
+		{
+			icon = cg_tceDoorHintShaders[cg.cursorHintValue - 1];
+		}
 		break;
 	case HINT_DOOR_LOCKED:
 		icon = cgs.media.doorLockHintShader;

@@ -4,6 +4,15 @@ Player and server changes in TCE2, an unofficial reconstruction and community co
 
 Configuration names are case-insensitive in the game. The [Cvar reference](Docs/cvars.md) documents defaults, flags, availability and the complete configuration history. Existing ET/TC:E settings are not presented as newly invented TCE2 features.
 
+## [Unreleased]
+
+### Added
+
+- Directional kick (`+kick`): one kick per key press, standing only. A ducked stand rises first and then kicks; crouching ignores the key. Movement and turning are locked for the 520 ms kick, with only the idle free-aim range allowed. The impact traces horizontally along the facing yaw. It punts live grenades and dropped weapons and bashes players for 18 damage with knockback. Objective explosives (dynamite, C4) are never moved or defused.
+- Rotating doors show `PushLeft`, `PushRight`, `PullLeft` or `PullRight` hint icons based on hinge side. Kicking an unlocked, closed door from the push side breaches it after 2-4 kicks. Kicks from the pull side or against locked doors do not open it. Glass surfaces select glass door sounds.
+- On contact the legs animation rewinds to its first frame at 1.65x speed, then returns to the normal stance.
+- Four randomized kick sounds per surface, per door material and for pull doors, and two for door breaches (`sound/player/kick/`). Sound files and the `gfx/2d/door*Hint` icons must be supplied by the content pack.
+
 ## 1.0.5 — 2026-11-25
 
 ### Added

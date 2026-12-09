@@ -1647,6 +1647,11 @@ void ClientThink_real(gentity_t *ent)
 	pm.tceWeaponWallEnabled          = g_weaponWallAvoidance.integer != 0;
 	pm.tceStanceImpulse              = client->ps.pm_type == PM_NORMAL ?
 	                                 client->tceStanceImpulse : 0;
+	pm.tceKickTime                   = TCE_KICK_TIME(&client->ps);
+	pm.tceKickDuration               = pm.tceKickTime ? TCE_KICK_DURATION : 0;
+	pm.tceKickPendingStand           = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_PENDING_STAND) != 0;
+	pm.tceKickTraceFired             = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TRACE_FIRED) != 0;
+	pm.tceKickButtonHeld             = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_BUTTON_HELD) != 0;
 	pm.character                     = client->pers.character;
 	pm.tceBotFreeClimb               = (ent->r.svFlags & SVF_BOT) && client->tceNavFreeClimbRequested;
 	client->tceNavFreeClimbRequested = qfalse;
@@ -1771,6 +1776,18 @@ void ClientThink_real(gentity_t *ent)
 	monsterslick = Pmove(&pm);
 	G_TCEPoseEndCommand(ent);
 	client->tceStanceImpulse = pm.tceStanceImpulse;
+	client->tceKickTime          = TCE_KICK_TIME(&client->ps);
+	client->tceKickDuration      = client->tceKickTime ? TCE_KICK_DURATION : 0;
+	client->tceKickPendingStand  = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_PENDING_STAND) != 0;
+	client->tceKickTraceFired    = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TRACE_FIRED) != 0;
+	client->tceKickButtonHeld    = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_BUTTON_HELD) != 0;
+	if (client->tceKickTime > 0 && client->tceKickTime <= TCE_KICK_IMPACT_TIME &&
+	    !client->tceKickTraceFired && ent->health > 0)
+	{
+		client->ps.stats[STAT_TCE_FLAGS] |= TCE_STAT_KICK_TRACE_FIRED;
+		client->tceKickTraceFired         = qtrue;
+		G_ExecuteTCEKickTrace(ent);
+	}
 
 	// Gordon: thx to bani for this
 	// ikkyo - fix leaning players bug
@@ -1979,6 +1996,15 @@ void ClientThink(int clientNum)
 	ent                      = g_entities + clientNum;
 	ent->client->pers.oldcmd = ent->client->pers.cmd;
 	trap_GetUsercmd(clientNum, &ent->client->pers.cmd);
+	if (ent->client->pers.cmd.flags & UCMD_FLAG_TCE_KICK)
+	{
+		ent->client->pers.cmd.wbuttons |= WBUTTON_KICK;
+	}
+	else
+	{
+		ent->client->pers.cmd.wbuttons =
+			(byte)(ent->client->pers.cmd.wbuttons & ~WBUTTON_KICK);
+	}
 
 	// mark the time we got info, so we can display the
 	// phone jack if they don't get any for a while

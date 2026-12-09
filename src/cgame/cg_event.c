@@ -114,6 +114,10 @@ static void CG_ObituaryWeaponText(int mod, int weapon, char *text, int textSize)
 	{
 		Q_strncpyz(text, "(MOLOTOV)", textSize);
 	} // Line 117
+	else if (mod == MOD_KICKED)
+	{
+		Q_strncpyz(text, "(KICK)", textSize);
+	}
 	else if (weapon == 15)
 	{
 		Q_strncpyz(text, "(C4)", textSize);
@@ -2279,6 +2283,49 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 	case EV_TCE_OBJECTIVE_START: DEBUGNAME("EV_FIRE_WEAPON_ACTIVATE"); break;
 	case EV_TCE_OBJECTIVE_STOP: DEBUGNAME("EV_FIRE_WEAPON_ACTIVATE_STOPPED"); break;
 	case EV_TCE_OBJECTIVE_COMPLETE: DEBUGNAME("EV_FIRE_WEAPON_ACTIVATE_COMPLETE"); break;
+
+	case EV_TCE_KICK:
+		DEBUGNAME("EV_TCE_KICK");
+		break;
+
+	case EV_TCE_KICK_CONTACT: {
+		int material = es->eventParm & TCE_KICK_PARM_MAT_MASK;
+
+		DEBUGNAME("EV_TCE_KICK_CONTACT");
+		CG_TCEKickContactAnimation(cent);
+		if (!(es->eventParm & TCE_KICK_PARM_NOSOUND) && material < KICK_MAT_MAX && tceEventVolume)
+		{
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO,
+			                          cg_tceKickMatSounds[material][rand() % TCE_KICK_VARIATIONS], tceEventVolume);
+		}
+		break;
+	}
+
+	case EV_TCE_DOOR_KICK:
+	case EV_TCE_DOOR_KICK_OPEN: {
+		int      material = es->eventParm & TCE_KICK_PARM_MAT_MASK;
+		int      door     = material == KICK_MAT_METAL ? 1 : material == KICK_MAT_GLASS ? 2 : 0;
+		sfxHandle_t sfx;
+
+		DEBUGNAME("EV_TCE_DOOR_KICK");
+		if (event == EV_TCE_DOOR_KICK_OPEN)
+		{
+			sfx = cg_tceKickDoorOpenSounds[door][rand() % 2];
+		}
+		else if (es->eventParm & TCE_KICK_PARM_PULL)
+		{
+			sfx = cg_tceKickDoorPullSounds[rand() % TCE_KICK_VARIATIONS];
+		}
+		else
+		{
+			sfx = cg_tceKickDoorSounds[door][rand() % TCE_KICK_VARIATIONS];
+		}
+		if (tceEventVolume)
+		{
+			trap_S_StartSoundVControl(es->pos.trBase, -1, CHAN_AUTO, sfx, tceEventVolume);
+		}
+		break;
+	}
 
 	case EV_TCE_GRENADE_PRIME: {
 		DEBUGNAME("EV_GRENADE_PRIME");

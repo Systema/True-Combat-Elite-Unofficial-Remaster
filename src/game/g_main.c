@@ -1311,9 +1311,11 @@ void G_CheckForCursorHints(gentity_t *ent)
 					{
 						hintDist = CH_DOOR_DIST;
 						hintType = HINT_DOOR_ROTATING;
+						hintVal  = G_GetRotatingDoorHintDirection(checkEnt, ent);
 						if (checkEnt->key == -1 || !G_AllowTeamsAllowed(checkEnt, ent))          // locked
 						{
 							hintType = HINT_DOOR_ROTATING_LOCKED;
+							hintVal  = 0;
 						}
 					}
 				}

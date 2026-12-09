@@ -74,7 +74,7 @@ menuDef {
     }
     itemDef {
         name "modern_settings_card_2"
-        rect 298 60 256 112
+        rect 298 60 256 128
         style WINDOW_STYLE_FILLED
         backcolor .045 .065 .085 .98
         visible 1
@@ -90,7 +90,7 @@ menuDef {
     }
     itemDef {
         name "modern_settings_card_3"
-        rect 298 178 256 157
+        rect 298 193 256 157
         style WINDOW_STYLE_FILLED
         backcolor .045 .065 .085 .98
         visible 1
@@ -98,7 +98,7 @@ menuDef {
     }
     itemDef {
         name "modern_settings_accent_3"
-        rect 298 178 3 16
+        rect 298 193 3 16
         style WINDOW_STYLE_FILLED
         backcolor .94 .75 .27 .95
         visible 1
@@ -227,16 +227,17 @@ menuDef {
 	
 // Use Weapons //
 
-	SUBWINDOW( 298, 60, 256, 112, "Weapon Use" )
+	SUBWINDOW( 298, 60, 256, 128, "Weapon Use" )
 	BIND( 306, 78, 240, 15, "Attack:", .22, 13, "+attack", "" )
 	BIND( 306, 93, 240, 15, "Aim / Iron Sights:", .22, 13, "+zoom", "" )
 	BIND( 306, 108, 240, 15, "Reload Weapon:", .22, 13, "+reload", "" )
 	BIND( 306, 123, 240, 15, "Switch Firemode:", .22, 13, "+firemode", "" )
+	BIND( 306, 138, 240, 15, "Kick:", .22, 13, "+kick", "" )
 	
-	CHECKBOXALIGNX( 306, 138, 240, 15, "Aim is persitant:", .22, 8, 13, "cg_toggleaiming", "Auto return to aim mode after jump/sprint/reload" )
+	CHECKBOXALIGNX( 306, 153, 240, 15, "Aim is persitant:", .22, 8, 13, "cg_toggleaiming", "Auto return to aim mode after jump/sprint/reload" )
 	
 	// 0490b
-	CHECKBOXALIGNX( 306, 153, 240, 15, "Enable FreeAim:", .22, 8, 13, "cg_freeAim", "Aim moves independent of view in center screen area" )
+	CHECKBOXALIGNX( 306, 168, 240, 15, "Enable FreeAim:", .22, 8, 13, "cg_freeAim", "Aim moves independent of view in center screen area" )
 	
 // Select Weapons //
 
@@ -261,16 +262,16 @@ menuDef {
 
 // Fire-Teams //
 
-	SUBWINDOW( 298, 178, 256, 157, "Fire-Teams" )
-	BIND( 306, 196, 240, 15, "Select All Members:", .22, 13, "selectbuddy -2", "" )
-	BIND( 306, 211, 240, 15, "Select Member #1:", .22, 13, "selectbuddy 0", "" )
-	BIND( 306, 226, 240, 15, "Select Member #2:", .22, 13, "selectbuddy 1", "" )
-	BIND( 306, 241, 240, 15, "Select Member #3:", .22, 13, "selectbuddy 2", "" )
-	BIND( 306, 256, 240, 15, "Select Member #4:", .22, 13, "selectbuddy 3", "" )
-	BIND( 306, 271, 240, 15, "Select Member #5:", .22, 13, "selectbuddy 4", "" )
-	BIND( 306, 286, 240, 15, "Select Member #6:", .22, 13, "selectbuddy 5", "" )
-	BIND( 306, 301, 240, 15, "Deselect All:", .22, 13, "selectbuddy -1", "" )
-	BIND( 306, 316, 240, 15, "Fire-Team Admin:", .22, 13, "mp_fireteamadmin", "" )
+	SUBWINDOW( 298, 193, 256, 157, "Fire-Teams" )
+	BIND( 306, 211, 240, 15, "Select All Members:", .22, 13, "selectbuddy -2", "" )
+	BIND( 306, 226, 240, 15, "Select Member #1:", .22, 13, "selectbuddy 0", "" )
+	BIND( 306, 241, 240, 15, "Select Member #2:", .22, 13, "selectbuddy 1", "" )
+	BIND( 306, 256, 240, 15, "Select Member #3:", .22, 13, "selectbuddy 2", "" )
+	BIND( 306, 271, 240, 15, "Select Member #4:", .22, 13, "selectbuddy 3", "" )
+	BIND( 306, 286, 240, 15, "Select Member #5:", .22, 13, "selectbuddy 4", "" )
+	BIND( 306, 301, 240, 15, "Select Member #6:", .22, 13, "selectbuddy 5", "" )
+	BIND( 306, 316, 240, 15, "Deselect All:", .22, 13, "selectbuddy -1", "" )
+	BIND( 306, 331, 240, 15, "Fire-Team Admin:", .22, 13, "mp_fireteamadmin", "" )
 
 // Buttons //
 

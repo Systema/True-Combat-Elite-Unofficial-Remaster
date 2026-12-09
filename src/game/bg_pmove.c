@@ -1867,6 +1867,141 @@ static void PM_TCERefreshStanceAnimation(int previousStance, int stance)
 	BG_AnimScriptAnimation(pm->ps, pm->character->animModelInfo, moveType, qtrue);
 }
 
+static int PM_ViewHeightInteger(float height);
+static qboolean pm_tceKickEdge;
+
+#include "tce_kick.h"
+
+static void PM_TCEKickStore(void)
+{
+	int *flags = &pm->ps->stats[STAT_TCE_FLAGS];
+	int time = pm->tceKickTime < 0 ? 0 : pm->tceKickTime > 1023 ? 1023 : pm->tceKickTime;
+
+	*flags &= ~(TCE_STAT_KICK_TIME_MASK | TCE_STAT_KICK_PENDING_STAND |
+	            TCE_STAT_KICK_TRACE_FIRED | TCE_STAT_KICK_BUTTON_HELD);
+	*flags |= time << TCE_STAT_KICK_TIME_SHIFT;
+	if (pm->tceKickPendingStand)
+	{
+		*flags |= TCE_STAT_KICK_PENDING_STAND;
+	}
+	if (pm->tceKickTraceFired)
+	{
+		*flags |= TCE_STAT_KICK_TRACE_FIRED;
+	}
+	if (pm->tceKickButtonHeld)
+	{
+		*flags |= TCE_STAT_KICK_BUTTON_HELD;
+	}
+}
+
+static void PM_TCEKickLockMovement(void)
+{
+	pm->cmd.forwardmove = 0;
+	pm->cmd.rightmove   = 0;
+	pm->cmd.upmove      = 0;
+	pm->cmd.doubleTap   = 0;
+}
+
+/* Reloads kick state from the playerState (the shared source of truth), ticks the
+ * timer and records the button edge. Runs before view angles are updated. */
+static void PM_TCEKickTick(void)
+{
+	const int flags = pm->ps->stats[STAT_TCE_FLAGS];
+	qboolean pressed = (pm->cmd.wbuttons & WBUTTON_KICK) != 0;
+
+	pm->tceKickTime         = TCE_KICK_TIME(pm->ps);
+	pm->tceKickDuration     = pm->tceKickTime ? TCE_KICK_DURATION : 0;
+	pm->tceKickPendingStand = (flags & TCE_STAT_KICK_PENDING_STAND) != 0;
+	pm->tceKickTraceFired   = (flags & TCE_STAT_KICK_TRACE_FIRED) != 0;
+	pm->tceKickButtonHeld   = (flags & TCE_STAT_KICK_BUTTON_HELD) != 0;
+
+	pm_tceKickEdge        = pressed && !pm->tceKickButtonHeld;
+	pm->tceKickButtonHeld = pressed;
+
+	if (pm->tceKickTime > 0)
+	{
+		pm->tceKickTime -= pml.msec;
+		if (pm->tceKickTime <= 0 || pm->ps->pm_type != PM_NORMAL ||
+		    pm->ps->stats[STAT_HEALTH] <= 0)
+		{
+			pm->tceKickTime       = 0;
+			pm->tceKickDuration   = 0;
+			pm->tceKickTraceFired = qfalse;
+		}
+		else
+		{
+			PM_TCEKickLockMovement();
+		}
+	}
+	PM_TCEKickStore();
+}
+
+/* Starts a kick on a fresh press. Kicks are only allowed while standing; a
+ * ducked stand first returns to full stand and kicks on the following step. */
+static void PM_TCEKickUpdate(void)
+{
+	playerState_t *ps = pm->ps;
+	int           stance;
+
+	if (ps->pm_type != PM_NORMAL || ps->stats[STAT_HEALTH] <= 0 ||
+	    (ps->eFlags & (EF_PRONE | EF_PRONE_MOVING | EF_DEAD)) ||
+	    (ps->pm_flags & (PMF_LADDER | PMF_LIMBO | PMF_TIME_LOCKPLAYER)) ||
+	    (ps->stats[STAT_TCE_FLAGS] & TCE_STAT_WARMUP_LOCK) ||
+	    BG_PlayerMounted(ps->eFlags) || ps->persistant[PERS_HWEAPON_USE])
+	{
+		pm->tceKickTime         = 0;
+		pm->tceKickDuration     = 0;
+		pm->tceKickPendingStand = qfalse;
+		pm->tceKickTraceFired   = qfalse;
+		PM_TCEKickStore();
+		return;
+	}
+	if (pm->tceKickTime > 0)
+	{
+		pm->tceKickPendingStand = qfalse;
+		PM_TCEKickStore();
+		return;
+	}
+
+	stance = PM_TCEStanceTier(ps);
+	if (pm->tceKickPendingStand)
+	{
+		pm->tceKickPendingStand = qfalse;
+		if (stance == STANCE_STAND)
+		{
+			pm_tceKickEdge = qtrue;
+		}
+	}
+	if (pm_tceKickEdge)
+	{
+		pm_tceKickEdge = qfalse;
+		const int gate = TCE_KickStanceGate(stance, stance == STANCE_DUCK_STAND && PM_TCEStanceClearance(STANCE_STAND));
+
+		if (gate == TCE_KICK_GATE_STAND_FIRST)
+		{
+			PM_TCESetStanceTier(ps, STANCE_STAND);
+			ps->pm_flags &= ~PMF_DUCKED;
+			ps->eFlags   &= ~(EF_CROUCHING | EF_DUCK_TIER);
+			pm->maxs[2]   = PM_TCEStanceMaxZ(STANCE_STAND);
+			ps->viewheight = PM_ViewHeightInteger(PM_TCEStanceViewHeight(STANCE_STAND));
+			pm->tceKickPendingStand = qtrue;
+		}
+		else if (gate == TCE_KICK_GATE_START)
+		{
+			pm->tceKickTime       = TCE_KICK_DURATION;
+			pm->tceKickDuration   = TCE_KICK_DURATION;
+			pm->tceKickTraceFired = qfalse;
+			PM_TCEKickLockMovement();
+			if (pm->character && pm->character->animModelInfo)
+			{
+				BG_AnimScriptEvent(ps, pm->character->animModelInfo, ANIM_ET_KICK, qfalse, qtrue);
+			}
+			PM_AddEvent(EV_TCE_KICK);
+		}
+	}
+	PM_TCEKickStore();
+}
+
 static void PM_TCEHandleProneStanceImpulse(void)
 {
 	playerState_t *ps = pm->ps;
@@ -9827,8 +9962,9 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 {
 	float   pitch, yaw, radius, step, dt, kick[2], raw[2], limit;
 	int     i;
-	qboolean freelook, cqbFreeaim;
+	qboolean freelook, cqbFreeaim, kicking;
 	int yawLimit, pitchLimit;
+	kicking = TCE_KICK_TIME(ps) > 0;
 	dt = pml.frametime;
 	if (dt <= 0 || dt > .2f)
 	{
@@ -9850,8 +9986,8 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 		PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
 		return;
 	}
-	freelook = (cmd->buttons & BUTTON_FREELOOK) != 0;
-	cqbFreeaim = (ps->eFlags & EF_DUCK_TIER) ||
+	freelook = (cmd->buttons & BUTTON_FREELOOK) != 0 && !kicking;
+	cqbFreeaim = kicking || (ps->eFlags & EF_DUCK_TIER) ||
 	             (ps->persistant[14] & TCE_PERS_CQB_IDLE_FREEAIM);
 	pitch = (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f;
 	yaw   = (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f;
@@ -9922,6 +10058,12 @@ void PM_UpdateViewAngles(playerState_t *ps, pmoveExt_t *ext, usercmd_t *cmd,
 	}
 	ps->holdable[TCE_FREELOOK_PITCH] = (int)(pitch * 100 + TCE_FREELOOK_CENTER);
 	ps->holdable[TCE_FREELOOK_YAW]   = (int)(yaw * 100 + TCE_FREELOOK_CENTER);
+	if (kicking)
+	{
+		/* Hold the body angles; the free-aim offset above is the only look allowed. */
+		ps->delta_angles[PITCH] = ANGLE2SHORT(ps->viewangles[PITCH]) - cmd->angles[PITCH];
+		ps->delta_angles[YAW]   = ANGLE2SHORT(ps->viewangles[YAW]) - cmd->angles[YAW];
+	}
 	PM_TCEUpdateViewAngles(ps, ext, cmd, trace, tracemask);
 }
 
@@ -10964,6 +11106,7 @@ void PmoveSingle(pmove_t *pmove)
 	VectorCopy(pm->ps->origin, pml.previous_origin);
 	VectorCopy(pm->ps->velocity, pml.previous_velocity);
 	pml.frametime = (float)((long double)pml.msec * 0.001);
+	PM_TCEKickTick();
 	if (pm->ps->pm_type != PM_FREEZE && !(pm->ps->pm_flags & PMF_LIMBO))
 	{
 		PM_UpdateViewAngles(pm->ps, pm->pmext, &pm->cmd, pm->trace, pm->tracemask);
@@ -11032,6 +11175,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_CheckDuck();
 	}
+	PM_TCEKickUpdate();
 	BG_AnimUpdatePlayerStateConditions(pmove);
 	PM_GroundTrace();
 	if (pm->ps->pm_type == PM_DEAD)
@@ -11236,6 +11380,7 @@ void PmoveSingle(pmove_t *pmove)
 	VectorCopy(pm->ps->velocity, pml.previous_velocity);
 
 	pml.frametime = pml.msec * 0.001;
+	PM_TCEKickTick();
 
 	// update the viewangles
 	if (pm->ps->pm_type != PM_FREEZE)   // Arnout: added PM_FREEZE
@@ -11360,6 +11505,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_CheckDuck();
 	}
+	PM_TCEKickUpdate();
 	BG_AnimUpdatePlayerStateConditions(pmove);
 
 	// set groundentity
