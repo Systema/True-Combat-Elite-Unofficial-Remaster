@@ -838,6 +838,44 @@ void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, ce
 	// adjust with manual setting (pain anims)
 	lf->animSpeedScale *= cent->pe.animSpeed;
 
+	if (lf->tceKickReversing)
+	{
+		lf->animSpeedScale *= 1.65f;
+		if (cg.time >= lf->frameTime)
+		{
+			int stepFrames;
+			lf->oldFrame      = lf->frame;
+			lf->oldFrameTime  = lf->frameTime;
+			lf->oldFrameModel = lf->frameModel;
+
+			lf->frameTime = lf->oldFrameTime + (int)((float)anim->frameLerp * (1.0f / lf->animSpeedScale));
+			if (lf->frameTime < cg.time)
+			{
+				lf->frameTime = cg.time;
+			}
+
+			stepFrames = 1 + (cg.time > lf->frameTime ? (cg.time - lf->frameTime) / anim->frameLerp : 0);
+			lf->frame -= stepFrames;
+			if (lf->frame <= anim->firstFrame)
+			{
+				lf->frame            = anim->firstFrame;
+				lf->tceKickReversing = qfalse;
+			}
+			lf->frameModel         = anim->mdxFile;
+			lf->oldAnimationNumber = lf->animationNumber;
+		}
+		if (lf->frameTime == lf->oldFrameTime)
+		{
+			lf->backlerp = 0;
+		}
+		else
+		{
+			lf->backlerp = TCE_PlayerAnimationBacklerp(cg.time - lf->oldFrameTime, lf->frameTime - lf->oldFrameTime);
+		}
+		return;
+	}
+
+
 	// if we have passed the current frame, move it to
 	// oldFrame and calculate a new frame
 	if (cg.time >= lf->frameTime)
