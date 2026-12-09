@@ -148,6 +148,7 @@ vmCvar_t cg_gun_x;
 vmCvar_t cg_gun_y;
 vmCvar_t cg_gun_z;
 vmCvar_t cg_tracerChance;
+vmCvar_t cg_debugTracers;
 vmCvar_t cg_tracerWidth;
 vmCvar_t cg_tracerLength;
 vmCvar_t cg_tracerSpeed;
@@ -434,6 +435,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_showmiss,                 "cg_showmiss",                 "0",     0                            },
 	{ &cg_footsteps,                "cg_footsteps",                "1",     CVAR_CHEAT                   },
 	{ &cg_tracerChance,             "cg_tracerchance",             "0.4",   CVAR_CHEAT                   },
+	{ &cg_debugTracers,             "cg_debugTracers",              "0",     0                            },
 	{ &cg_tracerWidth,              "cg_tracerwidth",              "0.8",   CVAR_CHEAT                   },
 	{ &cg_tracerSpeed,              "cg_tracerSpeed",              "4500",  CVAR_CHEAT                   },
 	{ &cg_tracerLength,             "cg_tracerlength",             "160",   CVAR_CHEAT                   },

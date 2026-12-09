@@ -156,6 +156,8 @@ void TCE_CG_GrenadeImpact(int weapon, int effect, vec3_t origin, vec3_t normal, 
 {
 	CG_TCEMissileHitWall(weapon, effect, origin, normal, normal, (unsigned)flags, 0, 0);
 }
+static qboolean TCE_CG_PredictedFireSupportsWeapon(int weapon);
+
 /* Preserve the original eleven-argument renderer contract, including supplied
  * muzzle origin, transmitted energy and predicted-shot suppression. */
 void CG_TCEBullet(vec3_t end, int source, vec3_t normal, int flesh, int victim, int other,
@@ -163,6 +165,22 @@ void CG_TCEBullet(vec3_t end, int source, vec3_t normal, int flesh, int victim, 
 {
 	static int                  lastBloodSpat;
 	tce_bulletRendererContext_t c;
+	int                         weapon;
+	qboolean                    predictedLocal;
+	weapon = -1;
+	predictedLocal = qfalse;
+	if (source >= 0 && source < cgs.maxclients)
+	{
+		weapon = cg.snap && source == cg.snap->ps.clientNum ?
+		         cg.predictedPlayerState.weapon : cg_entities[source].currentState.weapon;
+		predictedLocal = cg.snap && source == cg.snap->ps.clientNum &&
+		                 cg_predictBullets.integer > 0 && !cgs.tceWeaponWallAvoidance &&
+		                 TCE_CG_PredictedFireSupportsWeapon(weapon);
+	}
+	if (source >= 0 && source < cgs.maxclients && !predictedLocal)
+	{
+		CG_SpawnWeaponTracer(source, start, end);
+	}
 	memset(&c, 0, sizeof(c)); c.wall = CG_TCEMissileHitWall; c.particle = particle;
 	c.mark                           = mark; c.soundVolume = CG_SoundVolume; c.attenuation = tceFlash.deafness;
 	c.liveAttenuation                = &tceFlash.deafness;
@@ -174,6 +192,13 @@ void CG_TCEBullet(vec3_t end, int source, vec3_t normal, int flesh, int victim, 
 static void predictedWall(int weapon, int effect, vec3_t origin, vec3_t normal, vec3_t direction, int flags, int force, int material)
 {
 	CG_TCEMissileHitWall(weapon, effect, origin, normal, direction, (unsigned)flags, force, material);
+}
+static qboolean TCE_CG_PredictedFireSupportsWeapon(int weapon)
+{
+	return (BG_CheckUTWeapon(weapon) || weapon == 37 || weapon == 38) &&
+	       weapon != 4 && weapon != 9 && weapon != 30 && weapon != 15 && weapon != 1 &&
+	       weapon != TCE_WP_G4 && weapon != TCE_WP_G5 &&
+	       weapon != TCE_WP_G6 && weapon != TCE_WP_G7;
 }
 void CG_TCEShotgunFire(entityState_t *event)
 {
@@ -202,13 +227,12 @@ void CG_PredictedFire(centity_t *cent)
 #else
 	long double             movement, shot, minimum, lean, angle, vertical;
 #endif
-	vec3_t                  start, end, forward, right, up, angles;
+	vec3_t                  start, end, forward, right, up, angles, tracerEnd;
+	trace_t                 tracerTrace;
 	tce_shotgunPrediction_t c;
 	const tce_weaponDef_t   *def = &weaponDef[weapon];
 	if (cgs.tceWeaponWallAvoidance) return;
-	if (!(BG_CheckUTWeapon(weapon) || weapon == 37 || weapon == 38) ||
-	    weapon == 4 || weapon == 9 || weapon == 30 || weapon == 15 || weapon == 1 ||
-	    weapon == TCE_WP_G4 || weapon == TCE_WP_G5 || weapon == TCE_WP_G6 || weapon == TCE_WP_G7)
+	if (!TCE_CG_PredictedFireSupportsWeapon(weapon))
 	{
 		return;
 	}
@@ -372,11 +396,24 @@ void CG_PredictedFire(centity_t *cent)
 	}
 	if (def->pelletCount)
 	{
+		VectorCopy(end, tracerEnd);
+		if (CG_WeaponTracerColor(cent->currentState.clientNum))
+		{
+			CG_Trace(&tracerTrace, start, NULL, NULL, tracerEnd,
+			         cent->currentState.clientNum, MASK_SHOT);
+			CG_SpawnWeaponTracer(cent->currentState.clientNum, start, tracerTrace.endpos);
+		}
 		VectorSubtract(end, start, end);
 		TCE_CG_ShotgunPattern(&c, start, end, seed & 255, cent->currentState.clientNum, 1);
 	}
 	else
 	{
+		if (CG_WeaponTracerColor(cent->currentState.clientNum))
+		{
+			CG_Trace(&tracerTrace, start, NULL, NULL, end,
+			         cent->currentState.clientNum, MASK_SHOT);
+			CG_SpawnWeaponTracer(cent->currentState.clientNum, start, tracerTrace.endpos);
+		}
 		TCE_CG_BulletFireExtended(&c, cent->currentState.clientNum, weapon, start, end, def->unknown_134, 4, seed);
 	}
 }

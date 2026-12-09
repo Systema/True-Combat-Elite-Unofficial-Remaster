@@ -3,7 +3,7 @@
 #include "../cgame/cg_local.h"
 #include <windows.h>
 #include <stdio.h>
-extern void CG_DrawTracer(vec3_t,vec3_t);
+extern void CG_DrawTracer(vec3_t,vec3_t,int);
 extern void CG_Tracer(vec3_t,vec3_t,int);
 static polyVert_t captured[4],expected[4];
 static int count,shader,randomValue,randomCalls;
@@ -25,7 +25,7 @@ int main(int argc,char**argv){HMODULE dll;byte*b;refdef_t ref;int k,mode,j,a,tot
   if(mode)((void(__cdecl*)(float*,float*,int))(b+0x7b5e0))(start,end,k&1);
   else ((void(__cdecl*)(float*,float*))(b+0x7b3c0))(start,end);
   wantCount=count;wantRandom=randomCalls;wantShader=shader;memcpy(expected,captured,sizeof(expected));count=randomCalls=0;
-  if(mode)CG_Tracer(start,end,k&1);else CG_DrawTracer(start,end);
+  if(mode)CG_Tracer(start,end,k&1);else CG_DrawTracer(start,end,0);
   if(count!=wantCount||randomCalls!=wantRandom||(count&&shader!=wantShader)){printf("tracer calls mode%d case%d\n",mode,k);return 1;}
   if(count)for(j=0;j<4;++j){if(memcmp(captured[j].st,expected[j].st,sizeof(expected[j].st))||memcmp(captured[j].modulate,expected[j].modulate,4))return 3;
    for(a=0;a<3;++a)if(fabs(captured[j].xyz[a]-expected[j].xyz[a])>0.0002f){printf("tracer mode%d case%d vert%d axis%d actual%.9g expected%.9g\n",mode,k,j,a,captured[j].xyz[a],expected[j].xyz[a]);return 4;}}

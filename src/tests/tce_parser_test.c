@@ -288,7 +288,26 @@ int testWeaponParser(unsigned char *base, const char *directory, int server) {
         free(text);
     } while (FindNextFileA(search, &found));
     FindClose(search);
-    printf("%d parser cases matched return values, all 460 output bytes and source releases.\n", count);
+    {
+        tce_weaponDef_t tracerWeapon;
+        memset(&tracerWeapon, 0, sizeof(tracerWeapon));
+        input = "weaponDef { hAsTrAcErReD 1 hAsTrAcErGrEeN 1 }";
+        if (!BG_ParseWeaponDef("tracer-fixture", &tracerWeapon) ||
+            !tracerWeapon.hasTracerRed || !tracerWeapon.hasTracerGreen)
+        {
+            fprintf(stderr, "Tracer spec parsing failed\n"); exit(1);
+        }
+        ++count;
+        memset(&tracerWeapon, 0, sizeof(tracerWeapon));
+        input = "weaponDef { }";
+        if (!BG_ParseWeaponDef("tracer-default-fixture", &tracerWeapon) ||
+            tracerWeapon.hasTracerRed || tracerWeapon.hasTracerGreen)
+        {
+            fprintf(stderr, "Tracer defaults are not disabled\n"); exit(1);
+        }
+        ++count;
+    }
+    printf("%d parser cases matched return values, all 468 output bytes and source releases.\n", count);
     printf("38 original weapon specifications also passed parser-to-initializer comparison.\n");
     count += testGearParser(directory);
     testGearLoader(base, server);

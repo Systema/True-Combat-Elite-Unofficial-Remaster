@@ -6494,56 +6494,50 @@ BULLETS
 CG_SpawnTracer
 ===============
 */
-void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend)
+static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracerColor)
 {
 	localEntity_t *le;
-	float         dist;
-	vec3_t        dir, ofs;
-	orientation_t or;
+	float         dist, tracerLength, travelTime;
+	vec3_t        dir;
 	vec3_t        start, end;
 
 	VectorCopy(pstart, start);
 	VectorCopy(pend, end);
 
 	// DHM - make MG42 tracers line up
-	if (cg_entities[sourceEnt].currentState.eFlags & EF_MG42_ACTIVE)
+	if (sourceEnt >= 0 && sourceEnt < MAX_GENTITIES &&
+	    (cg_entities[sourceEnt].currentState.eFlags & EF_MG42_ACTIVE))
 	{
 		start[2] -= 42;
 	}
 
 	VectorSubtract(end, start, dir);
 	dist = VectorNormalize(dir);
-
-	if (dist < 2.0 * cg_tracerLength.value)
+	if (!(dist > 0) || !(cg_tracerSpeed.value > 0))
 	{
-		return; // segment isnt long enough, dont bother
-
+		return;
 	}
-	if (sourceEnt < cgs.maxclients)
+	tracerLength = cg_tracerLength.value;
+	if (!(tracerLength > 0))
 	{
-		// for visual purposes, find the actual tag_weapon for this client
-		// and offset the start and end accordingly
-		if (!(cg_entities[sourceEnt].currentState.eFlags & EF_MG42_ACTIVE || cg_entities[sourceEnt].currentState.eFlags & EF_AAGUN_ACTIVE))      // not MG42
-		{
-			if (CG_GetWeaponTag(sourceEnt, "tag_flash", &or))
-			{
-				VectorSubtract(or.origin, start, ofs);
-				if (VectorLength(ofs) < 64)
-				{
-					VectorAdd(start, ofs, start);
-				}
-			}
-		}
+		tracerLength = 1.0f;
+	}
+	if (tracerLength >= dist)
+	{
+		tracerLength = dist * 0.5f;
 	}
 
 	// subtract the length of the tracer from the end point, so we dont go through the end point
-	VectorMA(end, -cg_tracerLength.value, dir, end);
+	VectorMA(end, -tracerLength, dir, end);
 	dist = VectorDistance(start, end);
 
 	le            = CG_AllocLocalEntity();
 	le->leType    = LE_MOVING_TRACER;
 	le->startTime = cg.time - (cg.frametime ? (rand() % cg.frametime) / 2 : 0);
-	le->endTime   = le->startTime + 1000.0 * dist / cg_tracerSpeed.value;
+	travelTime    = 1000.0f * dist / cg_tracerSpeed.value;
+	le->endTime   = le->startTime + (travelTime < 1.0f ? 1 : (int)travelTime);
+	le->tracerColor = tracerColor;
+	le->tracerLength = tracerLength;
 
 	le->pos.trType = TR_LINEAR;
 	le->pos.trTime = le->startTime;
@@ -6551,16 +6545,93 @@ void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend)
 	VectorScale(dir, cg_tracerSpeed.value, le->pos.trDelta);
 }
 
+int CG_WeaponTracerColor(int sourceEntityNum)
+{
+	int weapon;
+
+	if (sourceEntityNum < 0 || sourceEntityNum >= cgs.maxclients)
+	{
+		return 0;
+	}
+	if (developer.integer >= 2 &&
+	    (cg_debugTracers.integer == 1 || cg_debugTracers.integer == 2))
+	{
+		return cg_debugTracers.integer;
+	}
+	if (cg.snap && sourceEntityNum == cg.snap->ps.clientNum)
+	{
+		weapon = cg.predictedPlayerState.weapon;
+	}
+	else
+	{
+		weapon = cg_entities[sourceEntityNum].currentState.weapon;
+	}
+	if (weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		return 0;
+	}
+	if (weaponDef[weapon].hasTracerRed)
+	{
+		return 1;
+	}
+	if (weaponDef[weapon].hasTracerGreen)
+	{
+		return 2;
+	}
+	return 0;
+}
+
+void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
+{
+	int tracerColor;
+	vec3_t start;
+	orientation_t orientation;
+
+	tracerColor = CG_WeaponTracerColor(sourceEntityNum);
+	if (!tracerColor)
+	{
+		return;
+	}
+	VectorCopy(suppliedStart, start);
+	if (sourceEntityNum >= 0 && sourceEntityNum < cgs.maxclients)
+	{
+		if (cg.snap && sourceEntityNum == cg.snap->ps.clientNum &&
+		    !cg.renderingThirdPerson)
+		{
+			(void)CG_CalcMuzzlePoint(sourceEntityNum, start);
+		}
+		else if (CG_GetWeaponTag(sourceEntityNum, "tag_flash", &orientation))
+		{
+			VectorCopy(orientation.origin, start);
+		}
+	}
+	CG_SpawnTracer(sourceEntityNum, start, end, tracerColor);
+}
+
 /*
 ===============
 CG_DrawTracer
 ===============
 */
-void CG_DrawTracer(vec3_t start, vec3_t finish)
+void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor)
 {
 	vec3_t     forward, right;
 	polyVert_t verts[4];
 	vec3_t     line;
+	static const byte tracerColors[3][4] =
+	{
+		{ 255, 255, 255, 255 },
+		{ 255, 65, 45, 255 },
+		{ 65, 255, 95, 255 }
+	};
+	const byte *color;
+	int i, component;
+
+	if (tracerColor < 0 || tracerColor > 2)
+	{
+		tracerColor = 0;
+	}
+	color = tracerColors[tracerColor];
 
 	VectorSubtract(finish, start, forward);
 
@@ -6572,36 +6643,24 @@ void CG_DrawTracer(vec3_t start, vec3_t finish)
 	VectorNormalize(right);
 
 	VectorMA(finish, cg_tracerWidth.value, right, verts[0].xyz);
-	verts[0].st[0]       = 1;
-	verts[0].st[1]       = 1;
-	verts[0].modulate[0] = 255;
-	verts[0].modulate[1] = 255;
-	verts[0].modulate[2] = 255;
-	verts[0].modulate[3] = 255;
-
+	verts[0].st[0] = 1;
+	verts[0].st[1] = 1;
 	VectorMA(finish, -cg_tracerWidth.value, right, verts[1].xyz);
-	verts[1].st[0]       = 1;
-	verts[1].st[1]       = 0;
-	verts[1].modulate[0] = 255;
-	verts[1].modulate[1] = 255;
-	verts[1].modulate[2] = 255;
-	verts[1].modulate[3] = 255;
-
+	verts[1].st[0] = 1;
+	verts[1].st[1] = 0;
 	VectorMA(start, -cg_tracerWidth.value, right, verts[2].xyz);
-	verts[2].st[0]       = 0;
-	verts[2].st[1]       = 0;
-	verts[2].modulate[0] = 255;
-	verts[2].modulate[1] = 255;
-	verts[2].modulate[2] = 255;
-	verts[2].modulate[3] = 255;
-
+	verts[2].st[0] = 0;
+	verts[2].st[1] = 0;
 	VectorMA(start, cg_tracerWidth.value, right, verts[3].xyz);
-	verts[3].st[0]       = 0;
-	verts[3].st[1]       = 1;
-	verts[3].modulate[0] = 255;
-	verts[3].modulate[1] = 255;
-	verts[3].modulate[2] = 255;
-	verts[3].modulate[3] = 255;
+	verts[3].st[0] = 0;
+	verts[3].st[1] = 1;
+	for (i = 0; i < 4; ++i)
+	{
+		for (component = 0; component < 4; ++component)
+		{
+			verts[i].modulate[component] = color[component];
+		}
+	}
 
 	trap_R_AddPolyToScene(cgs.media.tracerShader, 4, verts);
 }
@@ -6637,7 +6696,7 @@ void CG_Tracer(vec3_t source, vec3_t dest, int sparks)
 		start[component] = (float)((long double)forward[component] * begin + source[component]);
 		finish[component] = (float)((long double)forward[component] * end + source[component]);
 	}
-	CG_DrawTracer(start, finish);
+	CG_DrawTracer(start, finish, 0);
 	for (component = 0; component < 3; ++component)
 	{
 		midpoint[component] = (float)(((long double)start[component] + finish[component]) * 0.5f);
@@ -6667,7 +6726,7 @@ void CG_Tracer(vec3_t source, vec3_t dest, int sparks)
 	VectorMA(source, begin, forward, start);
 	VectorMA(source, end, forward, finish);
 
-	CG_DrawTracer(start, finish);
+	CG_DrawTracer(start, finish, 0);
 
 	midpoint[0] = (start[0] + finish[0]) * 0.5;
 	midpoint[1] = (start[1] + finish[1]) * 0.5;
@@ -6958,27 +7017,12 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
 				}
 			}
 
-			// if not flesh, then do a moving tracer
-			if (flesh)
-			{
-				// draw a tracer
-				if (random() < cg_tracerChance.value)
-				{
-					CG_Tracer(start, end, 0);
-				}
-			}
-			else        // (not flesh)
-			{
-				if (otherEntNum2 >= 0 && otherEntNum2 != ENTITYNUM_NONE)
-				{
-					CG_SpawnTracer(otherEntNum2, start, end);
-				}
-				else
-				{
-					CG_SpawnTracer(sourceEntityNum, start, end);
-				}
-			}
 		}
+	}
+	if (sourceEntityNum >= 0 && sourceEntityNum < cgs.maxclients &&
+	    CG_CalcMuzzlePoint(sourceEntityNum, start))
+	{
+		CG_SpawnWeaponTracer(sourceEntityNum, start, end);
 	}
 
 	// impact splash and mark

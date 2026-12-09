@@ -53,6 +53,8 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		FIELD(jamPercentage, FIELD_FLOAT, "expected jamPercentage value"),
 		FIELD(grenadeTimer, FIELD_INT, "expected grenadeTimer value"),
 		FIELD(noTacMode, FIELD_INT, "expected noTacMode value"),
+		{ "HasTracerRed", offsetof(tce_weaponDef_t, hasTracerRed), FIELD_INT, "expected HasTracerRed value" },
+		{ "HasTracerGreen", offsetof(tce_weaponDef_t, hasTracerGreen), FIELD_INT, "expected HasTracerGreen value" },
 		FIELD(usesWolfAnim, FIELD_INT, "expected usesWolfAnimvalue"),
 		FIELD(usesPistolAnimMod, FIELD_INT, "expected usesPistolAnimMod value"),
 		FIELD(usesRecoilAnimMod, FIELD_INT, "expected usesRecoilAnimMod value")

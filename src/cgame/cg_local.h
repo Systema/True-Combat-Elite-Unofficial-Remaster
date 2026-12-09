@@ -518,6 +518,8 @@ typedef struct localEntity_s
 	float sizeScale;
 	qboolean tceFragment; /* adapter provenance; absent from original ABI */
 	float tceGravity; /* original localEntity +0x6c, kept after SDK layout */
+	int tracerColor;
+	float tracerLength;
 	// done.
 
 } localEntity_t;
@@ -2255,6 +2257,7 @@ extern vmCvar_t cg_drawGun;
 extern vmCvar_t cg_cursorHints;
 extern vmCvar_t cg_letterbox;           //----(SA)	added
 extern vmCvar_t cg_tracerChance;
+extern vmCvar_t cg_debugTracers;
 extern vmCvar_t cg_tracerWidth;
 extern vmCvar_t cg_tracerLength;
 extern vmCvar_t cg_tracerSpeed;
@@ -2686,7 +2689,9 @@ void CG_PredictedFire(centity_t *);
 void CG_CalcEntityVisibility(centity_t *);
 void CG_EliteEffectSound(centity_t *, int);
 int CG_SoundVolume(vec3_t origin, float amount, float range, int linear);
-void CG_DrawTracer(vec3_t start, vec3_t finish);
+void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor);
+int CG_WeaponTracerColor(int sourceEntityNum);
+void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t start, vec3_t end);
 
 // Rafael
 void CG_MG42EFX(centity_t *cent);

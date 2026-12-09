@@ -284,21 +284,23 @@ void CG_AddMovingTracer(localEntity_t *le)
 	int axis;
 	TCE_BG_EvaluateTrajectory(&le->pos, cg.time, start, qfalse, -1, 1.0f);
 	VectorNormalize2(le->pos.trDelta, direction);
-	length = cg_tracerLength.value;
+	length = le->tracerLength > 0 ? le->tracerLength : cg_tracerLength.value;
 	for (axis = 0; axis < 3; ++axis)
 	{
 		end[axis] = (float)((long double)direction[axis] * length + start[axis]);
 	}
-	CG_DrawTracer(start, end);
+	CG_DrawTracer(start, end, le->tracerColor);
 #else
 	vec3_t start, end, direction;
+	float  length;
 	int    axis;
 	TCE_BG_EvaluateTrajectory(&le->pos, cg.time, start, qfalse, -1, 1.0f);
 	VectorNormalize2(le->pos.trDelta, direction);
+	length = le->tracerLength > 0 ? le->tracerLength : cg_tracerLength.value;
 	/* Original x87 rounds only after the multiply and add (30045ab6..af2). */
 	for (axis = 0; axis < 3; axis++)
-		end[axis] = (float)((double)cg_tracerLength.value * direction[axis] + start[axis]);
-	CG_DrawTracer(start, end);
+		end[axis] = (float)((double)length * direction[axis] + start[axis]);
+	CG_DrawTracer(start, end, le->tracerColor);
 #endif
 }
 
