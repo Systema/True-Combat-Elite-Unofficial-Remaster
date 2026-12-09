@@ -3550,6 +3550,59 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 
 		break;
 
+	case EV_TCE_KICK:
+		DEBUGNAME("EV_TCE_KICK");
+		cent->pe.legs.tceKickReversing    = qfalse;
+		cent->pe.legs.tceKickContactFrame = 0;
+		break;
+
+	case EV_TCE_KICK_CONTACT:
+	{
+		int mat = es->eventParm;
+		DEBUGNAME("EV_TCE_KICK_CONTACT");
+		if (mat < 0 || mat >= KICK_MAT_MAX)
+		{
+			mat = KICK_MAT_DEFAULT;
+		}
+		cent->pe.legs.tceKickReversing    = qtrue;
+		cent->pe.legs.tceKickContactFrame = cent->pe.legs.frame;
+		if (tceEventVolume)
+		{
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_BODY, cgs.media.tceKickMaterial[mat][rand() % 4], tceEventVolume);
+		}
+		break;
+	}
+
+	case EV_TCE_DOOR_KICK:
+	{
+		int doorMat = es->eventParm;
+		DEBUGNAME("EV_TCE_DOOR_KICK");
+		if (doorMat < 0 || doorMat >= DOOR_MAT_MAX)
+		{
+			doorMat = DOOR_MAT_WOOD;
+		}
+		if (tceEventVolume)
+		{
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.tceDoorKick[doorMat][rand() % 4], tceEventVolume);
+		}
+		break;
+	}
+
+	case EV_TCE_DOOR_KICK_OPEN:
+	{
+		int doorMat = es->eventParm;
+		DEBUGNAME("EV_TCE_DOOR_KICK_OPEN");
+		if (doorMat < 0 || doorMat >= DOOR_MAT_MAX)
+		{
+			doorMat = DOOR_MAT_WOOD;
+		}
+		if (tceEventVolume)
+		{
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.tceDoorKickOpen[doorMat][rand() % 2], tceEventVolume);
+		}
+		break;
+	}
+
 	default:
 		DEBUGNAME("UNKNOWN");
 		CG_Error("Unknown event: %i", event);
