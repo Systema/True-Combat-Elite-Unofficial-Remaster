@@ -487,9 +487,13 @@ struct gentity_s
 
 	g_constructible_stats_t constructibleStats;
 
-	//bani
-	int etpro_misc_1;
-};
+	//bani                                    // existing line
+	int etpro_misc_1;                         // existing line
+
+	int tceKickCount;
+	int tceKickTarget;
+};                                            // existing line
+
 
 // Ridah
 //#include "ai_cast_global.h"
@@ -921,9 +925,14 @@ struct gclient_s
 	qboolean wantsscore;
 	qboolean maxlivescalced;
 	/* Consumed by the next real ClientThink Pmove. Never a playerState flag. */
-	qboolean tceNavFreeClimbRequested;
-	int tceStanceImpulse;               /* Private pending one-step stance input. */
-};
+	qboolean tceNavFreeClimbRequested;        // existing line
+	int tceStanceImpulse;               /* Private pending one-step stance input. */ // existing line
+	int tceKickTime;
+	int tceKickDuration;
+	qboolean tceKickPendingStand;
+	qboolean tceKickTraceFired;
+};                                            // existing line
+
 
 typedef struct
 {
@@ -1393,7 +1402,10 @@ qboolean G_MoverPush(gentity_t *pusher, vec3_t move, vec3_t amove, gentity_t **o
 void Use_BinaryMover(gentity_t *ent, gentity_t *other, gentity_t *activator);
 void G_Activate(gentity_t *ent, gentity_t *activator);
 
-void G_TryDoor(gentity_t *ent, gentity_t *other, gentity_t *activator); //----(SA)	added
+void G_TryDoor(gentity_t *ent, gentity_t *other, gentity_t *activator); //----(SA)	added // existing line
+int G_GetRotatingDoorHintDirection(gentity_t *door, gentity_t *player);
+void G_ExecuteTCEKickTrace(gentity_t *ent);
+
 
 void InitMoverRotate(gentity_t *ent);
 
