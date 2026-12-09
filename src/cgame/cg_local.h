@@ -520,6 +520,7 @@ typedef struct localEntity_s
 	float tceGravity; /* original localEntity +0x6c, kept after SDK layout */
 	int tracerColor;
 	float tracerLength;
+	float tracerWidth;
 	// done.
 
 } localEntity_t;
@@ -1262,6 +1263,8 @@ typedef struct
 
 	qboolean tceWeaponViewValid;
 	vec3_t tceWeaponViewOrigin, tceWeaponViewAngles, tceWeaponViewAxis[3];
+	vec3_t tceViewMuzzleOrigin;
+	qboolean tceViewMuzzleValid;
 	float tceNameTanHalfFov; /* Horizontal FOV before underwater warp. */
 	int tceShowObjectiveDesc;
 	vec3_t tceRadarPositions[2][64];
@@ -1374,6 +1377,8 @@ typedef struct
 //	qhandle_t	selectShader;
 	qhandle_t viewBloodShader;
 	qhandle_t tracerShader;
+	qhandle_t tracerRedShader;
+	qhandle_t tracerGreenShader;
 	qhandle_t crosshairShader[NUM_CROSSHAIRS];
 	qhandle_t lagometerShader;
 	qhandle_t backTileShader;
@@ -2261,6 +2266,9 @@ extern vmCvar_t cg_debugTracers;
 extern vmCvar_t cg_tracerWidth;
 extern vmCvar_t cg_tracerLength;
 extern vmCvar_t cg_tracerSpeed;
+extern vmCvar_t cg_tracerWidth1P;
+extern vmCvar_t cg_tracerLength1P;
+extern vmCvar_t cg_tracerSpeed1P;
 extern vmCvar_t cg_autoswitch;
 extern vmCvar_t cg_ignore;
 extern vmCvar_t cg_fov;
@@ -2689,7 +2697,7 @@ void CG_PredictedFire(centity_t *);
 void CG_CalcEntityVisibility(centity_t *);
 void CG_EliteEffectSound(centity_t *, int);
 int CG_SoundVolume(vec3_t origin, float amount, float range, int linear);
-void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor);
+void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor, float tracerWidth);
 int CG_WeaponTracerColor(int sourceEntityNum);
 void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t start, vec3_t end);
 

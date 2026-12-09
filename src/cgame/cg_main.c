@@ -152,6 +152,9 @@ vmCvar_t cg_debugTracers;
 vmCvar_t cg_tracerWidth;
 vmCvar_t cg_tracerLength;
 vmCvar_t cg_tracerSpeed;
+vmCvar_t cg_tracerWidth1P;
+vmCvar_t cg_tracerLength1P;
+vmCvar_t cg_tracerSpeed1P;
 vmCvar_t cg_autoswitch;
 vmCvar_t cg_ignore;
 vmCvar_t cg_fov;
@@ -436,9 +439,12 @@ cvarTable_t cvarTable[] =
 	{ &cg_footsteps,                "cg_footsteps",                "1",     CVAR_CHEAT                   },
 	{ &cg_tracerChance,             "cg_tracerchance",             "0.4",   CVAR_CHEAT                   },
 	{ &cg_debugTracers,             "cg_debugTracers",              "0",     0                            },
-	{ &cg_tracerWidth,              "cg_tracerwidth",              "0.8",   CVAR_CHEAT                   },
-	{ &cg_tracerSpeed,              "cg_tracerSpeed",              "4500",  CVAR_CHEAT                   },
+	{ &cg_tracerWidth,              "cg_tracerwidth",              "0.9",   CVAR_CHEAT                   },
+	{ &cg_tracerSpeed,              "cg_tracerSpeed",              "9000",  CVAR_CHEAT                   },
 	{ &cg_tracerLength,             "cg_tracerlength",             "160",   CVAR_CHEAT                   },
+	{ &cg_tracerSpeed1P,             "cg_tracerSpeed1P",             "6500",  CVAR_ARCHIVE                 },
+	{ &cg_tracerLength1P,            "cg_tracerLength1P",            "1600",  CVAR_ARCHIVE                 },
+	{ &cg_tracerWidth1P,             "cg_tracerWidth1P",             "1.2",   CVAR_ARCHIVE                 },
 	{ &cg_thirdPersonRange,         "cg_thirdPersonRange",         "80",    CVAR_CHEAT                   }, // JPW NERVE per atvi req
 	{ &cg_thirdPersonAngle,         "cg_thirdPersonAngle",         "0",     CVAR_CHEAT                   },
 	{ &cg_thirdPerson,              "cg_thirdPerson",              "0",     CVAR_CHEAT                   }, // JPW NERVE per atvi req
@@ -1608,6 +1614,16 @@ static void CG_RegisterGraphics(void)
 	cgs.media.oilSlick                 = trap_R_RegisterShader("oilSlick");
 	cgs.media.waterBubbleShader        = trap_R_RegisterShader("waterBubble");
 	cgs.media.tracerShader             = trap_R_RegisterShader("gfx/misc/tracer");
+	cgs.media.tracerRedShader          = trap_R_RegisterShader("gfx/misc/tracer_red");
+	if (!cgs.media.tracerRedShader)
+	{
+		cgs.media.tracerRedShader = cgs.media.tracerShader;
+	}
+	cgs.media.tracerGreenShader        = trap_R_RegisterShader("gfx/misc/tracer_green");
+	if (!cgs.media.tracerGreenShader)
+	{
+		cgs.media.tracerGreenShader = cgs.media.tracerShader;
+	}
 	cgs.media.usableHintShader         = trap_R_RegisterShader("gfx/2d/usableHint");
 	cgs.media.notUsableHintShader      = trap_R_RegisterShader("gfx/2d/notUsableHint");
 	cgs.media.doorHintShader           = trap_R_RegisterShader("gfx/2d/doorHint");

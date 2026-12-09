@@ -289,7 +289,7 @@ void CG_AddMovingTracer(localEntity_t *le)
 	{
 		end[axis] = (float)((long double)direction[axis] * length + start[axis]);
 	}
-	CG_DrawTracer(start, end, le->tracerColor);
+	CG_DrawTracer(start, end, le->tracerColor, le->tracerWidth);
 #else
 	vec3_t start, end, direction;
 	float  length;
@@ -300,7 +300,7 @@ void CG_AddMovingTracer(localEntity_t *le)
 	/* Original x87 rounds only after the multiply and add (30045ab6..af2). */
 	for (axis = 0; axis < 3; axis++)
 		end[axis] = (float)((double)length * direction[axis] + start[axis]);
-	CG_DrawTracer(start, end, le->tracerColor);
+	CG_DrawTracer(start, end, le->tracerColor, le->tracerWidth);
 #endif
 }
 

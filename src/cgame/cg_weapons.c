@@ -2850,6 +2850,14 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		    ? &tceBrassParent : &gun, "tag_flash");
 	}
 
+	if (ps && isPlayer && cg.snap &&
+	    cent->currentState.clientNum == cg.snap->ps.clientNum &&
+	    !cg.renderingThirdPerson)
+	{
+		VectorCopy(flash.origin, cg.tceViewMuzzleOrigin);
+		cg.tceViewMuzzleValid = qtrue;
+	}
+
 	// store this position for other cgame elements to access
 	cent->pe.gunRefEnt      = gun;
 	cent->pe.gunRefEntFrame = cg.clientFrame;
@@ -3238,6 +3246,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 	vec3_t       angles;
 	vec3_t       gunoff;
 	weaponInfo_t *weapon;
+	cg.tceViewMuzzleValid = qfalse;
 	/* Portal capture is a native adapter cache; clear before every view pass. */
 	cg.tcePortalScopeEntity.hModel = 0;
 
@@ -6494,10 +6503,11 @@ BULLETS
 CG_SpawnTracer
 ===============
 */
-static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracerColor)
+static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracerColor,
+                           float tracerSpeed, float tracerLength, float tracerWidth)
 {
 	localEntity_t *le;
-	float         dist, tracerLength, travelTime;
+	float         dist, travelTime;
 	vec3_t        dir;
 	vec3_t        start, end;
 
@@ -6513,11 +6523,10 @@ static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracer
 
 	VectorSubtract(end, start, dir);
 	dist = VectorNormalize(dir);
-	if (!(dist > 0) || !(cg_tracerSpeed.value > 0))
+	if (!(dist > 0) || !(tracerSpeed > 0))
 	{
 		return;
 	}
-	tracerLength = cg_tracerLength.value;
 	if (!(tracerLength > 0))
 	{
 		tracerLength = 1.0f;
@@ -6534,15 +6543,16 @@ static void CG_SpawnTracer(int sourceEnt, vec3_t pstart, vec3_t pend, int tracer
 	le            = CG_AllocLocalEntity();
 	le->leType    = LE_MOVING_TRACER;
 	le->startTime = cg.time - (cg.frametime ? (rand() % cg.frametime) / 2 : 0);
-	travelTime    = 1000.0f * dist / cg_tracerSpeed.value;
+	travelTime    = 1000.0f * dist / tracerSpeed;
 	le->endTime   = le->startTime + (travelTime < 1.0f ? 1 : (int)travelTime);
 	le->tracerColor = tracerColor;
 	le->tracerLength = tracerLength;
+	le->tracerWidth = tracerWidth;
 
 	le->pos.trType = TR_LINEAR;
 	le->pos.trTime = le->startTime;
 	VectorCopy(start, le->pos.trBase);
-	VectorScale(dir, cg_tracerSpeed.value, le->pos.trDelta);
+	VectorScale(dir, tracerSpeed, le->pos.trDelta);
 }
 
 int CG_WeaponTracerColor(int sourceEntityNum)
@@ -6586,6 +6596,8 @@ void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
 	int tracerColor;
 	vec3_t start;
 	orientation_t orientation;
+	float tracerSpeed, tracerLength, tracerWidth;
+	qboolean firstPerson;
 
 	tracerColor = CG_WeaponTracerColor(sourceEntityNum);
 	if (!tracerColor)
@@ -6593,19 +6605,40 @@ void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
 		return;
 	}
 	VectorCopy(suppliedStart, start);
+	firstPerson = cg.snap && sourceEntityNum == cg.snap->ps.clientNum &&
+	              !cg.renderingThirdPerson;
+	if (firstPerson)
+	{
+		tracerSpeed = cg_tracerSpeed1P.value;
+		tracerLength = cg_tracerLength1P.value;
+		tracerWidth = cg_tracerWidth1P.value;
+	}
+	else
+	{
+		tracerSpeed = cg_tracerSpeed.value;
+		tracerLength = cg_tracerLength.value;
+		tracerWidth = cg_tracerWidth.value;
+	}
 	if (sourceEntityNum >= 0 && sourceEntityNum < cgs.maxclients)
 	{
-		if (cg.snap && sourceEntityNum == cg.snap->ps.clientNum &&
-		    !cg.renderingThirdPerson)
+		if (firstPerson)
 		{
-			(void)CG_CalcMuzzlePoint(sourceEntityNum, start);
+			if (cg.tceViewMuzzleValid)
+			{
+				VectorCopy(cg.tceViewMuzzleOrigin, start);
+			}
+			else
+			{
+				(void)CG_CalcMuzzlePoint(sourceEntityNum, start);
+			}
 		}
 		else if (CG_GetWeaponTag(sourceEntityNum, "tag_flash", &orientation))
 		{
 			VectorCopy(orientation.origin, start);
 		}
 	}
-	CG_SpawnTracer(sourceEntityNum, start, end, tracerColor);
+	CG_SpawnTracer(sourceEntityNum, start, end, tracerColor, tracerSpeed,
+	               tracerLength, tracerWidth);
 }
 
 /*
@@ -6613,16 +6646,17 @@ void CG_SpawnWeaponTracer(int sourceEntityNum, vec3_t suppliedStart, vec3_t end)
 CG_DrawTracer
 ===============
 */
-void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor)
+void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor, float tracerWidth)
 {
 	vec3_t     forward, right;
 	polyVert_t verts[4];
 	vec3_t     line;
+	qhandle_t  tracerShader;
 	static const byte tracerColors[3][4] =
 	{
 		{ 255, 255, 255, 255 },
-		{ 255, 65, 45, 255 },
-		{ 65, 255, 95, 255 }
+		{ 255, 18, 8, 255 },
+		{ 18, 255, 45, 255 }
 	};
 	const byte *color;
 	int i, component;
@@ -6632,6 +6666,19 @@ void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor)
 		tracerColor = 0;
 	}
 	color = tracerColors[tracerColor];
+	tracerShader = cgs.media.tracerShader;
+	if (tracerColor == 1)
+	{
+		tracerShader = cgs.media.tracerRedShader;
+	}
+	else if (tracerColor == 2)
+	{
+		tracerShader = cgs.media.tracerGreenShader;
+	}
+	if (tracerWidth <= 0.0f)
+	{
+		tracerWidth = cg_tracerWidth.value;
+	}
 
 	VectorSubtract(finish, start, forward);
 
@@ -6642,16 +6689,16 @@ void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor)
 	VectorMA(right, -line[0], cg.refdef_current->viewaxis[2], right);
 	VectorNormalize(right);
 
-	VectorMA(finish, cg_tracerWidth.value, right, verts[0].xyz);
+	VectorMA(finish, tracerWidth, right, verts[0].xyz);
 	verts[0].st[0] = 1;
 	verts[0].st[1] = 1;
-	VectorMA(finish, -cg_tracerWidth.value, right, verts[1].xyz);
+	VectorMA(finish, -tracerWidth, right, verts[1].xyz);
 	verts[1].st[0] = 1;
 	verts[1].st[1] = 0;
-	VectorMA(start, -cg_tracerWidth.value, right, verts[2].xyz);
+	VectorMA(start, -tracerWidth, right, verts[2].xyz);
 	verts[2].st[0] = 0;
 	verts[2].st[1] = 0;
-	VectorMA(start, cg_tracerWidth.value, right, verts[3].xyz);
+	VectorMA(start, tracerWidth, right, verts[3].xyz);
 	verts[3].st[0] = 0;
 	verts[3].st[1] = 1;
 	for (i = 0; i < 4; ++i)
@@ -6662,7 +6709,7 @@ void CG_DrawTracer(vec3_t start, vec3_t finish, int tracerColor)
 		}
 	}
 
-	trap_R_AddPolyToScene(cgs.media.tracerShader, 4, verts);
+	trap_R_AddPolyToScene(tracerShader, 4, verts);
 }
 
 /*
@@ -6696,7 +6743,7 @@ void CG_Tracer(vec3_t source, vec3_t dest, int sparks)
 		start[component] = (float)((long double)forward[component] * begin + source[component]);
 		finish[component] = (float)((long double)forward[component] * end + source[component]);
 	}
-	CG_DrawTracer(start, finish, 0);
+	CG_DrawTracer(start, finish, 0, 0.0f);
 	for (component = 0; component < 3; ++component)
 	{
 		midpoint[component] = (float)(((long double)start[component] + finish[component]) * 0.5f);
@@ -6726,7 +6773,7 @@ void CG_Tracer(vec3_t source, vec3_t dest, int sparks)
 	VectorMA(source, begin, forward, start);
 	VectorMA(source, end, forward, finish);
 
-	CG_DrawTracer(start, finish, 0);
+	CG_DrawTracer(start, finish, 0, 0.0f);
 
 	midpoint[0] = (start[0] + finish[0]) * 0.5;
 	midpoint[1] = (start[1] + finish[1]) * 0.5;
