@@ -444,7 +444,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_tracerWidth,              "cg_tracerwidth",              "0.9",   CVAR_CHEAT                   },
 	{ &cg_tracerSpeed,              "cg_tracerSpeed",              "9000",  CVAR_CHEAT                   },
 	{ &cg_tracerLength,             "cg_tracerlength",             "160",   CVAR_CHEAT                   },
-	{ &cg_tracerSpeed1P,             "cg_tracerSpeed1P",             "8200",  CVAR_ARCHIVE                 },
+	{ &cg_tracerSpeed1P,             "cg_tracerSpeed1P",             "7500",  CVAR_ARCHIVE                 },
 	{ &cg_tracerLength1P,            "cg_tracerLength1P",            "1600",  CVAR_ARCHIVE                 },
 	{ &cg_tracerWidth1P,             "cg_tracerWidth1P",             "1.2",   CVAR_ARCHIVE                 },
 	{ &cg_thirdPersonRange,         "cg_thirdPersonRange",         "80",    CVAR_CHEAT                   }, // JPW NERVE per atvi req

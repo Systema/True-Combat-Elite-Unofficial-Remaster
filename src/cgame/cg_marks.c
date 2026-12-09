@@ -688,10 +688,36 @@ void CG_FlashlightSpot(qhandle_t shader, const vec3_t origin, const vec3_t norma
 	{
 		return;
 	}
-	color[0] = (byte)(int)(brightness * 224.0f);
-	color[1] = (byte)(int)(brightness * 236.0f);
+	color[0] = (byte)(int)(brightness * 250.0f);
+	color[1] = (byte)(int)(brightness * 252.0f);
 	color[2] = (byte)(int)(brightness * 255.0f);
 	color[3] = (byte)(int)(brightness * 192.0f);
+	if (count == 0)
+	{
+		VectorMA(origin, 1.5f, axis[0], center);
+		VectorMA(center, -radius, axis[1], verts[0].xyz);
+		VectorMA(verts[0].xyz, -radius, axis[2], verts[0].xyz);
+		verts[0].st[0] = 0.0f;
+		verts[0].st[1] = 0.0f;
+		memcpy(verts[0].modulate, color, sizeof(color));
+		VectorMA(center, radius, axis[1], verts[1].xyz);
+		VectorMA(verts[1].xyz, -radius, axis[2], verts[1].xyz);
+		verts[1].st[0] = 1.0f;
+		verts[1].st[1] = 0.0f;
+		memcpy(verts[1].modulate, color, sizeof(color));
+		VectorMA(center, radius, axis[1], verts[2].xyz);
+		VectorMA(verts[2].xyz, radius, axis[2], verts[2].xyz);
+		verts[2].st[0] = 1.0f;
+		verts[2].st[1] = 1.0f;
+		memcpy(verts[2].modulate, color, sizeof(color));
+		VectorMA(center, -radius, axis[1], verts[3].xyz);
+		VectorMA(verts[3].xyz, radius, axis[2], verts[3].xyz);
+		verts[3].st[0] = 0.0f;
+		verts[3].st[1] = 1.0f;
+		memcpy(verts[3].modulate, color, sizeof(color));
+		trap_R_AddPolyToScene(shader, 4, verts);
+		return;
+	}
 	for (i = 0; i < count; ++i)
 	{
 		markFragment_t *fragment = &fragments[i];

@@ -1876,7 +1876,7 @@ static void CG_FlashlightQuad(qhandle_t shader, const vec3_t origin,
 static void CG_FlashlightCone(qhandle_t shader, const vec3_t origin,
                               const vec3_t direction, const vec3_t endpoint,
                               float length,
-                              float brightness)
+                              float brightness, qboolean firstPersonView)
 {
 	enum { CONE_SIDES = 12 };
 	polyVert_t verts[3];
@@ -1894,11 +1894,11 @@ static void CG_FlashlightCone(qhandle_t shader, const vec3_t origin,
 	}
 	PerpendicularVector(right, direction);
 	CrossProduct(direction, right, up);
-	radius = length * 0.075f;
-	color[0] = 255;
-	color[1] = 255;
-	color[2] = 255;
-	color[3] = (byte)(int)(brightness * 56.0f);
+	radius = length * 0.105f;
+	color[0] = (byte)(int)(brightness * (firstPersonView ? 150.0f : 190.0f));
+	color[1] = color[0];
+	color[2] = color[0];
+	color[3] = 255;
 	for (i = 0; i < CONE_SIDES; ++i)
 	{
 		a0 = (float)i * 6.28318530718f / (float)CONE_SIDES;
@@ -1923,7 +1923,7 @@ static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
 	static int dlightCount;
 	trace_t rayTrace, viewTrace;
 	vec3_t direction, rayEnd, rayDelta, toView, viewOrigin, lightOrigin, dlightOrigin;
-	float distance, incidence, distanceFade, coneBrightness, viewDistance;
+	float distance, incidence, distanceFade, coneBrightness, viewDistance, lightIntensity;
 	float viewDot, range, flareBrightness, flareRadius;
 	byte color[4];
 	int i;
@@ -1934,7 +1934,7 @@ static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
 	{
 		return;
 	}
-	VectorMA(lightOrigin, 900.0f, direction, rayEnd);
+	VectorMA(lightOrigin, 1500.0f, direction, rayEnd);
 	CG_Trace(&rayTrace, lightOrigin, NULL, NULL, rayEnd,
 	         cent->currentState.number, MASK_SOLID);
 	if (rayTrace.startsolid || rayTrace.allsolid)
@@ -1948,9 +1948,9 @@ static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
 	{
 		distance = 0.0f;
 	}
-	if (distance > 900.0f)
+	if (distance > 1500.0f)
 	{
-		distance = 900.0f;
+		distance = 1500.0f;
 	}
 	VectorSubtract(cg.refdef_current->vieworg, lightOrigin, toView);
 	viewDistance = VectorNormalize(toView);
@@ -1962,38 +1962,45 @@ static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
 	{
 		viewDot = 0.0f;
 	}
-	distanceFade = 1.0f - distance / 1200.0f;
+	distanceFade = 1.0f - distance / 1500.0f;
 	if (distanceFade < 0.0f)
 	{
 		distanceFade = 0.0f;
 	}
-	coneBrightness = distanceFade;
-	if (viewDot > 0.65f)
+	if (localFirstPerson)
 	{
-		coneBrightness *= 1.0f - (viewDot - 0.65f) / 0.35f;
+		coneBrightness = 0.55f + 0.30f * distanceFade;
 	}
-	if (coneBrightness < 0.0f)
+	else
 	{
-		coneBrightness = 0.0f;
+		coneBrightness = distanceFade;
+		if (viewDot > 0.65f)
+		{
+			coneBrightness *= 1.0f - (viewDot - 0.65f) / 0.35f;
+		}
+		if (coneBrightness < 0.0f)
+		{
+			coneBrightness = 0.0f;
+		}
 	}
 	CG_FlashlightCone(firstPersonView ? cgs.media.flashlightConeShader :
 	                  cgs.media.flashlightWorldConeShader,
-	                  lightOrigin, direction, rayEnd, distance, coneBrightness);
+	                  lightOrigin, direction, rayEnd, distance, coneBrightness,
+	                  firstPersonView);
 	if (rayTrace.fraction < 1.0f && !(rayTrace.surfaceFlags & SURF_SKY))
 	{
 		incidence = -DotProduct(direction, rayTrace.plane.normal);
-		if (incidence < 0.0f)
+		if (incidence < 0.35f)
 		{
-			incidence = 0.0f;
+			incidence = 0.35f;
 		}
 		if (incidence > 1.0f)
 		{
 			incidence = 1.0f;
 		}
-		incidence *= incidence;
 		CG_FlashlightSpot(cgs.media.flashlightWallShader, rayTrace.endpos,
-		                  rayTrace.plane.normal, 18.0f + distance * 0.14f,
-		                  incidence * (1.0f - distance / 1200.0f));
+		                  rayTrace.plane.normal, 24.0f + distance * 0.15f,
+		                  incidence * (1.0f - distance / 1800.0f));
 		if (dlightFrame != cg.clientFrame)
 		{
 			dlightFrame = cg.clientFrame;
@@ -2001,9 +2008,20 @@ static void CG_AddWeaponFlashlight(const refEntity_t *source, centity_t *cent,
 		}
 		if (dlightCount < 6)
 		{
-			VectorMA(rayTrace.endpos, 8.0f, rayTrace.plane.normal, dlightOrigin);
-			trap_R_AddLightToScene(dlightOrigin, 96.0f + distance * 0.08f,
-			                       incidence * 0.18f, 0.78f, 0.88f, 1.0f, 0, 0);
+			VectorMA(rayTrace.endpos, 16.0f, rayTrace.plane.normal, dlightOrigin);
+			lightIntensity = 1.0f - 0.45f * distance / 1500.0f;
+			if (lightIntensity < 0.55f)
+			{
+				lightIntensity = 0.55f;
+			}
+			trap_R_AddLightToScene(dlightOrigin, 280.0f + distance * 0.14f,
+			                       lightIntensity, 0.92f, 0.96f, 1.0f, 0, 0);
+			if (distance > 180.0f)
+			{
+				VectorMA(lightOrigin, distance * 0.5f, direction, dlightOrigin);
+				trap_R_AddLightToScene(dlightOrigin, 200.0f, 0.55f,
+				                       0.92f, 0.96f, 1.0f, 0, 0);
+			}
 			++dlightCount;
 		}
 	}
@@ -2927,6 +2945,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 							flashlightBarrelFlashValid = qtrue;
 						}
 						if (muzzlePartDrawn && ps && isPlayer && !cg.renderingThirdPerson &&
+						    !cg.tcePortalScopeRendering &&
 						    !muzzleBarrelValid && trap_R_LerpTag(&muzzleTag, &barrel, "tag_flash", 0) >= 0)
 						{
 							muzzleBarrel = barrel;
@@ -3168,7 +3187,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 
 	if (ps && isPlayer && cg.snap &&
 	    cent->currentState.clientNum == cg.snap->ps.clientNum &&
-	    !cg.renderingThirdPerson)
+	    !cg.renderingThirdPerson && !cg.tcePortalScopeRendering)
 	{
 		if (muzzleBarrelValid && (!BG_IsAkimboWeapon(weaponNum) || cent->akimboFire))
 		{
