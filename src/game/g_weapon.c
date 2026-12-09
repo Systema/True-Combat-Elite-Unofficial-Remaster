@@ -5542,7 +5542,7 @@ void G_ExecuteTCEKickTrace(gentity_t *ent)
 	/* 5. Other Players (Light Bash Damage + MOD_KICKED Killfeed) */
 	if (tr.entityNum < MAX_CLIENTS && hitEnt->client && hitEnt->health > 0)
 	{
-		G_Damage(hitEnt, ent, ent, forward, tr.endpos, 18, DAMAGE_NO_ARMOR, MOD_KICKED);
+		G_Damage(hitEnt, ent, ent, forward, tr.endpos, 18, 0, MOD_KICKED);
 		VectorMA(hitEnt->client->ps.velocity, 180.0f, forward, hitEnt->client->ps.velocity);
 		hitEnt->client->ps.velocity[2] += 90.0f;
 		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_FLESH);
