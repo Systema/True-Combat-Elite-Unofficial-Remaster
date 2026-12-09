@@ -5471,19 +5471,25 @@ void G_ExecuteTCEKickTrace(gentity_t *ent)
 		return;
 	}
 
-	/* 2. Kick Any Live/Thrown Grenade */
-	if (hitEnt->s.eType == ET_MISSILE && (TCE_IS_HAND_GRENADE(hitEnt->s.weapon) || hitEnt->s.weapon == 30))
-	{
-		vec3_t kickVel;
-		BG_EvaluateTrajectory(&hitEnt->s.pos, level.time, hitEnt->s.pos.trBase, qfalse, hitEnt->s.effect2Time);
-		VectorScale(forward, 520.0f, kickVel);
-		kickVel[2] = 190.0f;
-		VectorCopy(kickVel, hitEnt->s.pos.trDelta);
-		hitEnt->s.pos.trType = TR_GRAVITY;
-		hitEnt->s.pos.trTime = level.time;
-		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_METAL);
-		return;
-	}
+	/* 2. Kick Any Live/Thrown Grenade */                                             // line 5474 (keep)
+	if (hitEnt->s.eType == ET_MISSILE &&                                              // replaces line 5475
+	    (hitEnt->s.weapon == 30 ||
+	     hitEnt->methodOfDeath == MOD_GRENADE_SPLASH ||
+	     hitEnt->methodOfDeath == MOD_M67_FRAG ||
+	     hitEnt->methodOfDeath == MOD_FLASHBANG ||
+	     hitEnt->methodOfDeath == MOD_SMOKE_GRENADE ||
+	     hitEnt->methodOfDeath == MOD_MOLOTOV_FIRE))
+	{                                                                                 // line 5476 (keep)
+		vec3_t kickVel;                                                               // line 5477 (keep)
+		BG_EvaluateTrajectory(&hitEnt->s.pos, level.time, hitEnt->s.pos.trBase, qfalse, hitEnt->s.effect2Time); // line 5478 (keep)
+		VectorScale(forward, 520.0f, kickVel);                                        // line 5479 (keep)
+		kickVel[2] = 190.0f;                                                          // line 5480 (keep)
+		VectorCopy(kickVel, hitEnt->s.pos.trDelta);                                   // line 5481 (keep)
+		hitEnt->s.pos.trType = TR_GRAVITY;                                            // line 5482 (keep)
+		hitEnt->s.pos.trTime = level.time;                                            // line 5483 (keep)
+		G_AddEvent(ent, EV_TCE_KICK_CONTACT, KICK_MAT_METAL);                         // line 5484 (keep)
+		return;                                                                       // line 5485 (keep)
+	}               
 
 	/* 3. Kick Dropped Weapons */
 	if (hitEnt->s.eType == ET_ITEM && hitEnt->item && hitEnt->item->giType == IT_WEAPON)
