@@ -1469,11 +1469,37 @@ static void CG_RegisterSounds(void)
 
 
 
-	if (cg_buildScript.integer)
+	if (cg_buildScript.integer)   // line 1472
+	{                             // line 1473
+		CG_PrecacheFXSounds();    // line 1474
+	}                             // line 1475
+
 	{
-		CG_PrecacheFXSounds();
+		int i, d, m;
+		const char *doorTypes[DOOR_MAT_MAX] = { "wood", "metal", "glass" };
+		const char *matTypes[KICK_MAT_MAX]  = { "default", "wood", "metal", "stone", "glass", "grass", "flesh" };
+
+		for (d = 0; d < DOOR_MAT_MAX; d++)
+		{
+			for (i = 0; i < 4; i++)
+			{
+				cgs.media.tceDoorKick[d][i] = trap_S_RegisterSound(va("sound/player/kick/door_%s_%d.wav", doorTypes[d], i + 1), qfalse);
+			}
+			for (i = 0; i < 2; i++)
+			{
+				cgs.media.tceDoorKickOpen[d][i] = trap_S_RegisterSound(va("sound/player/kick/door_%s_open_%d.wav", doorTypes[d], i + 1), qfalse);
+			}
+		}
+		for (m = 0; m < KICK_MAT_MAX; m++)
+		{
+			for (i = 0; i < 4; i++)
+			{
+				cgs.media.tceKickMaterial[m][i] = trap_S_RegisterSound(va("sound/player/kick/mat_%s_%d.wav", matTypes[m], i + 1), qfalse);
+			}
+		}
 	}
-}
+}                                 
+
 
 
 //===================================================================================
@@ -1637,6 +1663,10 @@ static void CG_RegisterGraphics(void)
 	cgs.media.notUsableHintShader      = trap_R_RegisterShader("gfx/2d/notUsableHint");
 	cgs.media.doorHintShader           = trap_R_RegisterShader("gfx/2d/doorHint");
 	cgs.media.doorRotateHintShader     = trap_R_RegisterShader("gfx/2d/doorRotateHint");
+	cgs.media.doorPushLeftHint  = trap_R_RegisterShaderNoMip("gfx/2d/doorPushLeftHint");
+	cgs.media.doorPushRightHint = trap_R_RegisterShaderNoMip("gfx/2d/doorPushRightHint");
+	cgs.media.doorPullLeftHint  = trap_R_RegisterShaderNoMip("gfx/2d/doorPullLeftHint");
+	cgs.media.doorPullRightHint = trap_R_RegisterShaderNoMip("gfx/2d/doorPullRightHint");
 	cgs.media.tceM76ReticleShader      = trap_R_RegisterShader("gfx/misc/m76_reticle");
 	cgs.media.tcePortalScopeShader     = trap_R_RegisterShader("gfx/misc/portalscope");
 	cgs.media.tceDoNotShootShader      = trap_R_RegisterShader("sprites/donotshoot.tga");
