@@ -88,6 +88,7 @@ void TCE_CG_RegisterWeapon(int weaponNum, int force)
 		CG_Printf("^1WARNING: client failed to register specs for weapon %i from %s.specs\n", weaponNum, base);
 	}
 	weaponDef[weaponNum].startClips = gearDef.startClips[weaponNum];
+	BG_TCEWeaponDefViewReset();
 	if (!BG_InitializeWeaponDef(&weaponDef[weaponNum]))
 	{
 		CG_Printf("^1WARNING: client failed to initialize weapon %i according to weapons/%s.specs\n", weaponNum, name);

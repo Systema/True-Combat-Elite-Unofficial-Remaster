@@ -6,6 +6,7 @@
  * Do not substitute the ET weapon_t enum: TC:E reuses and extends its IDs.
  */
 #include <stddef.h>
+#include <stdint.h>
 #include "q_shared.h"
 #include "tce_weapon_ids.h"
 #define TCE_MAX_WEAPONS TCE_WEAPON_CAPACITY
@@ -88,6 +89,13 @@ typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x3808 ? 1 : -1];
 extern tce_weaponDef_t weaponDef[TCE_MAX_WEAPONS];
 extern tce_weaponDef_t altWeaponDef[TCE_MAX_WEAPONS];
 extern tce_gearDef_t   gearDef;
+
+/* Alternate-form (WeaponSwitchFile) profile selection. */
+extern const uint64_t *tce_bgSwitchMask;
+int BG_TCEWeaponAlternate(uint64_t mask, int weapon);
+tce_weaponDef_t *BG_TCEWeaponDefs(void);
+tce_weaponDef_t *BG_TCEWeaponDefsRaw(void);
+void BG_TCEWeaponDefViewReset(void);
 
 /* Windows gametypeDef stride16: the third field is not named speculatively. */
 typedef struct { int maxClients, field04, unknown08, field0c; } tce_gametypeDef_t;

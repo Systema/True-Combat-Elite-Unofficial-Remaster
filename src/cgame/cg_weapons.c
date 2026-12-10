@@ -1150,6 +1150,18 @@ CG_RegisterWeapon
  * renderer's portal scopes, tactical parts and sleeve override remain separate. */
 static weaponInfo_t tce_cg_altWeaponProjection[TCE_MAX_WEAPONS];
 
+static qboolean CG_TCEFirstPersonAlternate(int weapon)
+{
+	return (unsigned)weapon < TCE_MAX_WEAPONS &&
+	       BG_TCEWeaponAlternate(cg.tceSwitchPredictedMask, weapon) &&
+	       tce_cg_altWeapons[weapon].registered && tce_cg_altWeaponProjection[weapon].registered;
+}
+
+static tce_weaponInfo_t *CG_TCEFirstPersonMedia(int weapon)
+{
+	return CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altWeapons[weapon] : &tce_cg_weapons[weapon];
+}
+
 void CG_RegisterWeapon(int weaponNum, qboolean force)
 {
 	weaponInfo_t *w;
@@ -1230,7 +1242,7 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
     amount = cg.pmext.tceWeaponWallAmount;
     if (amount < 0.f) amount = 0.f;
     if (amount > 1.f) amount = 1.f;
-    media = weapon >= 0 && weapon < TCE_MAX_WEAPONS ? &tce_cg_weapons[weapon] : NULL;
+	media = weapon >= 0 && weapon < TCE_MAX_WEAPONS ? CG_TCEFirstPersonMedia(weapon) : NULL;
     prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
     crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
     duckTier = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) != 0;
@@ -1294,8 +1306,8 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
         }
         else if (crouchDuck)
         {
-            stancePose = weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
-                         &tce_cg_crouchDuckCollisionPose[weapon] : NULL;
+			stancePose = CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altCrouchDuckCollisionPose[weapon] :
+						 &tce_cg_crouchDuckCollisionPose[weapon];
             rotationOffset = &media->crouchRotationCollisionOffset;
             rotationOffsetAngle = &media->crouchRotationCollisionOffsetAngle;
             reloadOffset = &media->crouchCollisionReloadOffset;
@@ -1318,8 +1330,8 @@ static void CG_WeaponWallAvoidance(vec3_t origin, vec3_t angles, int weapon)
         }
         else if (standDuck)
         {
-            stancePose = weapon >= 0 && weapon < TCE_MAX_WEAPONS ?
-                         &tce_cg_standDuckCollisionPose[weapon] : NULL;
+			stancePose = CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altStandDuckCollisionPose[weapon] :
+						 &tce_cg_standDuckCollisionPose[weapon];
             rotationOffset = &media->standRotationCollisionOffset;
             rotationOffsetAngle = &media->standRotationCollisionOffsetAngle;
             reloadOffset = &media->standCollisionReloadOffset;
@@ -1437,7 +1449,7 @@ static float CG_TCEWeaponWallViewScale(int weapon)
 	{
 		return 1.f;
 	}
-	media = &tce_cg_weapons[weapon];
+	media = CG_TCEFirstPersonMedia(weapon);
 	prone = (cg.predictedPlayerState.eFlags & EF_PRONE) != 0;
 	crouched = !prone && (cg.predictedPlayerState.pm_flags & PMF_DUCKED) != 0;
 	duckTier = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) != 0;
@@ -1449,7 +1461,7 @@ static float CG_TCEWeaponWallViewScale(int weapon)
 	}
 	else if (crouched && duckTier)
 	{
-		stancePose = &tce_cg_crouchDuckCollisionPose[weapon];
+		stancePose = CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altCrouchDuckCollisionPose[weapon] : &tce_cg_crouchDuckCollisionPose[weapon];
 		scale = stancePose->hasCollisionScale ? stancePose->collisionScale : 1.f;
 		hasReloadPose = media->hasCrouchCollisionReloadOffset ||
 		                media->hasCrouchCollisionReloadOffsetAngle;
@@ -1462,7 +1474,7 @@ static float CG_TCEWeaponWallViewScale(int weapon)
 	}
 	else if (duckTier)
 	{
-		stancePose = &tce_cg_standDuckCollisionPose[weapon];
+		stancePose = CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altStandDuckCollisionPose[weapon] : &tce_cg_standDuckCollisionPose[weapon];
 		scale = stancePose->hasCollisionScale ? stancePose->collisionScale : 1.f;
 		hasReloadPose = media->hasStandCollisionReloadOffset ||
 		                media->hasStandCollisionReloadOffsetAngle;
@@ -1526,7 +1538,7 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
 			s.viewAngles[YAW] += freeaimYaw;
 			AnglesToAxis(s.viewAngles, s.viewAxis);
 		}
-		VectorCopy(tce_cg_weapons[weapon].gunViewAngles, s.gunViewAngles);
+		VectorCopy(CG_TCEFirstPersonMedia(weapon)->gunViewAngles, s.gunViewAngles);
 		s.proneMovingTime                                 = cg.proneMovingTime;
 		s.flags_3407dfb0                                  = ps->stats[STAT_TCE_WEAPON_FLAGS];
 		s.stanceTime                                      = cg.tceStanceTime; s.pmFlags = ps->pm_flags;
@@ -1679,7 +1691,7 @@ static void CG_CalculateWeaponPosition(vec3_t origin, vec3_t angles)
 	}
 	if (tc && weapon > 0 && weapon < 64)
 	{
-		VectorAdd(angles, tce_cg_weapons[weapon].gunViewAngles, angles);
+		VectorAdd(angles, CG_TCEFirstPersonMedia(weapon)->gunViewAngles, angles);
 	}
 
 #if 0
@@ -2103,7 +2115,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	isPlayer = (qboolean)(cent->currentState.clientNum == cg.snap->ps.clientNum);
 
 	weaponNum = cent->currentState.weapon;
-	alternate = (cent->currentState.effect1Time & TCE_ES_ALT_WEAPON_FORM) &&
+	alternate = (ps ? CG_TCEFirstPersonAlternate(weaponNum) :
+	             (cent->currentState.effect1Time & TCE_ES_ALT_WEAPON_FORM) != 0) &&
 	            tce_cg_altWeapons[weaponNum].registered &&
 	            tce_cg_altWeaponProjection[weaponNum].registered;
 	tceMedia = alternate ? &tce_cg_altWeapons[weaponNum] : &tce_cg_weapons[weaponNum];
@@ -2497,7 +2510,18 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 					blend = cg.tceDuckOffsetFrom +
 						(cg.tceDuckOffsetTo - cg.tceDuckOffsetFrom) * fraction;
 				}
-				TCE_CG_GetGunViewOffsetDuck(weaponNum, media->gunViewOffset, duckOffset);
+				if (alternate && tce_cg_hasAltGunViewOffsetDuck[weaponNum])
+				{
+					VectorCopy(tce_cg_altGunViewOffsetDuck[weaponNum], duckOffset);
+				}
+				else if (alternate)
+				{
+					VectorCopy(media->gunViewOffset, duckOffset);
+				}
+				else
+				{
+					TCE_CG_GetGunViewOffsetDuck(weaponNum, media->gunViewOffset, duckOffset);
+				}
 				for (axis = 0; axis < 3; ++axis)
 				{
 					state.gunViewOffset[axis] = media->gunViewOffset[axis] +
@@ -3826,7 +3850,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 
 	if (ps->weapon > WP_NONE)
 	{
-		weapon = &cg_weapons[ps->weapon];
+		weapon = CG_TCEFirstPersonAlternate(ps->weapon) ? &tce_cg_altWeaponProjection[ps->weapon] : &cg_weapons[ps->weapon];
 
 		memset(&hand, 0, sizeof(hand));
 
@@ -3922,7 +3946,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 
 		if (!BG_CheckUTWeapon(ps->weapon))
 		{
-			tce_weaponInfo_t *media  = &tce_cg_weapons[ps->weapon];
+			tce_weaponInfo_t *media  = CG_TCEFirstPersonMedia(ps->weapon);
 #if defined(__linux__)
 			float shorten = TCE_FloatIsZeroOrNaN(media->foreShorten) ? 1.f : media->foreShorten;
 #else

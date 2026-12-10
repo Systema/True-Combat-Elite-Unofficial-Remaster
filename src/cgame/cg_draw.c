@@ -4,6 +4,7 @@
 #include "tce_centerprint.h"
 #include "tce_hud_messages.h"
 #include "../game/tce_bg.h"
+#define weaponDef (BG_TCEWeaponDefs())
 // cg_draw.c -- draw all of the graphical elements during
 // active (after loading) gameplay
 

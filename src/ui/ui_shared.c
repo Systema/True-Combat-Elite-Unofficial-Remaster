@@ -6270,7 +6270,7 @@ static bind_t g_bindings[] =
 	/* TC controls menu exposes these commands instead of ET map expansion.
 	 * Windows binding order40037a08: objective59, firemode60. */
 	{ "toggleobjectivedesc", K_F5,            -1,  K_F5,            -1,  -1, -1 },
-	{ "+firemode",           'g',             -1,  '#',             -1,  -1, -1 },
+	{ "+firemode",           -1,              -1,  '#',             -1,  -1, -1 },
 	/* New action has no default key; initialize every slot explicitly. */
 	{ "+freelook",           -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "+wstats",             -1,              -1,  -1,              -1,  -1, -1, -1 },
@@ -6278,6 +6278,7 @@ static bind_t g_bindings[] =
 	{ "+mapexpand",          -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "dropobj",             -1,              -1,  -1,              -1,  -1, -1, -1 },
 	{ "+kick",               'b',             -1,  'b',             -1,  -1, -1 },
+	{ "weaponswitch",        'g',             -1,  'g',             -1,  -1, -1 },
 
 /*	{"+scores", 		-1,				-1, -1, -1},
 	{"+speed",			K_SHIFT,		-1, -1, -1},

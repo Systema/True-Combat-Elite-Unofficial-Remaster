@@ -569,12 +569,15 @@ typedef struct
 	float tceWeaponWallProneYaw; /* Private prediction history, never an engine ABI field. */
 	float tceWeaponWallProneAnchorYaw;
 	int tceWeaponWallProneSide, tceWeaponWallProneTurning;
+	int tceWeaponSwitchPending; /* 1: form toggle, 2: weapon change; sounds suppressed. */
+	int tceWeaponSwitchFrom, tceWeaponSwitchGuardEnd; /* Ignore stale cmd.weapon until selection catches up. */
 } pmoveExt_t;   // data used both in client and server - store it here
                 // instead of playerstate to prevent different engine versions of playerstate between XP and MP
 
 #define TCE_FREELOOK_PITCH 14
 #define TCE_FREELOOK_YAW 15
 #define TCE_FREELOOK_CENTER 8000
+#define TCE_SWITCH_QUEUE 32
 
 #define MAXTOUCH    32
 typedef struct
@@ -644,6 +647,11 @@ typedef struct
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 	qboolean tceKickPressed;
 	qboolean tceTriggerFirstStep;
+	/* Weapon-form state lives outside playerState_t: the server owns it on
+	 * gclient_t and cgame replays it from the snapshot-acknowledged copy. */
+	uint64_t *tceWeaponSwitchMask;
+	int *tceAltAmmoClip, *tceAltAmmo;
+	int tceWeaponSwitchImpulse; /* One pending weaponswitch request for this command. */
 } pmove_t;
 
 // if a full pmove isn't done on the client, you can just update the angles

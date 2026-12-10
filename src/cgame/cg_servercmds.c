@@ -2461,6 +2461,39 @@ static void CG_ServerCommand(void)
 		// server claimed the command
 		return;
 	}
+	if (!strcmp(cmd, "tce_wswitch") && trap_Argc() == 7)
+	{
+		unsigned long low, high;
+		cg.tceSwitchAck = atoi(CG_Argv(1));
+		cg.tceSwitchSynchronized = qtrue;
+		low = strtoul(CG_Argv(2), NULL, 10);
+		high = strtoul(CG_Argv(3), NULL, 10);
+		cg.tceSwitchSnapshotMask = (uint64_t)(uint32_t)low | ((uint64_t)(uint32_t)high << 32);
+		cg.tceSwitchSnapshotPending = atoi(CG_Argv(4));
+		cg.tceSwitchSnapshotFrom = atoi(CG_Argv(5));
+		cg.tceSwitchSnapshotGuardEnd = atoi(CG_Argv(6));
+		memset(cg.tceSwitchSnapshotClip, 0, sizeof(cg.tceSwitchSnapshotClip));
+		memset(cg.tceSwitchSnapshotAmmo, 0, sizeof(cg.tceSwitchSnapshotAmmo));
+		if (cg.tceSwitchSequence < cg.tceSwitchAck)
+		{
+			cg.tceSwitchSequence = cg.tceSwitchAck;
+		}
+		return;
+	}
+	if (!strcmp(cmd, "tce_wammo"))
+	{
+		int index;
+		for (index = 1; index + 2 < trap_Argc(); index += 3)
+		{
+			int weapon = atoi(CG_Argv(index));
+			if ((unsigned)weapon < 64)
+			{
+				cg.tceSwitchSnapshotClip[weapon] = atoi(CG_Argv(index + 1));
+				cg.tceSwitchSnapshotAmmo[weapon] = atoi(CG_Argv(index + 2));
+			}
+		}
+		return;
+	}
 
 	if (!strcmp(cmd, "tinfo"))
 	{

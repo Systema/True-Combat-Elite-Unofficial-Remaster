@@ -53,6 +53,16 @@ the class default. For firearms, `.gear` `startClips` counts reserve magazines
 Explicit negative capacities are treated as zero. Knife and grenade reserve
 handling remains unchanged.
 
+Within a `.gear` weapon block, `requiredSkillSpecops` and
+`requiredSkillTerror` each accept three class-specific integers. If present,
+they override `requiredSkill` for that team, including zero values (which
+disable the weapon for that class). Omitted team overrides use `requiredSkill`.
+
+Weapons configured for switching can change form or weapon with `weaponswitch`,
+bound to `G` by default. Switch Firemode remains separately bindable in Controls.
+An alternate `.specs` may specify `startClips`; if omitted, it uses the
+weapon's `.gear` value.
+
 ## Damage and spawning
 
 Confirmed bullet contacts use regional head/body/leg damage without extra

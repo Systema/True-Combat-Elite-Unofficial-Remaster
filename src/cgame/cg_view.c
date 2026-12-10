@@ -9,6 +9,7 @@
 #include "../game/tce_numeric.h"
 #include "../game/tce_ambient_precision.h"
 #include <float.h>
+#define weaponDef (BG_TCEWeaponDefs())
 
 /* Select by the retained arithmetic format, independently of pointer width. */
 #if defined(__linux__) && !defined(Q3_VM) && \

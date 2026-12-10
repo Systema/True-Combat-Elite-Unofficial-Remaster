@@ -1,5 +1,6 @@
 
 #include "g_local.h"
+#include "tce_bg.h"
 #include "tce_numeric.h"
 #include "tce_trigger_precision.h"
 #include "tce_endframe_precision.h"
@@ -1653,6 +1654,20 @@ void ClientThink_real(gentity_t *ent)
 	pm.tceKickTraceFired             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_TRACE_FIRED) != 0;
 	pm.tceKickButtonHeld             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_BUTTON_HELD) != 0;
 	pm.tceKickPressed                = client->tceKickQueued;
+	pm.tceWeaponSwitchMask           = &client->tceWeaponSwitchMask;
+	pm.tceAltAmmoClip                = client->tceAltAmmoClip;
+	pm.tceAltAmmo                    = client->tceAltAmmo;
+	if (client->tceWeaponSwitchQueued > 0)
+	{
+		int slot = client->tceWeaponSwitchAck % TCE_SWITCH_QUEUE;
+		if (TCE_SubInt32(ucmd->serverTime, client->tceWeaponSwitchTimes[slot]) >= 0)
+		{
+			pm.tceWeaponSwitchImpulse = 1;
+			client->tceWeaponSwitchAck = client->tceWeaponSwitchSequences[slot];
+			client->tceWeaponSwitchQueued--;
+			client->tceWeaponSwitchDirty = qtrue;
+		}
+	}
 	pm.character                     = client->pers.character;
 	pm.tceBotFreeClimb               = (ent->r.svFlags & SVF_BOT) && client->tceNavFreeClimbRequested;
 	client->tceNavFreeClimbRequested = qfalse;
@@ -1775,7 +1790,22 @@ void ClientThink_real(gentity_t *ent)
 	}
 
 	G_TCEPoseBeginCommand(ent);
-	monsterslick = Pmove(&pm);
+	{
+		uint64_t oldMask = client->tceWeaponSwitchMask;
+		int oldPending = client->pmext.tceWeaponSwitchPending;
+		int oldFrom = client->pmext.tceWeaponSwitchFrom;
+		int oldGuard = client->pmext.tceWeaponSwitchGuardEnd;
+		monsterslick = Pmove(&pm);
+		if (oldMask != client->tceWeaponSwitchMask || oldPending != client->pmext.tceWeaponSwitchPending ||
+		    oldFrom != client->pmext.tceWeaponSwitchFrom || oldGuard != client->pmext.tceWeaponSwitchGuardEnd)
+		{
+			client->tceWeaponSwitchDirty = qtrue;
+		}
+	}
+	if (client->tceWeaponSwitchDirty && !(ent->r.svFlags & SVF_BOT))
+	{
+		G_TCESendWeaponSwitchState(ent);
+	}
 	client->tceKickQueued = qfalse;
 	G_TCEPoseEndCommand(ent);
 	client->tceStanceImpulse = pm.tceStanceImpulse;
@@ -1849,6 +1879,10 @@ void ClientThink_real(gentity_t *ent)
 	{
 		BG_PlayerStateToEntityState(&ent->client->ps, &ent->s, qfalse);
 	}
+	if (BG_TCEWeaponAlternate(client->tceWeaponSwitchMask, client->ps.weapon))
+	{
+		ent->s.effect1Time |= TCE_ES_ALT_WEAPON_FORM;
+	}
 
 	if (!(ent->client->ps.eFlags & EF_FIRING))
 	{
@@ -1871,7 +1905,10 @@ void ClientThink_real(gentity_t *ent)
 	// execute client events
 	if (level.match_pause == PAUSE_NONE)
 	{
+		const uint64_t *savedMask = tce_bgSwitchMask;
+		tce_bgSwitchMask = &client->tceWeaponSwitchMask;
 		ClientEvents(ent, oldEventSequence);
+		tce_bgSwitchMask = savedMask;
 	}
 
 	// link entity now, after any personal teleporters have been used
@@ -2647,6 +2684,10 @@ void ClientEndFrame(gentity_t *ent)
 	else
 	{
 		BG_PlayerStateToEntityState(&client->ps, &ent->s, qfalse);
+	}
+	if (BG_TCEWeaponAlternate(client->tceWeaponSwitchMask, client->ps.weapon))
+	{
+		ent->s.effect1Time |= TCE_ES_ALT_WEAPON_FORM;
 	}
 	if (ent->props_frame_state >= 0 && TCE_SubInt32(level.time, ent->s.effect3Time) > 100)
 	{

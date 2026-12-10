@@ -20,6 +20,8 @@
 #include "g_tce_bullet_damage.h"
 #include "g_tce_weapon_stats.h"
 #include "g_tce_hit_debug.h"
+#include "tce_bg.h"
+#define weaponDef (BG_TCEWeaponDefs())
 
 
 vec3_t forward, right, up;

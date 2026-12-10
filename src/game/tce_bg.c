@@ -526,6 +526,53 @@ int TCE_BG_AnimWeaponType(int weapon)
 tce_weaponDef_t   weaponDef[TCE_MAX_WEAPONS];
 tce_weaponDef_t   altWeaponDef[TCE_MAX_WEAPONS];
 tce_gearDef_t     gearDef;
+
+/* Per-owner alternate-form selection. Pmove (server) or the cgame predicted
+ * state point this at the owning player's form mask. */
+const uint64_t *tce_bgSwitchMask;
+static tce_weaponDef_t tce_defView[TCE_MAX_WEAPONS];
+static uint64_t        tce_defViewMask;
+
+int BG_TCEWeaponAlternate(uint64_t mask, int weapon)
+{
+	return (unsigned)weapon < TCE_MAX_WEAPONS && (mask >> weapon & 1) &&
+	       weaponDef[weapon].hasWeaponSwitch && gearDef.weaponSwitchFile[weapon][0] &&
+	       !gearDef.weaponSwitchID[weapon][0] && altWeaponDef[weapon].parsed;
+}
+
+void BG_TCEWeaponDefViewReset(void)
+{
+	tce_defViewMask = 0;
+}
+
+tce_weaponDef_t *BG_TCEWeaponDefsRaw(void)
+{
+	return weaponDef;
+}
+
+tce_weaponDef_t *BG_TCEWeaponDefs(void)
+{
+	uint64_t mask = tce_bgSwitchMask ? *tce_bgSwitchMask : 0;
+	int      i;
+
+	if (!mask)
+	{
+		return weaponDef;
+	}
+	if (mask != tce_defViewMask)
+	{
+		memcpy(tce_defView, weaponDef, sizeof(tce_defView));
+		for (i = 0; i < TCE_MAX_WEAPONS; ++i)
+		{
+			if (BG_TCEWeaponAlternate(mask, i))
+			{
+				tce_defView[i] = altWeaponDef[i];
+			}
+		}
+		tce_defViewMask = mask;
+	}
+	return tce_defView;
+}
 tce_gametypeDef_t tce_gametypeDef[8];
 
 /* qagame2002eca0: leave unrelated entries/fields untouched. */

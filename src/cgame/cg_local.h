@@ -1301,6 +1301,13 @@ typedef struct
 #endif
 	unsigned int tceKickCommand[CMD_BACKUP];
 	qboolean tceKickCommandValid[CMD_BACKUP];
+	uint64_t tceSwitchSnapshotMask, tceSwitchPredictedMask;
+	int tceSwitchSnapshotClip[64], tceSwitchSnapshotAmmo[64];
+	int tceSwitchPredictedClip[64], tceSwitchPredictedAmmo[64];
+	int tceSwitchSnapshotPending, tceSwitchSnapshotFrom, tceSwitchSnapshotGuardEnd;
+	int tceSwitchSequence, tceSwitchAck;
+	qboolean tceSwitchSynchronized;
+	int tceSwitchTimes[TCE_SWITCH_QUEUE], tceSwitchSequences[TCE_SWITCH_QUEUE];
 } cg_t;
 
 #define NUM_FUNNEL_SPRITES  21

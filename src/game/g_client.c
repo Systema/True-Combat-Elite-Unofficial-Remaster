@@ -935,6 +935,56 @@ qboolean AddWeaponToPlayer(gclient_t *client, weapon_t weapon, int ammo, int amm
 	return qtrue;
 }
 
+/* Separate-pool alternate forms start with their own .specs magazine and reserve. */
+void G_TCEWeaponSwitchGrant(gclient_t *client, int weapon)
+{
+	if ((unsigned)weapon >= TCE_WEAPON_CAPACITY)
+	{
+		return;
+	}
+	client->tceWeaponSwitchMask      &= ~((uint64_t)1 << weapon);
+	client->tceAltAmmoClip[weapon]    = 0;
+	client->tceAltAmmo[weapon]        = 0;
+	if (weaponDef[weapon].hasWeaponSwitch && !weaponDef[weapon].weaponSwitchAmmoPool &&
+	    gearDef.weaponSwitchFile[weapon][0] && !gearDef.weaponSwitchID[weapon][0] &&
+	    altWeaponDef[weapon].parsed)
+	{
+		client->tceAltAmmoClip[weapon] = altWeaponDef[weapon].startingClip;
+		client->tceAltAmmo[weapon]     = altWeaponDef[weapon].startingAmmo;
+	}
+	client->tceWeaponSwitchDirty = qtrue;
+}
+
+/* Echoes the authoritative state; sparse because most weapons have no alternate. */
+void G_TCESendWeaponSwitchState(gentity_t *ent)
+{
+	gclient_t *client = ent->client;
+	char      buffer[MAX_STRING_CHARS];
+	int       i;
+
+	Com_sprintf(buffer, sizeof(buffer), "tce_wswitch %i %u %u %i %i %i", client->tceWeaponSwitchAck,
+	            (unsigned)(client->tceWeaponSwitchMask & 0xffffffffu),
+	            (unsigned)(client->tceWeaponSwitchMask >> 32), client->pmext.tceWeaponSwitchPending,
+	            client->pmext.tceWeaponSwitchFrom, client->pmext.tceWeaponSwitchGuardEnd);
+	trap_SendServerCommand((int)(ent - g_entities), buffer);
+	Q_strncpyz(buffer, "tce_wammo", sizeof(buffer));
+	for (i = 0; i < TCE_WEAPON_CAPACITY; ++i)
+	{
+		if (client->tceAltAmmoClip[i] || client->tceAltAmmo[i])
+		{
+			if (strlen(buffer) > 800)
+			{
+				trap_SendServerCommand((int)(ent - g_entities), buffer);
+				Q_strncpyz(buffer, "tce_wammo", sizeof(buffer));
+			}
+			Q_strcat(buffer, sizeof(buffer), va(" %i %i %i", i, client->tceAltAmmoClip[i],
+			                                    client->tceAltAmmo[i]));
+		}
+	}
+	trap_SendServerCommand((int)(ent - g_entities), buffer);
+	client->tceWeaponSwitchDirty = qfalse;
+}
+
 void BotSetPOW(int entityNum, qboolean isPOW);
 
 /*
@@ -999,6 +1049,7 @@ static void TCE_SetSpawnWeapons(gclient_t *client)
 		client->sess.playerWeapon2 = secondary;
 		AddWeaponToPlayer(client, secondary, weaponDef[secondary].startingClip,
 		                  weaponDef[secondary].startingClip, qtrue);
+		G_TCEWeaponSwitchGrant(client, secondary);
 		return;
 	}
 	AddWeaponToPlayer(client, 1, 1, 0, qtrue);
@@ -1070,6 +1121,8 @@ static void TCE_SetSpawnWeapons(gclient_t *client)
 	                  weaponDef[secondary].startingClip, qfalse);
 	AddWeaponToPlayer(client, primary, weaponDef[primary].startingAmmo,
 	                  weaponDef[primary].startingClip, qtrue);
+	G_TCEWeaponSwitchGrant(client, secondary);
+	G_TCEWeaponSwitchGrant(client, primary);
 	weight                  = weaponDef[primary].loadoutWeight;
 	client->ps.holdable[9]  = weight;
 	client->ps.holdable[10] = BG_WeapToWeaponOnBack(primary);
@@ -2103,6 +2156,7 @@ void ClientSpawn(gentity_t *ent, qboolean revived, qboolean hostage)
 	int                savedPing;
 	int                savedTeam;
 	int                savedSlotNumber;
+	int                savedSwitchSequence;
 	gentity_t          *savedTCSpawn;
 	index  = (int)(ent - g_entities);
 	client = ent->client;
@@ -2216,6 +2270,7 @@ void ClientSpawn(gentity_t *ent, qboolean revived, qboolean hostage)
 	savedTeam = client->ps.teamNum;
 	// START	xkan, 8/27/2002
 	savedSlotNumber = client->botSlotNumber;
+	savedSwitchSequence = client->tceWeaponSwitchSequence;
 	// END		xkan, 8/27/2002
 
 	for ( i = 0 ; i < MAX_PERSISTANT ; i++ )
@@ -2231,6 +2286,9 @@ void ClientSpawn(gentity_t *ent, qboolean revived, qboolean hostage)
 		client->maxlivescalced = set;
 	}
 
+	client->tceWeaponSwitchDirty = qtrue;
+	client->tceWeaponSwitchSequence = savedSwitchSequence;
+	client->tceWeaponSwitchAck = savedSwitchSequence;
 	client->pers              = saved;
 	client->sess              = savedSess;
 	client->tceLastSpawnPoint = savedTCSpawn;

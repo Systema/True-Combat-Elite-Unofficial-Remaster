@@ -23,6 +23,9 @@
 #include "tce_weapon_wall.h"
 #include "tce_weapon_wall_state.h" // Line 24
 #include "tce_weapon_ids.h"
+/* Every weaponDef lookup here follows the owner's selected weapon form. */
+#define weaponDef (BG_TCEWeaponDefs())
+#define PM_BASE_DEF(w) (BG_TCEWeaponDefsRaw()[w])
 #define TCE_IS_HAND_GRENADE(w) ((w) == TCE_WP_G1 || (w) == TCE_WP_G2 || (w) == TCE_WP_G3 || \
                                 (w) == TCE_WP_G4 || (w) == TCE_WP_G5 || (w) == TCE_WP_G6 || (w) == TCE_WP_G7) // Line 27
 
@@ -130,6 +133,13 @@ void PM_AddEvent(int newEvent)
 
 void PM_AddEventExt(int newEvent, int eventParm)
 {
+	/* A WeaponSwitch transition replaces the default select/equip sounds. */
+	if (pm->pmext && pm->pmext->tceWeaponSwitchPending &&
+	    (newEvent == EV_CHANGE_WEAPON || newEvent == EV_CHANGE_WEAPON_2 ||
+	     newEvent == EV_TCE_WEAPON_EQUIP || newEvent == EV_TCE_WEAPON_HOLSTER))
+	{
+		return;
+	}
 	BG_AddPredictableEventToPlayerstate(newEvent, eventParm, pm->ps);
 }
 
@@ -5592,9 +5602,12 @@ void PM_BeginWeaponChange(int oldweapon, int newweapon, qboolean reload)
 PM_FinishWeaponChange
 ===============
 */
-static void PM_FinishWeaponChange(void)
+static void PM_TCECompleteWeaponSwitch(int pending, int oldweapon);
+
+static void PM_FinishWeaponChangeInner(void)
 {
 	int      oldweapon, newweapon = pm->ps->nextWeapon, bodyEvent;
+	int      pending   = pm->pmext->tceWeaponSwitchPending;
 	qboolean altSwitch = qfalse, animate = qtrue;
 	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~TCE_STAT_CYCLE_PENDING;
 	if (newweapon < 0 || newweapon >= TCE_MAX_WEAPONS)
@@ -5608,6 +5621,10 @@ static void PM_FinishWeaponChange(void)
 	oldweapon           = pm->ps->weapon;
 	pm->ps->weapon      = newweapon;
 	pm->ps->weaponstate = pm->ps->weaponstate == WEAPON_DROPPING_TORELOAD?WEAPON_RAISING_TORELOAD:WEAPON_RAISING;
+	if (pending)
+	{
+		PM_TCECompleteWeaponSwitch(pending, oldweapon);
+	}
 	switch (newweapon)
 	{
 	case 2: case 7: pm->pmext->silencedSideArm       &= ~1; break;
@@ -5616,7 +5633,7 @@ static void PM_FinishWeaponChange(void)
 	case 55: case 56: pm->pmext->silencedSideArm     |= 2; break;
 	case 57: case 58: case 59: pm->ps->aimSpreadScale = 255; pm->ps->aimSpreadScaleFloat = 255; break;
 	}
-	if (oldweapon == newweapon)
+	if (oldweapon == newweapon && pending != 1)
 	{
 		return;
 	}
@@ -5666,6 +5683,12 @@ static void PM_FinishWeaponChange(void)
 	/* The body-animation callback precedes this fresh alternate-pair lookup. */
 	PM_StartWeaponAnim(weapAlts[oldweapon] == newweapon ?
 	                   PM_AltSwitchToForWeapon(newweapon) : PM_RaiseAnimForWeapon(newweapon));
+}
+
+static void PM_FinishWeaponChange(void)
+{
+	PM_FinishWeaponChangeInner();
+	pm->pmext->tceWeaponSwitchPending = 0;
 }
 
 
@@ -8532,6 +8555,176 @@ static void PM_TCETriggerSoundEvent(void)
 	pm->tceTriggerFirstStep = qfalse;
 }
 
+static void PM_TCEWeaponSwitchScope(const tce_weaponDef_t *rule)
+{
+	int      *flags = &pm->ps->stats[STAT_TCE_WEAPON_FLAGS];
+	qboolean on     = (*flags & (tceAimActive | tceAimRequested)) != 0;
+	qboolean valid  = (unsigned)pm->ps->weapon < TCE_WEAPON_CAPACITY && pm->ps->weapon > 0 &&
+	                  weaponDef[pm->ps->weapon].scoped > 1.0f;
+
+	if (rule->weaponSwitchDisableScope || (rule->weaponSwitchToggleScope && on))
+	{
+		*flags &= ~(tceAimActive | tceAimRequested);
+	}
+	else if ((rule->weaponSwitchEnableScope || rule->weaponSwitchToggleScope) && valid)
+	{
+		*flags |= tceAimRequested;
+	}
+}
+
+static void PM_TCEWeaponSwitchAmmo(const tce_weaponDef_t *rule, int from, int to, qboolean formSwitch)
+{
+	playerState_t *ps = pm->ps;
+	int           clip = TCE_BG_FindClipForWeapon(from), reserve = TCE_BG_FindAmmoForWeapon(from);
+	int           toClip = TCE_BG_FindClipForWeapon(to), toReserve = TCE_BG_FindAmmoForWeapon(to);
+	int           maxclip = weaponDef[to].maxclip;
+
+	if (formSwitch && !rule->weaponSwitchAmmoPool)
+	{
+		int swap;
+		if (!pm->tceAltAmmoClip || !pm->tceAltAmmo)
+		{
+			return;
+		}
+		swap                     = ps->ammoclip[clip];
+		ps->ammoclip[clip]       = pm->tceAltAmmoClip[from];
+		pm->tceAltAmmoClip[from] = swap;
+		swap                     = ps->ammo[reserve];
+		ps->ammo[reserve]        = pm->tceAltAmmo[from];
+		pm->tceAltAmmo[from]     = swap;
+		return;
+	}
+	if (!rule->weaponSwitchAmmoPool)
+	{
+		return;
+	}
+	if (toClip != clip)
+	{
+		ps->ammoclip[toClip] = ps->ammoclip[clip];
+		ps->ammoclip[clip] = 0;
+	}
+	if (toReserve != reserve)
+	{
+		ps->ammo[toReserve]  = ps->ammo[reserve];
+		ps->ammo[reserve] = 0;
+	}
+	if (maxclip > 0 && ps->ammoclip[toClip] > maxclip)
+	{
+		ps->ammo[toReserve]  += ps->ammoclip[toClip] - maxclip;
+		ps->ammoclip[toClip]  = maxclip;
+	}
+}
+
+/* Runs when the form/weapon actually changes: immediately or when the drop ends. */
+static void PM_TCECompleteWeaponSwitch(int pending, int oldweapon)
+{
+	const tce_weaponDef_t *rule;
+	int                   weapon = pm->ps->weapon;
+
+	if ((unsigned)oldweapon >= TCE_WEAPON_CAPACITY || (unsigned)weapon >= TCE_WEAPON_CAPACITY)
+	{
+		return;
+	}
+	rule = &PM_BASE_DEF(oldweapon);
+	if (pending == 1)
+	{
+		if (!pm->tceWeaponSwitchMask)
+		{
+			return;
+		}
+		*pm->tceWeaponSwitchMask ^= (uint64_t)1 << oldweapon;
+		weapon = oldweapon;
+	}
+	PM_TCEWeaponSwitchAmmo(rule, oldweapon, weapon, pending == 1);
+	PM_TCEWeaponSwitchScope(rule);
+}
+
+static void PM_TCEUpdateWeaponSwitch(void)
+{
+	playerState_t         *ps = pm->ps;
+	const tce_weaponDef_t *rule;
+	int                   weapon = ps->weapon, target = weapon;
+	qboolean              formSwitch, instant, dropping;
+
+	dropping = ps->weaponstate == WEAPON_DROPPING || ps->weaponstate == WEAPON_DROPPING_TORELOAD;
+	if (pm->pmext->tceWeaponSwitchPending && !dropping)
+	{
+		pm->pmext->tceWeaponSwitchPending = 0;
+	}
+	if (!pm->tceWeaponSwitchImpulse)
+	{
+		return;
+	}
+	pm->tceWeaponSwitchImpulse = 0;
+	if (weapon <= 0 || weapon >= TCE_WEAPON_CAPACITY || ps->pm_type != PM_NORMAL ||
+	    (ps->pm_flags & (PMF_RESPAWNED | PMF_LADDER)) || (ps->eFlags & EF_DEAD) ||
+	    ps->weaponDelay || ps->grenadeTimeLeft > 0 || dropping ||
+	    ps->weaponstate == WEAPON_RAISING || ps->weaponstate == WEAPON_RAISING_TORELOAD)
+	{
+		return;
+	}
+	rule    = &PM_BASE_DEF(weapon);
+	instant = rule->weaponSwitchInstant != 0;
+	if (!rule->hasWeaponSwitch || (!instant && (ps->weaponTime > 0 || ps->weaponstate != WEAPON_READY)))
+	{
+		return;
+	}
+	formSwitch = !gearDef.weaponSwitchID[weapon][0];
+	if (formSwitch)
+	{
+		if (!gearDef.weaponSwitchFile[weapon][0] || !altWeaponDef[weapon].parsed ||
+		    !pm->tceWeaponSwitchMask)
+		{
+			return;
+		}
+	}
+	else
+	{
+		target = BG_WeapIDToWeaponNum(gearDef.weaponSwitchID[weapon]);
+		if (target <= 0 || target >= TCE_WEAPON_CAPACITY || target == weapon ||
+		    !COM_BitCheck(ps->weapons, target))
+		{
+			return;
+		}
+	}
+
+	if (instant)
+	{
+		if (!formSwitch)
+		{
+			ps->nextWeapon = ps->weapon = target;
+			pm->cmd.weapon = target;
+			BG_UpdateConditionValue(ps->clientNum, ANIM_COND_WEAPON, target, qtrue);
+			pm->pmext->tceWeaponSwitchFrom     = weapon;
+			pm->pmext->tceWeaponSwitchGuardEnd = 1;
+		}
+		PM_TCECompleteWeaponSwitch(formSwitch ? 1 : 2, weapon);
+		ps->weaponstate = WEAPON_READY;
+		ps->weaponTime  = 0;
+		if (!formSwitch)
+		{
+			PM_StartWeaponAnim(PM_IdleAnimForWeapon(target));
+		}
+	}
+	else
+	{
+		pm->pmext->tceWeaponSwitchPending = formSwitch ? 1 : 2;
+		PM_BeginWeaponChange(weapon, target, qfalse);
+		if (ps->weaponstate != WEAPON_DROPPING && ps->weaponstate != WEAPON_DROPPING_TORELOAD)
+		{
+			pm->pmext->tceWeaponSwitchPending = 0;
+			return;
+		}
+		if (!formSwitch)
+		{
+			pm->pmext->tceWeaponSwitchFrom     = weapon;
+			pm->pmext->tceWeaponSwitchGuardEnd = 1;
+			pm->cmd.weapon                     = target;
+		}
+	}
+	PM_AddEventExt(EV_TCE_WEAPON_SWITCH, weapon);
+}
+
 static void PM_Weapon(void)
 {
 	qboolean delayedFire;       //----(SA)  true if the delay time has just expired and this is the frame to send the fire event
@@ -8541,6 +8734,7 @@ static void PM_Weapon(void)
 	static int weaponstate_last = -1;
 #endif
 
+	PM_TCEUpdateWeaponSwitch();
 	PM_TCETriggerSoundEvent();
 
     if (pm->tceWeaponWallEnabled)
@@ -11778,6 +11972,8 @@ Can be called by either the server or the client
 */
 /* TC:E retains SDK substep scheduling but always returns zero.
  * Explicit unsigned arithmetic preserves the original 32-bit time wrapping. */
+#define Pmove PM_TCEPmoveBody
+int PM_TCEPmoveBody(pmove_t *pmove);
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
 int Pmove(pmove_t *pmove)
 {
@@ -11930,3 +12126,30 @@ int Pmove(pmove_t *pmove)
 	return 0;
 }
 #endif
+#undef Pmove
+
+int Pmove(pmove_t *pmove)
+{
+	const uint64_t *savedMask = tce_bgSwitchMask;
+	int            result;
+
+	if (pmove->pmext && pmove->pmext->tceWeaponSwitchGuardEnd)
+	{
+		if (pmove->cmd.weapon != pmove->pmext->tceWeaponSwitchFrom)
+		{
+			pmove->pmext->tceWeaponSwitchGuardEnd = 0;
+		}
+		else if (pmove->pmext->tceWeaponSwitchPending == 2)
+		{
+			pmove->cmd.weapon = pmove->ps->nextWeapon;
+		}
+		else if (pmove->ps->weapon != pmove->pmext->tceWeaponSwitchFrom)
+		{
+			pmove->cmd.weapon = pmove->ps->weapon;
+		}
+	}
+	tce_bgSwitchMask = pmove->tceWeaponSwitchMask;
+	result           = PM_TCEPmoveBody(pmove);
+	tce_bgSwitchMask = savedMask;
+	return result;
+}

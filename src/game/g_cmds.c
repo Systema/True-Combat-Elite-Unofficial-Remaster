@@ -4169,6 +4169,39 @@ void ClientCommand(int clientNum)
 
 	trap_Argv(0, cmd, sizeof(cmd));
 
+	if (Q_stricmp(cmd, "tce_wswitch_sync") == 0)
+	{
+		ent->client->tceWeaponSwitchAck = ent->client->tceWeaponSwitchSequence;
+		ent->client->tceWeaponSwitchQueued = 0;
+		G_TCESendWeaponSwitchState(ent);
+		return;
+	}
+
+	if (Q_stricmp(cmd, "weaponswitch") == 0)
+	{
+		char sequenceText[32], timeText[32];
+		int sequence, time, slot;
+		gclient_t *client = ent->client;
+		trap_Argv(1, sequenceText, sizeof(sequenceText));
+		trap_Argv(2, timeText, sizeof(timeText));
+		sequence = atoi(sequenceText);
+		time = atoi(timeText);
+		if (sequence > 0 && sequence == client->tceWeaponSwitchSequence + 1 &&
+		    client->tceWeaponSwitchQueued < TCE_SWITCH_QUEUE)
+		{
+			if (time > level.time && (unsigned)time - (unsigned)level.time > 1000u)
+			{
+				time = level.time;
+			}
+			slot = (client->tceWeaponSwitchAck + client->tceWeaponSwitchQueued) % TCE_SWITCH_QUEUE;
+			client->tceWeaponSwitchSequences[slot] = sequence;
+			client->tceWeaponSwitchTimes[slot] = time;
+			client->tceWeaponSwitchQueued++;
+			client->tceWeaponSwitchSequence = sequence;
+		}
+		return;
+	}
+
 	if (Q_stricmp(cmd, "tce_kick") == 0)
 	{
 		if (ent->health > 0 && ent->client->ps.pm_type == PM_NORMAL)

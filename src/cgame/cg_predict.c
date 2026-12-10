@@ -6,8 +6,9 @@
 // It also handles local physics interaction, like fragments bouncing off walls
 
 #include "cg_local.h"
-#if (defined(_WIN32) || defined(__linux__)) && !defined(Q3_VM)
+#include "../game/tce_bg.h"
 #include "../game/tce_numeric.h"
+#if (defined(_WIN32) || defined(__linux__)) && !defined(Q3_VM)
 #include "../game/tce_interpolation_precision.h"
 #endif
 
@@ -1049,6 +1050,23 @@ qboolean CG_TCEKickPressedForCommand(int cmdNum)
 	return cg.tceKickCommandValid[slot] && cg.tceKickCommand[slot] == command;
 }
 
+static qboolean CG_TCESwitchImpulseForTime(int *sequence, int serverTime)
+{
+	int next, slot;
+	if (*sequence >= cg.tceSwitchSequence)
+	{
+		return qfalse;
+	}
+	next = *sequence + 1;
+	slot = next % TCE_SWITCH_QUEUE;
+	if (cg.tceSwitchSequences[slot] != next || TCE_SubInt32(serverTime, cg.tceSwitchTimes[slot]) < 0)
+	{
+		return qfalse;
+	}
+	*sequence = next;
+	return qtrue;
+}
+
 static void CG_ClearWeaponWallHistory(pmoveExt_t *history)
 {
     history->tceWeaponWallAmount=0.f;history->tceWeaponWallWeapon=0;
@@ -1072,9 +1090,23 @@ void CG_PredictPlayerState(void)
 	usercmd_t     latestCmd;
 	vec3_t        deltaAngles;
 	pmoveExt_t    pmext;
+	int           switchSequence, switchPending, switchFrom, switchGuard;
 //	int useCommand = 0;
 
 	cg.hyperspace = qfalse; // will be set if touching a trigger_teleport
+	cg.tceSwitchPredictedMask = cg.tceSwitchSnapshotMask;
+	memcpy(cg.tceSwitchPredictedClip, cg.tceSwitchSnapshotClip, sizeof(cg.tceSwitchPredictedClip));
+	memcpy(cg.tceSwitchPredictedAmmo, cg.tceSwitchSnapshotAmmo, sizeof(cg.tceSwitchPredictedAmmo));
+	tce_bgSwitchMask = &cg.tceSwitchPredictedMask;
+	switchSequence = cg.tceSwitchAck;
+	switchPending = cg.tceSwitchSnapshotPending;
+	switchFrom = cg.tceSwitchSnapshotFrom;
+	switchGuard = cg.tceSwitchSnapshotGuardEnd;
+	if (switchGuard && cg.weaponSelect == switchFrom &&
+	    cg.snap->ps.nextWeapon > 0 && cg.snap->ps.nextWeapon != switchFrom)
+	{
+		cg.weaponSelect = cg.snap->ps.nextWeapon;
+	}
 
 	// if this is the first frame we must guarantee
 	// predictedPlayerState is valid even if there is some
@@ -1131,6 +1163,9 @@ void CG_PredictPlayerState(void)
 	cg_pmove.tceManualBolt = (cg_manualBolt.integer != 0);
 	cg_pmove.tceWeaponWallEnabled = cgs.tceWeaponWallAvoidance != 0;
 	cg_pmove.pmext     = &pmext; //&cg.pmext;
+	cg_pmove.tceWeaponSwitchMask = &cg.tceSwitchPredictedMask;
+	cg_pmove.tceAltAmmoClip = cg.tceSwitchPredictedClip;
+	cg_pmove.tceAltAmmo = cg.tceSwitchPredictedAmmo;
 	cg_pmove.character = CG_CharacterForClientinfo(&cgs.clientinfo[cg.snap->ps.clientNum], &cg_entities[cg.snap->ps.clientNum]);
 	cg.pmext.airleft   = (cg.waterundertime - cg.time);
 
@@ -1378,6 +1413,9 @@ void CG_PredictPlayerState(void)
 		// previously ran this cmd (or, this will be the
 		// current predicted data if this is the current cmd)  (#166)
 		memcpy(&pmext, &oldpmext[cmdNum & CMD_MASK], sizeof(pmoveExt_t));
+		pmext.tceWeaponSwitchPending = switchPending;
+		pmext.tceWeaponSwitchFrom = switchFrom;
+		pmext.tceWeaponSwitchGuardEnd = switchGuard;
 
 		fflush(stdout);
 
@@ -1387,9 +1425,13 @@ void CG_PredictPlayerState(void)
 		cg_pmove.tceKickTraceFired   = qfalse;
 		cg_pmove.tceKickButtonHeld   = qfalse;
 		cg_pmove.tceKickPressed      = CG_TCEKickPressedForCommand(cmdNum);
+		cg_pmove.tceWeaponSwitchImpulse = CG_TCESwitchImpulseForTime(&switchSequence, cg_pmove.cmd.serverTime);
 		cg_pmove.tceStanceImpulse =
 			cmdNum == current && cg_pmove.ps->pm_type == PM_NORMAL ? cg.tceStanceImpulse : 0;
 		Pmove(&cg_pmove);
+		switchPending = pmext.tceWeaponSwitchPending;
+		switchFrom = pmext.tceWeaponSwitchFrom;
+		switchGuard = pmext.tceWeaponSwitchGuardEnd;
 		if (cmdNum == current)
 		{
 			cg.tceStanceImpulse = cg_pmove.ps->pm_type == PM_NORMAL ?

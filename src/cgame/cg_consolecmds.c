@@ -8,6 +8,7 @@
 
 #include "cg_local.h"
 #include "../game/tce_bg.h"
+#include "../game/tce_numeric.h"
 #include "cg_tce_weapon_stats.h"
 #include "../../platform/platform_window.h"
 
@@ -1361,6 +1362,23 @@ static void CG_KickUp_f(void)
 	cg.tceKickButtonDown = qfalse;
 }
 
+static void CG_WeaponSwitch_f(void)
+{
+	usercmd_t command;
+	int sequence, slot;
+	if (!cg.snap || cg.demoPlayback || !cg.tceSwitchSynchronized ||
+	    cg.tceSwitchSequence - cg.tceSwitchAck >= TCE_SWITCH_QUEUE - 1 ||
+	    !trap_GetUserCmd(trap_GetCurrentCmdNumber(), &command))
+	{
+		return;
+	}
+	sequence = ++cg.tceSwitchSequence;
+	slot = sequence % TCE_SWITCH_QUEUE;
+	cg.tceSwitchSequences[slot] = sequence;
+	cg.tceSwitchTimes[slot] = TCE_AddInt32(command.serverTime, 1);
+	trap_SendClientCommand(va("weaponswitch %i %i", sequence, cg.tceSwitchTimes[slot]));
+}
+
 static consoleCommand_t commands[] =
 {
 #ifdef FEATURE_NAVSTUDIO
@@ -1396,6 +1414,7 @@ static consoleCommand_t commands[] =
 	{ "weapprev",            CG_PrevWeaponBar_f          },
 	{ "stanceup",            CG_StanceUp_f              },
 	{ "stancedown",          CG_StanceDown_f            },
+	{ "weaponswitch",        CG_WeaponSwitch_f          },
 	{ "weapalt",             CG_AltWeapon_f              },
 	{ "weapon",              CG_Weapon_f                 },
 	{ "weaponbank",          CG_WeaponBank_f             },

@@ -160,6 +160,7 @@ int BG_LoadAlternateWeaponDef(int weapon)
 		return 0;
 	}
 	definition = &altWeaponDef[weapon];
+	BG_TCEWeaponDefViewReset();
 	memset(definition, 0, sizeof(*definition));
 	if (!gearDef.weaponSwitchFile[weapon][0] || gearDef.weaponSwitchID[weapon][0])
 	{

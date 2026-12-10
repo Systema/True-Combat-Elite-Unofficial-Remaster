@@ -2,6 +2,7 @@
 #include "../game/tce_bg.h"
 #include "tce_weapon_position.h"
 #include "tce_weapon_position_precision.h"
+#define weaponDef (BG_TCEWeaponDefs())
 #if defined(__linux__) && !defined(Q3_VM)
 #include "../game/tce_numeric.h"
 #endif

@@ -4,6 +4,7 @@
 
 #include "q_shared.h"
 #include "bg_public.h"
+#include "tce_weapon_ids.h"
 #include "g_public.h"
 
 #include "../game/be_aas.h"
@@ -931,7 +932,21 @@ struct gclient_s
 	int tceKickTime, tceKickDuration;
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 	qboolean tceKickQueued;
+	/* Authoritative weapon-form state; not part of playerState_t. Mirrored to
+	 * the owner with "tce_wswitch" and replayed from there during prediction. */
+	uint64_t tceWeaponSwitchMask;           /* Bit per weapon: alternate form active. */
+	int tceAltAmmoClip[TCE_WEAPON_CAPACITY]; /* Inactive form's clip/reserve (separate pools). */
+	int tceAltAmmo[TCE_WEAPON_CAPACITY];
+	int tceWeaponSwitchQueued;              /* weaponswitch requests awaiting a Pmove. */
+	int tceWeaponSwitchAck;                 /* Requests consumed, echoed to the client. */
+	int tceWeaponSwitchSequence;
+	int tceWeaponSwitchTimes[TCE_SWITCH_QUEUE];
+	int tceWeaponSwitchSequences[TCE_SWITCH_QUEUE];
+	qboolean tceWeaponSwitchDirty;
 };
+
+void G_TCEWeaponSwitchGrant(gclient_t *client, int weapon);
+void G_TCESendWeaponSwitchState(gentity_t *ent);
 
 typedef struct
 {

@@ -3414,6 +3414,10 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	// OSP
 	cgs.dumpStatsFile = 0;
 	cgs.dumpStatsTime = 0;
+	if (!demoPlayback)
+	{
+		trap_SendClientCommand("tce_wswitch_sync");
+	}
 //	CG_Printf("Time taken: %i\n", trap_Milliseconds() - startat);
 }
 

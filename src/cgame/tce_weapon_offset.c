@@ -1,6 +1,7 @@
 #include "../game/tce_bg.h"
 #include "tce_weapon_offset.h"
 #include "../game/tce_numeric.h"
+#define weaponDef (BG_TCEWeaponDefs())
 
 /* CG_EliteFPWeaponOffset30072360. Double intermediates reproduce x87 math
  * until the explicit float stores identified in the original assembly. */
