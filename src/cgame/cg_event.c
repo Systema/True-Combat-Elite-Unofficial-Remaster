@@ -2451,17 +2451,57 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 			CG_OutOfAmmoChange(event != EV_WEAPONSWITCHED);
 		}
 		break;
+	case EV_TCE_TRIGGER_PRESS:
+	case EV_TCE_TRIGGER_DEPRESS:
+	case EV_TCE_WEAPON_EQUIP:
+	case EV_TCE_WEAPON_DROP:
+	case EV_TCE_WEAPON_HOLSTER:
+	{
+		int sound = 0, volume = tceEventVolume;
+		int weapon = es->eventParm;
+		if (weapon > TCE_WP_NONE && weapon < TCE_MAX_WEAPONS)
+		{
+			tce_weaponInfo_t *media;
+			TCE_CG_RegisterWeapon(weapon, qfalse);
+			media = &tce_cg_weapons[weapon];
+			if (event == EV_TCE_TRIGGER_PRESS || event == EV_TCE_TRIGGER_DEPRESS)
+			{
+				sound = TCE_CG_PickWeaponSound(event == EV_TCE_TRIGGER_PRESS ?
+				                                 media->triggerPressSound : media->triggerDepressSound);
+				volume = cg.tcePortalScopeRendering ? 0 :
+				         CG_SoundVolume(es->pos.trBase, 127.f, 350.f, 0);
+			}
+			else if (event == EV_TCE_WEAPON_EQUIP)
+				sound = TCE_CG_PickWeaponSound(media->equipSound);
+			else if (event == EV_TCE_WEAPON_DROP)
+				sound = TCE_CG_PickWeaponSound(media->dropSound);
+			else
+				sound = TCE_CG_PickWeaponSound(media->unEquipSound);
+		}
+		if (sound && volume)
+			trap_S_StartSoundVControl(event == EV_TCE_WEAPON_DROP ? es->pos.trBase : NULL,
+			                          es->number, CHAN_AUTO, sound, volume);
+		break;
+	}
 	case EV_CHANGE_WEAPON:
 	case EV_CHANGE_WEAPON_2:
+	{
+		int sound = 0;
 		DEBUGNAME("EV_CHANGE_WEAPON");
+		if (es->eventParm > TCE_WP_NONE && es->eventParm < TCE_MAX_WEAPONS)
+		{
+			TCE_CG_RegisterWeapon(es->eventParm, qfalse);
+			sound = TCE_CG_PickWeaponSound(tce_cg_weapons[es->eventParm].unEquipSound);
+		}
+		if (!sound) sound = cgs.media.selectSound;
 		if (tceEventVolume)
 		{
-			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.selectSound, tceEventVolume);
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, sound, tceEventVolume);
 		}
 		cent->tceEjectPending = 0;
 		if (event == EV_CHANGE_WEAPON_2 && es->number == cg.snap->ps.clientNum)
 		{
-			switch (es->weapon)
+			switch (es->eventParm)
 			{
 			case 57: CG_FinishWeaponChange(57, 25); break;
 			case 58: CG_FinishWeaponChange(58, 32); break;
@@ -2470,6 +2510,7 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 			}
 		}
 		break;
+	}
 
 	case EV_FIRE_WEAPON_MOUNTEDMG42:
 	case EV_FIRE_WEAPON_MG42:

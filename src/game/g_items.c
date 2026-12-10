@@ -815,6 +815,7 @@ void G_DropWeapon(gentity_t *ent, weapon_t weapon)
 	VectorCopy(tr.endpos, org);
 
 	ent2 = LaunchItem(item, org, velocity, client->ps.clientNum);
+	G_TempEntity(ent2->s.pos.trBase, EV_TCE_WEAPON_DROP)->s.eventParm = weapon;
 	COM_BitClear(client->ps.weapons, weapon);
 
 	/* Original TC alternate IDs, not SDK enum aliases. */

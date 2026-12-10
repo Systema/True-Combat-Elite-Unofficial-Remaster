@@ -5532,11 +5532,15 @@ void PM_BeginWeaponChange(int oldweapon, int newweapon, qboolean reload)
 	{
 	case 4: case 9: case 15: case 30:
 		pm->ps->grenadeTimeLeft = 0;
-		PM_AddEvent(EV_CHANGE_WEAPON); break;
+		PM_AddEventExt(EV_CHANGE_WEAPON, oldweapon); break;
 	case 23: case 24:
 		if (newweapon != weapAlts[oldweapon])
 		{
-			PM_AddEvent(EV_CHANGE_WEAPON);
+			PM_AddEventExt(EV_CHANGE_WEAPON, oldweapon);
+		}
+		else
+		{
+			PM_AddEventExt(EV_TCE_WEAPON_HOLSTER, oldweapon);
 		}
 		break;
 	case 60:
@@ -5544,8 +5548,8 @@ void PM_BeginWeaponChange(int oldweapon, int newweapon, qboolean reload)
 		{
 			return;
 		}
-		PM_AddEvent(EV_CHANGE_WEAPON); break;
-	default: PM_AddEvent(reload?EV_CHANGE_WEAPON_2:EV_CHANGE_WEAPON); break;
+		PM_AddEventExt(EV_CHANGE_WEAPON, oldweapon); break;
+	default: PM_AddEventExt(reload?EV_CHANGE_WEAPON_2:EV_CHANGE_WEAPON, oldweapon); break;
 	}
 	/* Event emission and animation selection use separate native reads. */
 	alt = newweapon == weapAlts[oldweapon];
@@ -5615,6 +5619,10 @@ static void PM_FinishWeaponChange(void)
 	if (oldweapon == newweapon)
 	{
 		return;
+	}
+	if (newweapon != TCE_WP_NONE)
+	{
+		PM_AddEventExt(EV_TCE_WEAPON_EQUIP, newweapon);
 	}
 	switch (newweapon)
 	{
@@ -8500,6 +8508,30 @@ static void PM_TCEFireWeapon(qboolean delayedFire, qboolean akimboFire)
 }
 
 
+static void PM_TCETriggerSoundEvent(void)
+{
+	int weapon = pm->ps->weapon;
+
+	/* Eligibility must not depend on client-side media registration: predicted
+	 * movement and the server can load weapon definitions at different times. */
+	if (pm->tceTriggerFirstStep && pm->ps->pm_type == PM_NORMAL &&
+	    pm->ps->stats[STAT_HEALTH] > 0 &&
+	    !(pm->ps->pm_flags & (PMF_RESPAWNED | PMF_LADDER)) &&
+	    !(pm->cmd.buttons & BUTTON_TALK) &&
+	    !pm->ps->persistant[PERS_HWEAPON_USE] && !(pm->ps->eFlags & EF_MOUNTEDTANK) &&
+	    (unsigned)weapon < TCE_WEAPON_CAPACITY &&
+	    TCE_WeaponWallFirearm(weapon) && !TCE_IS_HAND_GRENADE(weapon) &&
+	    weapon != 12 && weapon != 19 && weapon != 20 && weapon != 21 && weapon != 22 &&
+	    (weapon < 26 || weapon > 29) && weapon != 34 && weapon != 61 && weapon != 63)
+	{
+		if ((pm->cmd.buttons & BUTTON_ATTACK) && !(pm->oldcmd.buttons & BUTTON_ATTACK))
+			PM_AddEventExt(EV_TCE_TRIGGER_PRESS, weapon);
+		else if (!(pm->cmd.buttons & BUTTON_ATTACK) && (pm->oldcmd.buttons & BUTTON_ATTACK))
+			PM_AddEventExt(EV_TCE_TRIGGER_DEPRESS, weapon);
+	}
+	pm->tceTriggerFirstStep = qfalse;
+}
+
 static void PM_Weapon(void)
 {
 	qboolean delayedFire;       //----(SA)  true if the delay time has just expired and this is the frame to send the fire event
@@ -8508,6 +8540,8 @@ static void PM_Weapon(void)
 #ifdef DO_WEAPON_DBG
 	static int weaponstate_last = -1;
 #endif
+
+	PM_TCETriggerSoundEvent();
 
     if (pm->tceWeaponWallEnabled)
         TCE_WeaponWallProtectHead(pm->ps,pm->mins,pm->maxs,pm->tceWeaponWallLeanMode,pm->pmext->tceWeaponWallAmount,pm->trace);
@@ -11768,6 +11802,8 @@ int Pmove(pmove_t *pmove)
 	                              ((1u << PS_PMOVEFRAMECOUNTBITS) - 1u);
 	pm = pmove;
 	PM_AdjustAimSpreadScale();
+	/* oldcmd describes the preceding command, not the preceding substep. */
+	pmove->tceTriggerFirstStep = !(pmove->ps->pm_flags & PMF_RESPAWNED);
 	while (pmove->ps->commandTime != finalTime)
 	{
 		msec = PM_ProneTimeValue((unsigned)finalTime - (unsigned)pmove->ps->commandTime);
@@ -11784,6 +11820,7 @@ int Pmove(pmove_t *pmove)
 		}
 		pmove->cmd.serverTime = PM_ProneTimeValue((unsigned)pmove->ps->commandTime + (unsigned)msec);
 		PmoveSingle(pmove);
+		pmove->tceTriggerFirstStep = qfalse;
 		if (pmove->ps->pm_flags & PMF_JUMP_HELD)
 		{
 			pmove->cmd.upmove = 20;
@@ -11837,6 +11874,7 @@ int Pmove(pmove_t *pmove)
 	// RF
 	pm = pmove;
 	PM_AdjustAimSpreadScale();
+	pmove->tceTriggerFirstStep = !(pmove->ps->pm_flags & PMF_RESPAWNED);
 
 //	startedTorsoAnim = -1;
 //	startedLegAnim = -1;
@@ -11870,6 +11908,7 @@ int Pmove(pmove_t *pmove)
 		}
 		pmove->cmd.serverTime = pmove->ps->commandTime + msec;
 		PmoveSingle(pmove);
+		pmove->tceTriggerFirstStep = qfalse;
 
 		if (pmove->ps->pm_flags & PMF_JUMP_HELD)
 		{

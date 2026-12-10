@@ -4317,6 +4317,13 @@ CG_PlaySwitchSound
 void CG_PlaySwitchSound(int lastweap, int newweap)
 {
 	sfxHandle_t sound;
+	if (newweap > 0 && newweap < TCE_MAX_WEAPONS)
+	{
+		TCE_CG_RegisterWeapon(newweap, qfalse);
+		if (tce_cg_weapons[newweap].equipSound[0] || tce_cg_weapons[newweap].equipSound[1] ||
+		    tce_cg_weapons[newweap].equipSound[2] || tce_cg_weapons[newweap].equipSound[3])
+			return;
+	}
 	if (getAltWeapon(lastweap) != newweap)
 	{
 		return;

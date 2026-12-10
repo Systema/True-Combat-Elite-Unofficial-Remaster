@@ -7,6 +7,18 @@
 vec3_t tce_cg_gunViewOffsetDuck[64];
 qboolean tce_cg_hasGunViewOffsetDuck[64];
 
+int TCE_CG_PickWeaponSound(const int sounds[4])
+{
+	int i, count = 0, choice;
+	for (i = 0; i < 4; ++i)
+		if (sounds[i]) ++count;
+	if (!count) return 0;
+	choice = rand() % count;
+	for (i = 0; i < 4; ++i)
+		if (sounds[i] && choice-- == 0) return sounds[i];
+	return 0;
+}
+
 void TCE_CG_GetGunViewOffsetDuck(int weapon, const vec3_t fallback, vec3_t offset)
 {
 	if (weapon >= 0 && weapon < 64 && tce_cg_hasGunViewOffsetDuck[weapon])

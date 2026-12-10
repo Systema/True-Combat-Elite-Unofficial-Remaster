@@ -1,5 +1,27 @@
 # Lua and WolfAdmin
 
+## Weapon client sounds
+
+The `client` block of a weapon's `.weap` file accepts `TriggerPressSound`,
+`TriggerDepressSound`, `EquipSound`, `UnEquipSound`, and `DropSound`. Repeat a
+key up to four times with different sound paths to select a random variant:
+
+```text
+client {
+    TriggerPressSound sound/weapons/example/trigger1.wav
+    TriggerPressSound sound/weapons/example/trigger2.wav
+    EquipSound sound/weapons/example/draw.wav
+    UnEquipSound sound/weapons/example/holster.wav
+    DropSound sound/weapons/example/drop.wav
+}
+```
+
+Trigger clicks are audible nearby; equip and holster sounds accompany weapon
+switching, while drop sounds accompany an actual weapon dropped into the world.
+Absent holster sounds retain the normal selection sound; absent equip sounds
+retain the existing alternate-switch sound. Existing weapon drops have no
+generic toss sound. The new events require matching client and server modules.
+
 ## Server Lua
 
 Lua is server-side and optional. It is independent of Omni-bot's GameMonkey

@@ -369,25 +369,33 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 				TCE_CG_ParseWeaponConfig(name, info);
 			}
 		}
-		else if (!Q_stricmp(token.string, "flashSound") || !Q_stricmp(token.string, "flashEchoSound") || !Q_stricmp(token.string, "lastShotSound"))
+		else if (!Q_stricmp(token.string, "flashSound") || !Q_stricmp(token.string, "flashEchoSound") ||
+		         !Q_stricmp(token.string, "lastShotSound") || !Q_stricmp(token.string, "TriggerPressSound") ||
+		         !Q_stricmp(token.string, "TriggerDepressSound") || !Q_stricmp(token.string, "EquipSound") ||
+		         !Q_stricmp(token.string, "UnEquipSound") || !Q_stricmp(token.string, "DropSound"))
 		{
-			int *sounds; const char *warning; int slot;
+			int *sounds; int slot;
 			if (!PC_String_ParseNoAlloc(handle, name, sizeof(name)))
 			{
-				return TCE_CG_RW_ParseError(handle, "expected %s filename", !Q_stricmp(token.string, "flashSound")?"flashSound":!Q_stricmp(token.string, "flashEchoSound")?"flashEchoSound":"lastShotSound");
+				return TCE_CG_RW_ParseError(handle, "expected %s filename", token.string);
 			}
 			if (!Q_stricmp(token.string, "flashSound"))
 			{
-				sounds = info->flashSound; warning = "^3WARNING: only up to 4 flashSounds supported per weapon\n";
+				sounds = info->flashSound;
 			}
 			else if (!Q_stricmp(token.string, "flashEchoSound"))
 			{
-				sounds = info->flashEchoSound; warning = "^3WARNING: only up to 4 flashEchoSounds supported per weapon\n";
+				sounds = info->flashEchoSound;
 			}
-			else
+			else if (!Q_stricmp(token.string, "lastShotSound"))
 			{
-				sounds = info->lastShotSound; warning = "^3WARNING: only up to 4 lastShotSound supported per weapon\n";
+				sounds = info->lastShotSound;
 			}
+			else if (!Q_stricmp(token.string, "TriggerPressSound")) sounds = info->triggerPressSound;
+			else if (!Q_stricmp(token.string, "TriggerDepressSound")) sounds = info->triggerDepressSound;
+			else if (!Q_stricmp(token.string, "EquipSound")) sounds = info->equipSound;
+			else if (!Q_stricmp(token.string, "UnEquipSound")) sounds = info->unEquipSound;
+			else sounds = info->dropSound;
 			for (slot = 0; slot < 4; ++slot)
 				if (!sounds[slot])
 				{
@@ -395,7 +403,14 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 				}
 			if (slot == 4)
 			{
-				CG_Printf("%s", warning);
+				if (sounds == info->flashSound)
+					CG_Printf("^3WARNING: only up to 4 flashSounds supported per weapon\n");
+				else if (sounds == info->flashEchoSound)
+					CG_Printf("^3WARNING: only up to 4 flashEchoSounds supported per weapon\n");
+				else if (sounds == info->lastShotSound)
+					CG_Printf("^3WARNING: only up to 4 lastShotSound supported per weapon\n");
+				else
+					CG_Printf("^3WARNING: only up to 4 %s entries supported per weapon\n", token.string);
 			}
 		}
 		else if (!Q_stricmp(token.string, "missileTrailFunc") || !Q_stricmp(token.string, "ejectBrassFunc"))

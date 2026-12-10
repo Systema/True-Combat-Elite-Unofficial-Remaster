@@ -643,6 +643,7 @@ typedef struct
 	int tceKickTime, tceKickDuration;
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 	qboolean tceKickPressed;
+	qboolean tceTriggerFirstStep;
 } pmove_t;
 
 // if a full pmove isn't done on the client, you can just update the angles
@@ -1229,10 +1230,16 @@ typedef enum
 	EV_TCE_KICK_CONTACT,
 	EV_TCE_DOOR_KICK,
 	EV_TCE_DOOR_KICK_OPEN,
+	EV_TCE_TRIGGER_PRESS,
+	EV_TCE_TRIGGER_DEPRESS,
+	EV_TCE_WEAPON_DROP,
+	EV_TCE_WEAPON_EQUIP,
+	EV_TCE_WEAPON_HOLSTER,
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 
-
+typedef char tce_event_wire_bounds_check[
+	(EV_MAX_EVENTS <= EV_EVENT_BIT1 && ET_EVENTS + EV_TCE_WEAPON_DROP <= 255) ? 1 : -1];
 
 // new (10/18/00)
 typedef enum

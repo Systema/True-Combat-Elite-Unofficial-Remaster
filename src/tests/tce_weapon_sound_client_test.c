@@ -1,0 +1,146 @@
+#include "../cgame/tce_weapon_file.c"
+#include "../cgame/cg_event.c"
+#include <ctype.h>
+#include <stdio.h>
+
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "weapon sound client test failed at %d: %s\n", __LINE__, #c); return 1; } } while (0)
+
+static const char *input;
+static int registrations, warnings, errors, calls, played, channel, volume, positional;
+static float lastRange;
+
+int trap_PC_ReadToken(int handle, pc_token_t *token)
+{
+	size_t n = 0;
+	(void)handle;
+	while (isspace((unsigned char)*input)) ++input;
+	if (!*input) return 0;
+	memset(token, 0, sizeof(*token));
+	if (*input == '{' || *input == '}') token->string[n++] = *input++;
+	else while (*input && !isspace((unsigned char)*input) && *input != '{' && *input != '}' &&
+	            n < sizeof(token->string) - 1) token->string[n++] = *input++;
+	return 1;
+}
+
+qboolean PC_String_ParseNoAlloc(int handle, char *out, size_t size)
+{
+	pc_token_t token;
+	if (!trap_PC_ReadToken(handle, &token) || token.string[0] == '}') return qfalse;
+	Q_strncpyz(out, token.string, size);
+	return qtrue;
+}
+
+sfxHandle_t trap_S_RegisterSound(const char *name, qboolean compressed)
+{
+	(void)name; (void)compressed;
+	return ++registrations;
+}
+
+void QDECL CG_Printf(const char *format, ...)
+{
+	(void)format;
+	++warnings;
+}
+
+int TCE_CG_RW_ParseError(int handle, const char *format, ...)
+{
+	(void)handle; (void)format;
+	++errors;
+	return 0;
+}
+
+void TCE_CG_RegisterWeapon(int weapon, int force) { (void)weapon; (void)force; }
+bg_playerclass_t *CG_PlayerClassForClientinfo(clientInfo_t *ci, centity_t *cent)
+{
+	(void)ci; (void)cent; return NULL;
+}
+bg_character_t *CG_CharacterForClientinfo(clientInfo_t *ci, centity_t *cent)
+{
+	(void)ci; (void)cent; return NULL;
+}
+int CG_SoundVolume(vec3_t origin, float amount, float range, int linear)
+{
+	(void)origin; (void)linear;
+	lastRange = range;
+	return (int)amount;
+}
+void trap_S_StartSoundVControl(vec3_t origin, int entity, int chan, sfxHandle_t sound, int gain)
+{
+	(void)entity;
+	++calls; played = sound; channel = chan; volume = gain; positional = origin != NULL;
+}
+
+int main(void)
+{
+	tce_weaponInfo_t media = { 0 };
+	static centity_t cent;
+	static snapshot_t snap;
+	int *sound;
+	int i;
+	const char *keys[] = { "TriggerPressSound", "TriggerDepressSound", "EquipSound", "UnEquipSound", "DropSound" };
+	char fixture[256];
+
+	input = "{ triggerpresssound p1 TriggerPressSound p2 TriggerPressSound p3 "
+	        "TriggerPressSound p4 TriggerPressSound overflow TriggerDepressSound r "
+	        "EquipSound e UnEquipSound u DropSound d }";
+	CHECK(TCE_CG_RW_ParseClient(1, &media));
+	CHECK(registrations == 8 && warnings == 1);
+	CHECK(media.triggerPressSound[0] == 1 && media.triggerPressSound[3] == 4);
+	CHECK(media.triggerDepressSound[0] == 5 && media.equipSound[0] == 6);
+	CHECK(media.unEquipSound[0] == 7 && media.dropSound[0] == 8);
+	for (i = 0; i < 5; ++i)
+	{
+		tce_weaponInfo_t variants = { 0 };
+		int *arrays[] = { variants.triggerPressSound, variants.triggerDepressSound,
+		                  variants.equipSound, variants.unEquipSound, variants.dropSound };
+		int before = registrations, previousWarnings = warnings;
+		snprintf(fixture, sizeof(fixture), "{ %s a %s b %s c %s d %s e }",
+		         keys[i], keys[i], keys[i], keys[i], keys[i]);
+		input = fixture;
+		CHECK(TCE_CG_RW_ParseClient(1, &variants));
+		CHECK(registrations == before + 4 && warnings == previousWarnings + 1);
+		CHECK(arrays[i][0] == before + 1 && arrays[i][3] == before + 4);
+	}
+	input = "{ DropSound";
+	CHECK(!TCE_CG_RW_ParseClient(1, &media) && errors == 1);
+
+	cg.snap = &snap;
+	cgs.media.selectSound = 99;
+	tce_cg_weapons[TCE_WP_TH1] = media;
+	cent.currentState.number = 1;
+	cent.currentState.weapon = TCE_WP_SH1;
+	cent.currentState.eventParm = TCE_WP_TH1;
+	cent.currentState.event = EV_TCE_TRIGGER_PRESS;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 1 && played >= 1 && played <= 4 && channel == CHAN_AUTO);
+	CHECK(volume == 127 && lastRange == 350.f && !positional);
+	cent.currentState.event = EV_TCE_TRIGGER_DEPRESS;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 2 && played == 5 && lastRange == 350.f);
+	cent.currentState.event = EV_CHANGE_WEAPON;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 3 && played == 7 && lastRange == 1200.f);
+	sound = tce_cg_weapons[TCE_WP_TH1].unEquipSound;
+	sound[0] = 0;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 4 && played == 99);
+	cent.currentState.event = EV_TCE_WEAPON_EQUIP;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 5 && played == 6);
+	tce_cg_weapons[TCE_WP_TH1].equipSound[0] = 0;
+	tce_cg_weapons[TCE_WP_TH1].equipSound[3] = 42;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 6 && played == 42);
+	cent.currentState.event = EV_TCE_WEAPON_DROP;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 7 && played == 8 && positional && channel == CHAN_AUTO);
+	cent.currentState.eventParm = TCE_WEAPON_CAPACITY;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 7);
+	cg.tcePortalScopeRendering = qtrue;
+	cent.currentState.eventParm = TCE_WP_TH1;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 7);
+	puts("weapon sound client contract passed");
+	return 0;
+}
