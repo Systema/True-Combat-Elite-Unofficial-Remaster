@@ -6,7 +6,7 @@
 #include <stdio.h>
 extern int AddToClip(playerState_t *,int,int,qboolean);
 static gentity_t ent;static gclient_t client;static byte rawEnt[0x57c],raw[0x2000];
-int main(int argc,char**argv){HMODULE dll;byte*b;int(__cdecl*clip)(void*,int,int,int);void(__cdecl*fill)(void*,int);int(__cdecl*add)(void*,int,int,int);int mode,k,j,w,n=0;int values[]={-30,-1,0,1,29,30,998,999,1000};
+int main(int argc,char**argv){HMODULE dll;byte*b;int(__cdecl*clip)(void*,int,int,int);void(__cdecl*fill)(void*,int);int(__cdecl*add)(void*,int,int,int);int mode,k,j,w,n=0;int values[]={-30,-1,0,1,29,30,240,998,200};
  if(argc!=2||!(dll=LoadLibraryA(argv[1])))return 2;b=(byte*)dll;clip=(void*)(b+0x5c540);fill=(void*)(b+0x5c5f0);add=(void*)(b+0x5c610);ent.client=&client;*(void**)(rawEnt+0x190)=raw;
  for(mode=0;mode<3;++mode)for(k=0;k<64000;++k){int x=0,y=0,count=values[(k/64)%9],reserve=(k/576)%2;
   w=k%64;memset(&client,0x5a,sizeof(client));memset(raw,0x5a,sizeof(raw));

@@ -395,6 +395,15 @@ void Cmd_ListBotGoals_f(gentity_t *ent)
 #endif
 
 
+static void G_GiveCheatAmmo(gentity_t *ent, int weapon, int count)
+{
+	Add_Ammo(ent, weapon, count, qtrue);
+	if (count >= 999)
+	{
+		ent->client->ps.ammo[BG_FindAmmoForWeapon(weapon)] = count;
+	}
+}
+
 /*
 ==================
 Cmd_Give_f
@@ -533,7 +542,7 @@ void Cmd_Give_f(gentity_t *ent)
 			    && ent->client->ps.weapon != WP_SATCHEL && ent->client->ps.weapon != WP_SATCHEL_DET
 			    )
 			{
-				Add_Ammo(ent, ent->client->ps.weapon, amount, qtrue);
+				G_GiveCheatAmmo(ent, ent->client->ps.weapon, amount);
 			}
 		}
 		else
@@ -542,7 +551,7 @@ void Cmd_Give_f(gentity_t *ent)
 			{
 				if (COM_BitCheck(ent->client->ps.weapons, i) && i != WP_SATCHEL && i != WP_SATCHEL_DET)
 				{
-					Add_Ammo(ent, i, 9999, qtrue);
+					G_GiveCheatAmmo(ent, i, 9999);
 				}
 			}
 		}
@@ -558,7 +567,7 @@ void Cmd_Give_f(gentity_t *ent)
 	if (Q_stricmpn(name, "allammo", 7) == 0 && amount)
 	{
 		for ( i = 1 ; i < 64; i++ )
-			Add_Ammo(ent, i, amount, qtrue);
+			G_GiveCheatAmmo(ent, i, amount);
 
 		if (!give_all)
 		{

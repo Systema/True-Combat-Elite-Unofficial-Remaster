@@ -9,6 +9,8 @@
 #include "q_shared.h"
 #include "tce_weapon_ids.h"
 #define TCE_MAX_WEAPONS TCE_WEAPON_CAPACITY
+#define TCE_MAX_CLIP_AMMO 200
+#define TCE_MAX_RESERVE_AMMO 240
 
 typedef struct
 {
@@ -42,7 +44,7 @@ typedef struct
 	int usesWolfAnim, usesPistolAnimMod, usesRecoilAnimMod;
 	int unknown_1c0;
 	int parsed;
-	int unknown_1c8;
+	qboolean maxclipSpecified;            /* 0x1c8; mod-private */
 	qboolean hasTracerRed, hasTracerGreen;
 	qboolean hasFlashlight;
 } tce_weaponDef_t;

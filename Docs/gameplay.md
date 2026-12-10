@@ -46,6 +46,13 @@ Team labels are white; your own Fireteam uses light green. Labels sit above the
 head and fade briefly on loss of visibility. Crosshair names and overhead team
 names have separate HUD options.
 
+Weapon `.specs` files can set `maxclip` from 0 to 200; an omitted value uses
+the class default. For firearms, `.gear` `startClips` counts reserve magazines
+(including for single-round reloads). Reserve ammo starts at `maxclip` times
+`startClips`, capped at 240, and pickups cannot exceed that reserve limit.
+Explicit negative capacities are treated as zero. Knife and grenade reserve
+handling remains unchanged.
+
 ## Damage and spawning
 
 Confirmed bullet contacts use regional head/body/leg damage without extra

@@ -5394,7 +5394,8 @@ static void CG_DrawPlayerStatus(void)
 		weap = CG_PlayerAmmoValue(&ammo, &reserve, &akimbo);
 		if (akimbo >= 0 || reserve >= 0)
 		{
-			long double reciprocal = 1.0L / (long double)weaponDef[weap].maxclip;
+			long double reciprocal = weaponDef[weap].maxclip > 0 ?
+			                         1.0L / (long double)weaponDef[weap].maxclip : 0.0L;
 			fractions[0] = (float)((long double)(float)ammo * reciprocal);
 			if (akimbo >= 0)
 			{
@@ -5535,7 +5536,8 @@ static void CG_DrawPlayerStatus(void)
 			CG_Text_Paint_Ext(840 - width, y, .25f, .25f, colorWhite, buffer, 0, 0, 3, &cgs.media.limboFont1);
 			for (i = 0; i < (akimbo >= 0?2:1); ++i)
 			{
-				x = 830 - width - 8 * i; frac = (float)(i?akimbo:ammo) / maxclip;
+				x = 830 - width - 8 * i;
+				frac = maxclip > 0 ? (float)(i?akimbo:ammo) / maxclip : 0.0f;
 				CG_FilledBar(x, bottom - 19, 6, 9, fg, NULL, bg, frac, 0x55);
 				CG_DrawPic(x, bottom - 19, 6, 9, cgs.media.tceAmmoFrame);
 			}

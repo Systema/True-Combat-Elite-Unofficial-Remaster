@@ -127,6 +127,10 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 					{
 						return TCE_PWF_ParseError(handle, "expected startClips value");
 					}
+					if (def->startClips[weapon] < 0)
+					{
+						def->startClips[weapon] = 0;
+					}
 				}
 				else if (!Q_stricmp(token.string, "equivalentWeaponID"))
 				{

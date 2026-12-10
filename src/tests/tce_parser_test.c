@@ -64,6 +64,29 @@ static qboolean (__cdecl *pcString)(int, char *, size_t);
 static int (__cdecl *originalParse)(const char *, tce_weaponDef_t *);
 void compareWeaponInit(const tce_weaponDef_t *input);
 
+static void normalizeWeaponCapacity(tce_weaponDef_t *expected, const tce_weaponDef_t *actual)
+{
+    int i;
+    for (i = 0; i < TCE_MAX_WEAPONS; ++i) {
+        if (expected[i].pelletCount && expected[i].singleReload &&
+            (expected[i].maxclip < 7) != (actual[i].maxclip < 7))
+            expected[i].loadoutWeight = actual[i].loadoutWeight;
+        expected[i].maxclip = actual[i].maxclip;
+        expected[i].maxclipSpecified = actual[i].maxclipSpecified;
+        expected[i].startingClip = actual[i].startingClip;
+        expected[i].startingAmmo = actual[i].startingAmmo;
+        expected[i].maxammo = actual[i].maxammo;
+    }
+}
+
+static void normalizeGearCapacity(tce_gearDef_t *expected, const tce_gearDef_t *actual)
+{
+    int i;
+    for (i = 0; i < TCE_MAX_WEAPONS; ++i)
+        if (expected->startClips[i] < 0 && actual->startClips[i] == 0)
+            expected->startClips[i] = 0;
+}
+
 int trap_PC_LoadSource(const char *filename) {
     if (loadCount < 128) Q_strncpyz(loadNames[loadCount], filename, 128);
     ++loadCount;
@@ -240,6 +263,11 @@ static void compareParser(char *text, const char *filename) {
     resultB = setjmp(parserAbort) ? -1 : originalParse(filename, &b);
     b.RPMmodifierAuto = a.RPMmodifierAuto;
     b.RPMmodifierBurst = a.RPMmodifierBurst;
+    b.maxclipSpecified = a.maxclipSpecified;
+    if (a.maxclipSpecified) {
+        if (b.maxclip < 0) b.maxclip = 0;
+        if (b.maxclip > TCE_MAX_CLIP_AMMO) b.maxclip = TCE_MAX_CLIP_AMMO;
+    }
     if (resultA != resultB || freedA != freed || memcmp(&a, &b, sizeof(a))) {
         fprintf(stderr, "Parser differs from original: %s\n", filename); exit(1);
     }
@@ -346,6 +374,7 @@ static void compareGear(char *text, const char *available) {
     freedA = freed; loadsA = loadCount; memcpy(namesA, loadNames, sizeof(namesA));
     freed = loadCount = 0; memset(loadNames, 0, sizeof(loadNames));
     resultB = setjmp(parserAbort) ? -1 : originalGear("primary", "fallback", &b);
+    normalizeGearCapacity(&b, &a);
     if (resultA != resultB || freedA != freed || loadsA != loadCount ||
         memcmp(namesA, loadNames, sizeof(namesA)) || memcmp(&a, &b, sizeof(a))) {
         fprintf(stderr, "Gear parser differs: source=%s text=%s\n", available, text); exit(1);
@@ -424,6 +453,7 @@ static void testGearLoader(unsigned char *base, int server) {
         memcpy(savedNames, loadNames, sizeof(savedNames)); strcpy(savedWarning, loaderWarning);
         loadCount = freed = 0; memset(loadNames, 0, sizeof(loadNames)); loaderWarning[0] = 0;
         original();
+        normalizeGearCapacity(originalDef, &gearDef);
         if (memcmp(&gearDef, originalDef, sizeof(gearDef)) || savedLoads != loadCount ||
             savedFreed != freed || memcmp(savedNames, loadNames, sizeof(savedNames)) || strcmp(savedWarning, loaderWarning)) {
             fprintf(stderr, "CG_LoadGearDef mismatch: mode=%d map=%s source=%d cached=%d\n", modes[i], maps[j], source, cached); exit(1);
@@ -464,6 +494,8 @@ static void testServerWeaponLoader(unsigned char *base) {
         loadCount = freed = 0; memset(loadNames, 0, sizeof(loadNames)); loaderWarning[0] = 0;
         abortedB = setjmp(parserAbort);
         if (!abortedB) original();
+        normalizeWeaponCapacity(originalWeapons, weaponDef);
+        normalizeGearCapacity(originalGearDef, &gearDef);
         if (abortedA != abortedB || memcmp(weaponDef, originalWeapons, sizeof(weaponDef)) || memcmp(&gearDef, originalGearDef, sizeof(gearDef)) ||
             savedLoads != loadCount || savedFreed != freed || memcmp(savedNames, loadNames, sizeof(savedNames)) ||
             strcmp(savedWarnings, loaderWarning)) {
@@ -498,6 +530,8 @@ static void testServerLoadPipeline(unsigned char *base, const char *directory) {
         loadCount = freed = 0; memset(loadNames, 0, sizeof(loadNames)); loaderWarning[0] = 0;
         b = setjmp(parserAbort);
         if (!b) { originalGearLoad(); originalWeaponLoad(); }
+        normalizeWeaponCapacity(originalWeapons, weaponDef);
+        normalizeGearCapacity(originalGearDef, &gearDef);
         if (a || b || memcmp(weaponDef, originalWeapons, sizeof(weaponDef)) || memcmp(&gearDef, originalGearDef, sizeof(gearDef)) ||
             savedLoads != loadCount || savedFreed != freed || memcmp(savedNames, loadNames, sizeof(savedNames)) || strcmp(savedWarnings, loaderWarning)) {
             fprintf(stderr, "Server asset pipeline mismatch: mode=%d map=%s\n", modes[mode], maps[map]); exit(1);
@@ -835,6 +869,7 @@ static void testClientRegistration(unsigned char *base) {
         memcpy(savedNames,loadNames,sizeof(savedNames));strcpy(savedCalls,rendererCalls);strcpy(savedWarnings,loaderWarning);
         loadCount=freed=renderCallCount=0;memset(loadNames,0,sizeof(loadNames));rendererCalls[0]=loaderWarning[0]=0;
         original(id,force);
+        normalizeWeaponCapacity(weapons, weaponDef);
         if(loads!=loadCount || releases!=freed || calls!=renderCallCount || memcmp(savedNames,loadNames,sizeof(savedNames)) || strcmp(savedCalls,rendererCalls) || strcmp(savedWarnings,loaderWarning) ||
            memcmp(media,tce_cg_weapons,sizeof(tce_cg_weapons)) || memcmp(weapons,weaponDef,sizeof(weaponDef)) || memcmp(gear,&gearDef,sizeof(gearDef))) {
             fprintf(stderr,"Client registration mismatch id=%d scenario=%d cached=%d force=%d\n%s\n%s",id,scenario,cached,force,savedWarnings,loaderWarning);exit(1);

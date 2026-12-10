@@ -60,16 +60,17 @@ static int TCE_WeaponScopeExceeds(float value, float maximum)
 int BG_InitializeWeaponDef(tce_weaponDef_t *w)
 {
 	const int *table;
-	int       i, defaultClip, clipLimit;
-	unsigned int clipLimitBits;
+	int       i, defaultClip;
+	qboolean  utility;
 	if (!w->parsed)
 	{
 		w->RPMmodifierAuto = 0;
 		w->RPMmodifierBurst = 0;
 	}
 	w->hasFlashlight = w->hasFlashlight ? qtrue : qfalse;
-	if (!Q_stricmp(w->weapClass, "K") || !Q_stricmp(w->weapClass, "DC") ||
-	    !Q_stricmp(w->weapClass, "G"))
+	utility = !Q_stricmp(w->weapClass, "K") || !Q_stricmp(w->weapClass, "DC") ||
+	          !Q_stricmp(w->weapClass, "G");
+	if (utility)
 	{
 		if (!Q_stricmp(w->weapClass, "K"))
 		{
@@ -206,22 +207,33 @@ int BG_InitializeWeaponDef(tce_weaponDef_t *w)
 	w->unknown_120 = table[26]; w->loadoutWeight = table[27];
 	w->unknown_19c = 300;
 	w->unknown_1a0 = 800;
-	clipLimitBits = (unsigned int)defaultClip + 3u;
-	memcpy(&clipLimit, &clipLimitBits, sizeof(clipLimit));
-	if (w->maxclip == 0)
+	if (w->maxclip == 0 && !w->maxclipSpecified)
 	{
 		w->maxclip = defaultClip;
 	}
-	else if (w->maxclip > clipLimit)
+	if (w->maxclip > TCE_MAX_CLIP_AMMO)
 	{
-		w->maxclip = clipLimit;
+		w->maxclip = TCE_MAX_CLIP_AMMO;
 	}
-	else if (w->maxclip < 1)
+	else if (w->maxclip < 0)
 	{
-		w->maxclip = 1;
+		w->maxclip = 0;
 	}
 	w->startingClip = w->maxclip;
-	if (w->startClips >= 0)
+	if (!utility)
+	{
+		if (w->startClips >= 0)
+		{
+			long long ammo = (long long)w->startClips * w->maxclip;
+			w->startingAmmo = ammo > TCE_MAX_RESERVE_AMMO ? TCE_MAX_RESERVE_AMMO : (int)ammo;
+		}
+		else if (w->startingAmmo > TCE_MAX_RESERVE_AMMO)
+		{
+			w->startingAmmo = TCE_MAX_RESERVE_AMMO;
+		}
+		w->maxammo = w->startingAmmo;
+	}
+	else if (w->startClips >= 0)
 	{
 		if (w->singleReload)
 		{
@@ -229,7 +241,6 @@ int BG_InitializeWeaponDef(tce_weaponDef_t *w)
 		}
 		else
 		{
-			/* Both originals retain the low 32 bits before the signed clamp. */
 			unsigned int ammo = (unsigned int)w->startClips * (unsigned int)w->maxclip;
 			memcpy(&w->startingAmmo, &ammo, sizeof(w->startingAmmo));
 		}

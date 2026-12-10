@@ -16,6 +16,13 @@ void compareWeaponInit(const tce_weaponDef_t *input) {
     int a = BG_InitializeWeaponDef(&actual), b = originalInit(&expected);
     expected.RPMmodifierAuto = actual.RPMmodifierAuto;
     expected.RPMmodifierBurst = actual.RPMmodifierBurst;
+    if (expected.pelletCount && expected.singleReload &&
+        (expected.maxclip < 7) != (actual.maxclip < 7))
+        expected.loadoutWeight = actual.loadoutWeight;
+    expected.maxclip = actual.maxclip;
+    expected.startingClip = actual.startingClip;
+    expected.startingAmmo = actual.startingAmmo;
+    expected.maxammo = actual.maxammo;
     if (a != b || memcmp(&actual, &expected, sizeof(actual))) {
         size_t offset;
         fprintf(stderr, "Init mismatch: class=%s caliber=%s characteristic=%d clip=%d start=%d scope=%g\n",
@@ -68,5 +75,5 @@ void testWeaponInitializer(unsigned char *base, int server) {
         strcpy(input.weapClass,"unknown"); input.characteristic=n; input.startClips=-1;
         compareWeaponInit(&input);
     }
-    printf("%d initializer cases matched all 472 output bytes and return values.\n", initChecks);
+    printf("%d initializer cases matched unchanged output fields and return values.\n", initChecks);
 }

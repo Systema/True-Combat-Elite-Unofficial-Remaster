@@ -1,0 +1,150 @@
+#include "../game/g_items.c"
+#include "../game/tce_weapon_parse.c"
+#include "../game/tce_gear_parse.c"
+#include <ctype.h>
+#include <stdio.h>
+
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "ammo capacity test failed line %d: %s\n", __LINE__, #c); return 1; } } while (0)
+
+static const char *input;
+
+int trap_PC_LoadSource(const char *filename)
+{
+	(void)filename;
+	return 1;
+}
+
+int trap_PC_FreeSource(int handle)
+{
+	(void)handle;
+	return 1;
+}
+
+int trap_PC_SourceFileAndLine(int handle, char *filename, int *line)
+{
+	(void)handle;
+	strcpy(filename, "fixture");
+	*line = 1;
+	return 1;
+}
+
+int trap_PC_ReadToken(int handle, pc_token_t *token)
+{
+	size_t n = 0;
+	(void)handle;
+	while (isspace((unsigned char)*input))
+		++input;
+	if (!*input)
+		return 0;
+	memset(token, 0, sizeof(*token));
+	if (*input == '{' || *input == '}' || *input == '-')
+		token->string[n++] = *input++;
+	else
+		while (*input && !isspace((unsigned char)*input) &&
+		       *input != '{' && *input != '}' && n < sizeof(token->string) - 1)
+			token->string[n++] = *input++;
+	if (isdigit((unsigned char)token->string[0]))
+	{
+		token->type = TT_NUMBER;
+		token->intvalue = atoi(token->string);
+		token->floatvalue = (float)token->intvalue;
+	}
+	return 1;
+}
+
+static int parseWeapon(tce_weaponDef_t *weapon, const char *text, int clips)
+{
+	memset(weapon, 0, sizeof(*weapon));
+	input = text;
+	if (!BG_ParseWeaponDef("fixture.specs", weapon))
+		return 0;
+	weapon->startClips = clips;
+	return BG_InitializeWeaponDef(weapon);
+}
+
+int main(void)
+{
+	static gentity_t ent;
+	static gclient_t client;
+	tce_gearDef_t gear = { 0 };
+	tce_weaponDef_t *weapon = &weaponDef[TCE_WP_TH1];
+	const char *classes[] = { "P", "SMG", "CAR", "MBR", "SG", "SR", "K", "DC", "G" };
+	const char *calibers[] = { "9x19", "556x45", "76", "338LAPUA" };
+	char spec[128];
+	int i, j;
+
+	for (i = 0; i < (int)(sizeof(classes) / sizeof(classes[0])); ++i)
+	{
+		for (j = 0; j < (int)(sizeof(calibers) / sizeof(calibers[0])); ++j)
+		{
+			Com_sprintf(spec, sizeof(spec), "weaponDef { weapClass %s caliberClass %s maxclip 200 }",
+			            classes[i], calibers[j]);
+			CHECK(parseWeapon(weapon, spec, 1));
+			CHECK(weapon->maxclip == 200 && weapon->startingClip == 200);
+		}
+	}
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass SG caliberClass 76 maxclip 201 }", 1));
+	CHECK(weapon->maxclip == 200 && weapon->startingClip == 200);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR maxclip - 1 }", 5));
+	CHECK(weapon->maxclip == 0 && weapon->startingClip == 0 && weapon->maxammo == 0);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR maxclip 0 }", 5));
+	CHECK(weapon->maxclip == 0 && weapon->startingClip == 0 && weapon->maxammo == 0);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR }", -1));
+	CHECK(weapon->maxclip == 30 && weapon->startingClip == 30 && weapon->startingAmmo == 90);
+
+	input = "gear_manager { gm_weapon { weaponID TH1 startClips 5 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
+	CHECK(gear.startClips[TCE_WP_TH1] == 5);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR caliberClass 556x45 maxclip 20 }",
+	                  gear.startClips[TCE_WP_TH1]));
+	CHECK(weapon->startingClip == 20 && weapon->startingAmmo == 100 && weapon->maxammo == 100);
+	ent.client = &client;
+	client.ps.ammo[TCE_WP_TH1] = 60;
+	CHECK(BG_MaxAmmoForWeapon(TCE_WP_TH1, client.sess.skill) == 100);
+	CHECK(Add_Ammo(&ent, TCE_WP_TH1, 25, qfalse));
+	CHECK(client.ps.ammo[TCE_WP_TH1] == 85);
+	CHECK(Add_Ammo(&ent, TCE_WP_TH1, INT_MAX, qfalse));
+	CHECK(client.ps.ammo[TCE_WP_TH1] == 100);
+	{
+		int alias = TCE_WP_SH4;
+		int pool = BG_FindAmmoForWeapon(alias);
+		CHECK(pool != alias);
+		CHECK(parseWeapon(&weaponDef[alias], "weaponDef { weapClass P maxclip 20 }", 5));
+		weaponDef[pool].maxammo = 10;
+		client.ps.ammo[pool] = 90;
+		CHECK(Add_Ammo(&ent, alias, 100, qfalse));
+		CHECK(client.ps.ammo[pool] == 100);
+	}
+	CHECK(!Add_Ammo(&ent, TCE_WP_TH1, 1, qfalse));
+	CHECK(client.ps.ammo[TCE_WP_TH1] == 100);
+	{
+		gentity_t dropped = { 0 };
+		gitem_t item = { 0 };
+		memset(&client, 0, sizeof(client));
+		item.giTag = TCE_WP_TH1;
+		dropped.item = &item;
+		dropped.count = 9999;
+		dropped.count2 = 200;
+		g_gametype.integer = 7;
+		level.time = 2000;
+		CHECK(Pickup_Weapon(&dropped, &ent) == -1);
+		CHECK(client.ps.ammo[TCE_WP_TH1] == 100);
+		CHECK(client.ps.ammoclip[TCE_WP_TH1] == 20);
+		client.ps.ammo[TCE_WP_TH1] = 50;
+		CHECK(Pickup_Weapon(&dropped, &ent) == -1);
+		CHECK(client.ps.ammo[TCE_WP_TH1] == 100);
+	}
+
+	input = "gear_manager { gm_weapon { weaponID TH1 startClips 4 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass SMG maxclip 100 }",
+	                  gear.startClips[TCE_WP_TH1]));
+	CHECK(weapon->startingClip == 100 && weapon->startingAmmo == 240 && weapon->maxammo == 240);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass SG maxclip 200 singleReload 1 }", 2147483647));
+	CHECK(weapon->startingClip == 200 && weapon->startingAmmo == 240 && weapon->maxammo == 240);
+	input = "gear_manager { gm_weapon { weaponID TH1 startClips - 1 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
+	CHECK(gear.startClips[TCE_WP_TH1] == 0);
+	puts("ammo capacity contract passed");
+	return 0;
+}

@@ -14,6 +14,7 @@
 #include "tce_bg.h"
 #include "tce_trajectory.h"
 #include "tce_numeric.h"
+#include <limits.h>
 
 
 
@@ -349,7 +350,10 @@ int Add_Ammo(gentity_t *ent, int weapon, int count, qboolean fillClip)
 {
 	int ammoweap = BG_FindAmmoForWeapon(weapon);
 	int originalCount;
-	int maxammo = BG_MaxAmmoForWeapon(ammoweap, ent->client->sess.skill);
+	int limitWeapon = weapon >= 0 && weapon < TCE_MAX_WEAPONS && weaponDef[weapon].parsed ?
+	                  weapon : ammoweap;
+	int maxammo = BG_MaxAmmoForWeapon(limitWeapon, ent->client->sess.skill);
+	long long total;
 
 	originalCount = ent->client->ps.ammo[ammoweap];
 
@@ -383,26 +387,15 @@ int Add_Ammo(gentity_t *ent, int weapon, int count, qboolean fillClip)
 	 * numeric SDK 5/6 are ordinary TC inventory pools. */
 	if (ammoweap == 65 || ammoweap == 66)
 	{
-		ent->client->ps.ammoclip[ammoweap] += count;
-
-		if (ent->client->ps.ammoclip[ammoweap] > maxammo)
-		{
-			ent->client->ps.ammoclip[ammoweap] = maxammo;   // - ent->client->ps.ammoclip[BG_FindClipForWeapon(weapon)];
-		}
+		total = (long long)ent->client->ps.ammoclip[ammoweap] + count;
+		ent->client->ps.ammoclip[ammoweap] = total > maxammo ? maxammo :
+		                                     total < INT_MIN ? INT_MIN : (int)total;
 	}
 	else
 	{
-		ent->client->ps.ammo[ammoweap] += count;
-
-		if (ent->client->ps.ammo[ammoweap] > maxammo)
-		{
-			ent->client->ps.ammo[ammoweap] = maxammo;   // - ent->client->ps.ammoclip[BG_FindClipForWeapon(weapon)];
-		}
-	}
-
-	if (count >= 999)  // 'really, give /all/'
-	{
-		ent->client->ps.ammo[ammoweap] = count;
+		total = (long long)ent->client->ps.ammo[ammoweap] + count;
+		ent->client->ps.ammo[ammoweap] = total > maxammo ? maxammo :
+		                                 total < INT_MIN ? INT_MIN : (int)total;
 	}
 
 	return (ent->client->ps.ammo[ammoweap] > originalCount);
@@ -1023,14 +1016,21 @@ int Pickup_Weapon(gentity_t *ent, gentity_t *other)
 					int sidearm = G_GetSecondaryWeaponForClient(other->client);
 					Add_Ammo(other, sidearm, weaponDef[sidearm].maxclip, qfalse);
 				}
-				other->client->ps.ammo[BG_FindClipForWeapon(weapon)] = quantity;
+				Add_Ammo(other, weapon, quantity, qfalse);
 				if (ent->count2)
 				{
-					other->client->ps.ammoclip[BG_FindClipForWeapon(weapon)] = ent->count2;
+					int clip = ent->count2;
+					if (weaponDef[weapon].parsed && clip > weaponDef[weapon].maxclip)
+					{
+						clip = weaponDef[weapon].maxclip;
+					}
+					other->client->ps.ammoclip[BG_FindClipForWeapon(weapon)] = clip;
 				}
 				if (!TCE_FloatIsZeroOrNaN(ent->delay))
 				{
-					other->client->ps.ammo[weapAlts[weapon]] = TCE_TruncateNativeInteger((long double)ent->delay);
+					int alt = weapAlts[weapon];
+					other->client->ps.ammo[BG_FindAmmoForWeapon(alt)] = 0;
+					Add_Ammo(other, alt, TCE_TruncateNativeInteger((long double)ent->delay), qfalse);
 				}
 			}
 		}

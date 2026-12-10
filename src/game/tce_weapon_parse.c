@@ -68,6 +68,7 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	int          ok, handle;
 	definition->RPMmodifierAuto = 0;
 	definition->RPMmodifierBurst = 0;
+	definition->maxclipSpecified = qfalse;
 	handle = trap_PC_LoadSource(filename);
 	if (!handle)
 	{
@@ -113,6 +114,14 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		if (!ok)
 		{
 			return TCE_PWF_ParseError(handle, "%s", fields[i].error);
+		}
+		if (fields[i].offset == offsetof(tce_weaponDef_t, maxclip))
+		{
+			definition->maxclipSpecified = qtrue;
+			if (definition->maxclip < 0)
+				definition->maxclip = 0;
+			else if (definition->maxclip > TCE_MAX_CLIP_AMMO)
+				definition->maxclip = TCE_MAX_CLIP_AMMO;
 		}
 	}
 	/* Original accepts EOF after the opening brace; preserve that behavior. */
