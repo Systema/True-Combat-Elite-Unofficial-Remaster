@@ -823,6 +823,8 @@ typedef enum
 
 	PW_ADRENALINE,
 
+	/* Not spare mod slots: spectator blackout and multiview use these, and
+	 * ClientEndFrame clears/ages powerups for non-spectators. */
 	PW_BLACKOUT     = 14,   // OSP - spec blackouts. FIXME: we don't need 32bits here...relocate
 	PW_MVCLIENTLIST = 15,   // OSP - MV client info.. need a full 32 bits
 
@@ -1235,6 +1237,7 @@ typedef enum
 	EV_TCE_WEAPON_DROP,
 	EV_TCE_WEAPON_EQUIP,
 	EV_TCE_WEAPON_HOLSTER,
+	EV_TCE_WEAPON_SWITCH, /* eventParm is the weapon initiating the switch. */
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 

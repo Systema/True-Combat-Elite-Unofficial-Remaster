@@ -2456,6 +2456,7 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 	case EV_TCE_WEAPON_EQUIP:
 	case EV_TCE_WEAPON_DROP:
 	case EV_TCE_WEAPON_HOLSTER:
+	case EV_TCE_WEAPON_SWITCH:
 	{
 		int sound = 0, volume = tceEventVolume;
 		int weapon = es->eventParm;
@@ -2475,6 +2476,8 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 				sound = TCE_CG_PickWeaponSound(media->equipSound);
 			else if (event == EV_TCE_WEAPON_DROP)
 				sound = TCE_CG_PickWeaponSound(media->dropSound);
+			else if (event == EV_TCE_WEAPON_SWITCH)
+				sound = TCE_CG_PickWeaponSound(media->weaponSwitchSound);
 			else
 				sound = TCE_CG_PickWeaponSound(media->unEquipSound);
 		}

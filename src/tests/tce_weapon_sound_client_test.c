@@ -142,6 +142,25 @@ int main(void)
 	cent.currentState.eventParm = TCE_WP_TH1;
 	CG_EntityEvent(&cent, cent.lerpOrigin);
 	CHECK(calls == 7);
+	cg.tcePortalScopeRendering = qfalse;
+	cent.currentState.event = EV_TCE_WEAPON_SWITCH;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 7);
+	tce_cg_weapons[TCE_WP_TH1].weaponSwitchSound[1] = 43;
+	tce_cg_weapons[TCE_WP_TH1].weaponSwitchSound[3] = 44;
+	for (i = 0; i < 32; ++i)
+	{
+		CG_EntityEvent(&cent, cent.lerpOrigin);
+		CHECK(calls == 8 + i && (played == 43 || played == 44));
+		CHECK(!positional && channel == CHAN_AUTO && volume == 127);
+	}
+	cent.currentState.eventParm = TCE_WEAPON_CAPACITY;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 39);
+	cg.tcePortalScopeRendering = qtrue;
+	cent.currentState.eventParm = TCE_WP_TH1;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == 39);
 	puts("weapon sound client contract passed");
 	return 0;
 }
