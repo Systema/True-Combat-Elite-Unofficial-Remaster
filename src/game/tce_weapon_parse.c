@@ -60,7 +60,13 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		FIELD(usesWolfAnim, FIELD_INT, "expected usesWolfAnimvalue"),
 		FIELD(usesPistolAnimMod, FIELD_INT, "expected usesPistolAnimMod value"),
 		FIELD(usesRecoilAnimMod, FIELD_INT, "expected usesRecoilAnimMod value"),
-		{ "HasFlashlight", offsetof(tce_weaponDef_t, hasFlashlight), FIELD_INT, "expected HasFlashlight value" }
+		{ "HasFlashlight", offsetof(tce_weaponDef_t, hasFlashlight), FIELD_INT, "expected HasFlashlight value" },
+		FIELD(hasWeaponSwitch, FIELD_INT, "expected HasWeaponSwitch value"),
+		FIELD(weaponSwitchInstant, FIELD_INT, "expected WeaponSwitchInstant value"),
+		FIELD(weaponSwitchAmmoPool, FIELD_INT, "expected WeaponSwitchAmmoPool value"),
+		FIELD(weaponSwitchToggleScope, FIELD_INT, "expected WeaponSwitchToggleScope value"),
+		FIELD(weaponSwitchDisableScope, FIELD_INT, "expected WeaponSwitchDisableScope value"),
+		FIELD(weaponSwitchEnableScope, FIELD_INT, "expected WeaponSwitchEnableScope value")
 #undef FIELD
 	};
 	pc_token_t   token;
@@ -69,6 +75,12 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	definition->RPMmodifierAuto = 0;
 	definition->RPMmodifierBurst = 0;
 	definition->maxclipSpecified = qfalse;
+	definition->hasWeaponSwitch = 0;
+	definition->weaponSwitchInstant = 0;
+	definition->weaponSwitchAmmoPool = 0;
+	definition->weaponSwitchToggleScope = 0;
+	definition->weaponSwitchDisableScope = 0;
+	definition->weaponSwitchEnableScope = 0;
 	handle = trap_PC_LoadSource(filename);
 	if (!handle)
 	{
@@ -123,6 +135,12 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 			else if (definition->maxclip > TCE_MAX_CLIP_AMMO)
 				definition->maxclip = TCE_MAX_CLIP_AMMO;
 		}
+	}
+	if (!!definition->weaponSwitchToggleScope + !!definition->weaponSwitchDisableScope +
+	    !!definition->weaponSwitchEnableScope > 1)
+	{
+		definition->parsed = 0;
+		return TCE_PWF_ParseError(handle, "conflicting WeaponSwitch scope flags");
 	}
 	/* Original accepts EOF after the opening brace; preserve that behavior. */
 	definition->parsed = 1;

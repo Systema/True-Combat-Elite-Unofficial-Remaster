@@ -53,6 +53,8 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 	memset(def->requiredSkillTerror, 0, sizeof(def->requiredSkillTerror));
 	memset(def->hasRequiredSkillSpecops, 0, sizeof(def->hasRequiredSkillSpecops));
 	memset(def->hasRequiredSkillTerror, 0, sizeof(def->hasRequiredSkillTerror));
+	memset(def->weaponSwitchFile, 0, sizeof(def->weaponSwitchFile));
+	memset(def->weaponSwitchID, 0, sizeof(def->weaponSwitchID));
 	while (trap_PC_ReadToken(handle, &token) && token.string[0] != '}')
 	{
 #define GROUP(key, field, error) \
@@ -95,6 +97,22 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 					if (!PC_String_ParseNoAlloc(handle, def->weaponFile[weapon], 64))
 					{
 						return TCE_PWF_ParseError(handle, "expected weaponFile filename");
+					}
+				}
+				else if (!Q_stricmp(token.string, "WeaponSwitchFile"))
+				{
+					if (!PC_String_ParseNoAlloc(handle, def->weaponSwitchFile[weapon],
+					                            sizeof(def->weaponSwitchFile[weapon])))
+					{
+						return TCE_PWF_ParseError(handle, "expected WeaponSwitchFile filename");
+					}
+				}
+				else if (!Q_stricmp(token.string, "WeaponSwitchID"))
+				{
+					if (!PC_String_ParseNoAlloc(handle, def->weaponSwitchID[weapon],
+					                            sizeof(def->weaponSwitchID[weapon])))
+					{
+						return TCE_PWF_ParseError(handle, "expected WeaponSwitchID");
 					}
 				}
 				else if (!Q_stricmp(token.string, "team"))

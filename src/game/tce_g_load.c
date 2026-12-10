@@ -54,6 +54,10 @@ void G_LoadWeaponDef(void)
 		{
 			G_Printf("^1WARNING: Server failed to initialize weapon %i according to %s\n", i, filename);
 		}
+		if (weapon->hasWeaponSwitch)
+		{
+			G_Printf("^1WARNING: Weapon switching is not implemented for weapon %i\n", i);
+		}
 	}
 	BG_InitializeWeaponCollisionBounds();
 }

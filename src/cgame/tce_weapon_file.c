@@ -372,7 +372,8 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 		else if (!Q_stricmp(token.string, "flashSound") || !Q_stricmp(token.string, "flashEchoSound") ||
 		         !Q_stricmp(token.string, "lastShotSound") || !Q_stricmp(token.string, "TriggerPressSound") ||
 		         !Q_stricmp(token.string, "TriggerDepressSound") || !Q_stricmp(token.string, "EquipSound") ||
-		         !Q_stricmp(token.string, "UnEquipSound") || !Q_stricmp(token.string, "DropSound"))
+		         !Q_stricmp(token.string, "UnEquipSound") || !Q_stricmp(token.string, "DropSound") ||
+		         !Q_stricmp(token.string, "WeaponSwitchSound"))
 		{
 			int *sounds; int slot;
 			if (!PC_String_ParseNoAlloc(handle, name, sizeof(name)))
@@ -395,7 +396,8 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 			else if (!Q_stricmp(token.string, "TriggerDepressSound")) sounds = info->triggerDepressSound;
 			else if (!Q_stricmp(token.string, "EquipSound")) sounds = info->equipSound;
 			else if (!Q_stricmp(token.string, "UnEquipSound")) sounds = info->unEquipSound;
-			else sounds = info->dropSound;
+			else if (!Q_stricmp(token.string, "DropSound")) sounds = info->dropSound;
+			else sounds = info->weaponSwitchSound;
 			for (slot = 0; slot < 4; ++slot)
 				if (!sounds[slot])
 				{

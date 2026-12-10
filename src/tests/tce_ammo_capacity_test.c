@@ -99,10 +99,24 @@ int main(void)
 	CHECK(weapon->maxclip == 0 && weapon->startingClip == 0 && weapon->maxammo == 0);
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR }", -1));
 	CHECK(weapon->maxclip == 30 && weapon->startingClip == 30 && weapon->startingAmmo == 90);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR hasweaponswitch 1 "
+	                  "WeaponSwitchInstant 1 WeaponSwitchAmmoPool 1 WeaponSwitchEnableScope 1 }", 1));
+	CHECK(weapon->hasWeaponSwitch == 1 && weapon->weaponSwitchInstant == 1);
+	CHECK(weapon->weaponSwitchAmmoPool == 1 && weapon->weaponSwitchEnableScope == 1);
+	CHECK(!weapon->weaponSwitchDisableScope && !weapon->weaponSwitchToggleScope);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR }", 1));
+	CHECK(!weapon->hasWeaponSwitch && !weapon->weaponSwitchInstant &&
+	      !weapon->weaponSwitchAmmoPool && !weapon->weaponSwitchToggleScope &&
+	      !weapon->weaponSwitchDisableScope && !weapon->weaponSwitchEnableScope);
+	CHECK(!parseWeapon(weapon, "weaponDef { WeaponSwitchToggleScope 1 WeaponSwitchDisableScope 1 }", 1));
+	CHECK(!parseWeapon(weapon, "weaponDef { WeaponSwitchEnableScope 1 WeaponSwitchDisableScope 1 }", 1));
 
-	input = "gear_manager { gm_weapon { weaponID TH1 startClips 5 } }";
+	input = "gear_manager { gm_weapon { weaponID TH1 startClips 5 "
+	        "weaponswitchfile alternate WeaponSwitchID TH2 } }";
 	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
 	CHECK(gear.startClips[TCE_WP_TH1] == 5);
+	CHECK(!strcmp(gear.weaponSwitchFile[TCE_WP_TH1], "alternate"));
+	CHECK(!strcmp(gear.weaponSwitchID[TCE_WP_TH1], "TH2"));
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR caliberClass 556x45 maxclip 20 }",
 	                  gear.startClips[TCE_WP_TH1]));
 	CHECK(weapon->startingClip == 20 && weapon->startingAmmo == 100 && weapon->maxammo == 100);
@@ -145,6 +159,7 @@ int main(void)
 
 	input = "gear_manager { gm_weapon { weaponID TH1 startClips 4 } }";
 	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
+	CHECK(!gear.weaponSwitchFile[TCE_WP_TH1][0] && !gear.weaponSwitchID[TCE_WP_TH1][0]);
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass SMG maxclip 100 }",
 	                  gear.startClips[TCE_WP_TH1]));
 	CHECK(weapon->startingClip == 100 && weapon->startingAmmo == 240 && weapon->maxammo == 240);

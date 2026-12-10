@@ -47,6 +47,12 @@ typedef struct
 	qboolean maxclipSpecified;            /* 0x1c8; mod-private */
 	qboolean hasTracerRed, hasTracerGreen;
 	qboolean hasFlashlight;
+	int hasWeaponSwitch;
+	int weaponSwitchInstant;
+	int weaponSwitchAmmoPool;
+	int weaponSwitchToggleScope;
+	int weaponSwitchDisableScope;
+	int weaponSwitchEnableScope;
 } tce_weaponDef_t;
 
 typedef struct
@@ -64,10 +70,12 @@ typedef struct
 	int requiredSkillTerror[TCE_MAX_WEAPONS][3];
 	qboolean hasRequiredSkillSpecops[TCE_MAX_WEAPONS];
 	qboolean hasRequiredSkillTerror[TCE_MAX_WEAPONS];
+	char weaponSwitchFile[TCE_MAX_WEAPONS][MAX_QPATH];
+	char weaponSwitchID[TCE_MAX_WEAPONS][32];
 } tce_gearDef_t;
 
 /* C89-compatible compile-time checks for the recovered 32-bit layouts. */
-typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1d8 ? 1 : -1];
+typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1f0 ? 1 : -1];
 typedef char tce_rpm_auto_offset_check[offsetof(tce_weaponDef_t, RPMmodifierAuto) == 0x044 ? 1 : -1];
 typedef char tce_rpm_burst_offset_check[offsetof(tce_weaponDef_t, RPMmodifierBurst) == 0x048 ? 1 : -1];
 typedef char tce_maxclip_offset_check[offsetof(tce_weaponDef_t, maxclip) == 0x0d8 ? 1 : -1];
@@ -75,7 +83,7 @@ typedef char tce_single_reload_offset_check[offsetof(tce_weaponDef_t, singleRelo
 typedef char tce_weight_offset_check[offsetof(tce_weaponDef_t, loadoutWeight) == 0x11c ? 1 : -1];
 typedef char tce_firemode_offset_check[offsetof(tce_weaponDef_t, semiauto) == 0x15c ? 1 : -1];
 typedef char tce_parsed_offset_check[offsetof(tce_weaponDef_t, parsed) == 0x1c4 ? 1 : -1];
-typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x2008 ? 1 : -1];
+typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x3808 ? 1 : -1];
 
 extern tce_weaponDef_t weaponDef[TCE_MAX_WEAPONS];
 extern tce_gearDef_t   gearDef;

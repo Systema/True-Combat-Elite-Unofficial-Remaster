@@ -77,7 +77,7 @@ int main(void)
 	static snapshot_t snap;
 	int *sound;
 	int i;
-	const char *keys[] = { "TriggerPressSound", "TriggerDepressSound", "EquipSound", "UnEquipSound", "DropSound" };
+	const char *keys[] = { "TriggerPressSound", "TriggerDepressSound", "EquipSound", "UnEquipSound", "DropSound", "weaponswitchsound" };
 	char fixture[256];
 
 	input = "{ triggerpresssound p1 TriggerPressSound p2 TriggerPressSound p3 "
@@ -88,11 +88,12 @@ int main(void)
 	CHECK(media.triggerPressSound[0] == 1 && media.triggerPressSound[3] == 4);
 	CHECK(media.triggerDepressSound[0] == 5 && media.equipSound[0] == 6);
 	CHECK(media.unEquipSound[0] == 7 && media.dropSound[0] == 8);
-	for (i = 0; i < 5; ++i)
+	for (i = 0; i < 6; ++i)
 	{
 		tce_weaponInfo_t variants = { 0 };
 		int *arrays[] = { variants.triggerPressSound, variants.triggerDepressSound,
-		                  variants.equipSound, variants.unEquipSound, variants.dropSound };
+		                  variants.equipSound, variants.unEquipSound, variants.dropSound,
+		                  variants.weaponSwitchSound };
 		int before = registrations, previousWarnings = warnings;
 		snprintf(fixture, sizeof(fixture), "{ %s a %s b %s c %s d %s e }",
 		         keys[i], keys[i], keys[i], keys[i], keys[i]);

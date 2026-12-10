@@ -6255,7 +6255,7 @@ static qboolean PM_TCECancelAim(void)
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
 /* TCE movement/shot instability controller. Explicit stores model the
  * native value path; compiled x87 precision and conversion ABI remain open. */
-typedef char aimRecoveryLayout[(sizeof(tce_weaponDef_t) == 0x1d8 &&
+typedef char aimRecoveryLayout[(sizeof(tce_weaponDef_t) == 0x1f0 &&
                                 offsetof(tce_weaponDef_t, unknown_0f8) + 4 * sizeof(int) == 0x108 &&
                                 offsetof(tce_weaponDef_t, unknown_0f8) + 5 * sizeof(int) == 0x10c &&
                                 offsetof(tce_weaponDef_t, scoped) == 0x174) ? 1 : -1];

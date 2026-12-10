@@ -66,6 +66,12 @@ int BG_InitializeWeaponDef(tce_weaponDef_t *w)
 	{
 		w->RPMmodifierAuto = 0;
 		w->RPMmodifierBurst = 0;
+		w->hasWeaponSwitch = 0;
+		w->weaponSwitchInstant = 0;
+		w->weaponSwitchAmmoPool = 0;
+		w->weaponSwitchToggleScope = 0;
+		w->weaponSwitchDisableScope = 0;
+		w->weaponSwitchEnableScope = 0;
 	}
 	w->hasFlashlight = w->hasFlashlight ? qtrue : qfalse;
 	utility = !Q_stricmp(w->weapClass, "K") || !Q_stricmp(w->weapClass, "DC") ||
