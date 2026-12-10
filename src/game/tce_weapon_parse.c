@@ -37,6 +37,7 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		FIELD(weapClass, FIELD_STRING, "expected weapClass identifier"),
 		FIELD(caliberClass, FIELD_STRING, "expected caliberClass identifier"),
 		FIELD(maxclip, FIELD_INT, "expected maxclip value"),
+		FIELD(startClips, FIELD_NONNEG_INT, "expected non-negative startClips value"),
 		FIELD(semiauto, FIELD_INT, "expected semiauto value"),
 		FIELD(fullauto, FIELD_INT, "expected fullauto value"),
 		FIELD(burst, FIELD_INT, "expected burst value"),
@@ -164,6 +165,7 @@ int BG_LoadAlternateWeaponDef(int weapon)
 	{
 		return 0;
 	}
+	definition->startClips = gearDef.startClips[weapon];
 	Com_sprintf(filename, sizeof(filename), "custom/%s/weapons/%s.specs",
 	            gearDef.customWeaponGroup, gearDef.weaponSwitchFile[weapon]);
 	if (!BG_ParseWeaponDef(filename, definition))
@@ -171,6 +173,7 @@ int BG_LoadAlternateWeaponDef(int weapon)
 		Com_Printf("^3WARNING: failed to load alternate specs for weapon %d from %s; trying default\n",
 		           weapon, filename);
 		memset(definition, 0, sizeof(*definition));
+		definition->startClips = gearDef.startClips[weapon];
 		Com_sprintf(filename, sizeof(filename), "custom/default/weapons/%s.specs",
 		            gearDef.weaponSwitchFile[weapon]);
 		if (!BG_ParseWeaponDef(filename, definition))
@@ -181,7 +184,6 @@ int BG_LoadAlternateWeaponDef(int weapon)
 			return 0;
 		}
 	}
-	definition->startClips = gearDef.startClips[weapon];
 	if (!BG_InitializeWeaponDef(definition))
 	{
 		Com_Printf("^1WARNING: failed to initialize alternate specs for weapon %d from %s\n",

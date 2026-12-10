@@ -7,6 +7,7 @@
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "ammo capacity test failed line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 static const char *input;
+static const char *loadFixture = "weaponDef { weapClass CAR maxclip 17 }";
 static int recordLoads, failLoads, loadCount;
 static char loadNames[3][MAX_QPATH * 3];
 
@@ -27,7 +28,7 @@ int trap_PC_LoadSource(const char *filename)
 		++loadCount;
 		if (loadCount <= failLoads)
 			return 0;
-		input = "weaponDef { weapClass CAR maxclip 17 }";
+		input = loadFixture;
 	}
 	return 1;
 }
@@ -130,9 +131,30 @@ int main(void)
 	CHECK(altWeaponDef[TCE_WP_TH1].parsed && altWeaponDef[TCE_WP_TH1].maxclip == 17);
 	CHECK(altWeaponDef[TCE_WP_TH1].startingAmmo == 51);
 	loadCount = 0;
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 startClips 2 }";
+	CHECK(BG_LoadAlternateWeaponDef(TCE_WP_TH1));
+	CHECK(altWeaponDef[TCE_WP_TH1].startingClip == 17 &&
+	      altWeaponDef[TCE_WP_TH1].startingAmmo == 34);
+	loadCount = 0;
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 startClips 0 }";
+	CHECK(BG_LoadAlternateWeaponDef(TCE_WP_TH1));
+	CHECK(altWeaponDef[TCE_WP_TH1].startingAmmo == 0);
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 }";
+	loadCount = 0;
 	failLoads = 1;
 	CHECK(BG_LoadAlternateWeaponDef(TCE_WP_TH1));
 	CHECK(loadCount == 2 && !strcmp(loadNames[1], "custom/default/weapons/alternate.specs"));
+	CHECK(altWeaponDef[TCE_WP_TH1].startingAmmo == 51);
+	loadCount = 0;
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 startClips 2 }";
+	CHECK(BG_LoadAlternateWeaponDef(TCE_WP_TH1));
+	CHECK(loadCount == 2 && altWeaponDef[TCE_WP_TH1].startingAmmo == 34);
+	loadCount = 0;
+	failLoads = 0;
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 startClips - 1 }";
+	CHECK(!BG_LoadAlternateWeaponDef(TCE_WP_TH1));
+	CHECK(!altWeaponDef[TCE_WP_TH1].parsed);
+	loadFixture = "weaponDef { weapClass CAR maxclip 17 }";
 	loadCount = 0;
 	failLoads = 2;
 	CHECK(!BG_LoadAlternateWeaponDef(TCE_WP_TH1));
