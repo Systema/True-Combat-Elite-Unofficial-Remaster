@@ -19,6 +19,12 @@ int trap_PC_ReadToken(int handle, pc_token_t *token)
 	if (*input == '{' || *input == '}') token->string[n++] = *input++;
 	else while (*input && !isspace((unsigned char)*input) && *input != '{' && *input != '}' &&
 	            n < sizeof(token->string) - 1) token->string[n++] = *input++;
+	if (isdigit((unsigned char)token->string[0]))
+	{
+		token->type = TT_NUMBER;
+		token->floatvalue = (float)atof(token->string);
+		token->intvalue = atoi(token->string);
+	}
 	return 1;
 }
 
@@ -28,6 +34,21 @@ qboolean PC_String_ParseNoAlloc(int handle, char *out, size_t size)
 	if (!trap_PC_ReadToken(handle, &token) || token.string[0] == '}') return qfalse;
 	Q_strncpyz(out, token.string, size);
 	return qtrue;
+}
+
+qboolean PC_Float_Parse(int handle, float *value)
+{
+	pc_token_t token;
+	if (!trap_PC_ReadToken(handle, &token) || token.type != TT_NUMBER) return qfalse;
+	*value = token.floatvalue;
+	return qtrue;
+}
+
+qboolean PC_Vec_Parse(int handle, vec3_t *value)
+{
+	return PC_Float_Parse(handle, &(*value)[0]) &&
+	       PC_Float_Parse(handle, &(*value)[1]) &&
+	       PC_Float_Parse(handle, &(*value)[2]);
 }
 
 sfxHandle_t trap_S_RegisterSound(const char *name, qboolean compressed)
@@ -104,6 +125,18 @@ int main(void)
 	}
 	input = "{ DropSound";
 	CHECK(!TCE_CG_RW_ParseClient(1, &media) && errors == 1);
+	input = "{ gunViewOffsetDuck 1 2 3 standDuckCollisionPose 4 5 6 7 8 9 1 }";
+	CHECK(TCE_CG_RW_ParseClient(1, &tce_cg_altWeapons[TCE_WP_TH1]));
+	CHECK(tce_cg_hasAltGunViewOffsetDuck[TCE_WP_TH1]);
+	CHECK(tce_cg_altGunViewOffsetDuck[TCE_WP_TH1][1] == 2);
+	CHECK(tce_cg_altStandDuckCollisionPose[TCE_WP_TH1].hasCollisionScale);
+	CHECK(tce_cg_altStandDuckCollisionPose[TCE_WP_TH1].rotationCollisionOffset[0] == 4);
+	CHECK(!tce_cg_standDuckCollisionPose[TCE_WP_TH1].hasCollisionScale);
+	input = "{ gunViewOffset 9 8 7 }";
+	CHECK(TCE_CG_RW_ParseClient(1, &tce_cg_altWeapons[TCE_WP_TH1]));
+	CHECK(!tce_cg_hasAltGunViewOffsetDuck[TCE_WP_TH1]);
+	CHECK(tce_cg_altGunViewOffsetDuck[TCE_WP_TH1][0] == 9);
+	CHECK(!tce_cg_altStandDuckCollisionPose[TCE_WP_TH1].hasCollisionScale);
 
 	cg.snap = &snap;
 	cgs.media.selectSound = 99;

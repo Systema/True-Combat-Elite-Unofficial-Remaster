@@ -6,6 +6,8 @@
 
 vec3_t tce_cg_gunViewOffsetDuck[64];
 qboolean tce_cg_hasGunViewOffsetDuck[64];
+vec3_t tce_cg_altGunViewOffsetDuck[64];
+qboolean tce_cg_hasAltGunViewOffsetDuck[64];
 
 int TCE_CG_PickWeaponSound(const int sounds[4])
 {

@@ -147,3 +147,47 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	trap_PC_FreeSource(handle);
 	return 1;
 }
+
+int BG_LoadAlternateWeaponDef(int weapon)
+{
+	tce_weaponDef_t *definition;
+	char filename[MAX_QPATH * 3];
+
+	if (weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		Com_Printf("^1ERROR: invalid alternate weapon %d\n", weapon);
+		return 0;
+	}
+	definition = &altWeaponDef[weapon];
+	memset(definition, 0, sizeof(*definition));
+	if (!gearDef.weaponSwitchFile[weapon][0] || gearDef.weaponSwitchID[weapon][0])
+	{
+		return 0;
+	}
+	Com_sprintf(filename, sizeof(filename), "custom/%s/weapons/%s.specs",
+	            gearDef.customWeaponGroup, gearDef.weaponSwitchFile[weapon]);
+	if (!BG_ParseWeaponDef(filename, definition))
+	{
+		Com_Printf("^3WARNING: failed to load alternate specs for weapon %d from %s; trying default\n",
+		           weapon, filename);
+		memset(definition, 0, sizeof(*definition));
+		Com_sprintf(filename, sizeof(filename), "custom/default/weapons/%s.specs",
+		            gearDef.weaponSwitchFile[weapon]);
+		if (!BG_ParseWeaponDef(filename, definition))
+		{
+			Com_Printf("^1WARNING: failed to load alternate specs for weapon %d from %s\n",
+			           weapon, filename);
+			memset(definition, 0, sizeof(*definition));
+			return 0;
+		}
+	}
+	definition->startClips = gearDef.startClips[weapon];
+	if (!BG_InitializeWeaponDef(definition))
+	{
+		Com_Printf("^1WARNING: failed to initialize alternate specs for weapon %d from %s\n",
+		           weapon, filename);
+		memset(definition, 0, sizeof(*definition));
+		return 0;
+	}
+	return 1;
+}

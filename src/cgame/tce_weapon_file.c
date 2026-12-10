@@ -9,6 +9,19 @@
 int tce_customWeaponIcons[64];
 tce_weaponCollisionPose_t tce_cg_standDuckCollisionPose[64];
 tce_weaponCollisionPose_t tce_cg_crouchDuckCollisionPose[64];
+tce_weaponCollisionPose_t tce_cg_altStandDuckCollisionPose[64];
+tce_weaponCollisionPose_t tce_cg_altCrouchDuckCollisionPose[64];
+
+static tce_weaponCollisionPose_t *TCE_CG_DuckPose(int weapon, qboolean crouch)
+{
+	if (weapon < 0 || weapon >= 128)
+		return NULL;
+	if (weapon >= 64)
+		return crouch ? &tce_cg_altCrouchDuckCollisionPose[weapon - 64] :
+		                &tce_cg_altStandDuckCollisionPose[weapon - 64];
+	return crouch ? &tce_cg_crouchDuckCollisionPose[weapon] :
+	                &tce_cg_standDuckCollisionPose[weapon];
+}
 static void TCE_RecordCustomWeaponIcon(tce_weaponInfo_t *info, const char *name, int shader)
 {
 	static const char *stock[] = {
@@ -119,9 +132,7 @@ static int TCE_CG_RW_ParseCollisionPose(int handle, tce_weaponInfo_t *info,
 	else if (!Q_stricmp(key, "standDuckCollisionPose") ||
 	         !Q_stricmp(key, "crouchDuckCollisionPose"))
 	{
-		stancePose = !Q_stricmp(key, "standDuckCollisionPose") ?
-		             (weapon >= 0 && weapon < 64 ? &tce_cg_standDuckCollisionPose[weapon] : NULL) :
-		             (weapon >= 0 && weapon < 64 ? &tce_cg_crouchDuckCollisionPose[weapon] : NULL);
+		stancePose = TCE_CG_DuckPose(weapon, Q_stricmp(key, "standDuckCollisionPose") != 0);
 		if (!stancePose)
 		{
 			return TCE_CG_RW_ParseError(handle, "invalid weapon for %s", key);
@@ -158,22 +169,22 @@ static int TCE_CG_RW_ParseDuckCollisionOffset(int handle, int weapon,
 	qboolean angle;
 	if (!Q_stricmp(key, "StandDuckRotationCollisionOffset"))
 	{
-		pose = weapon >= 0 && weapon < 64 ? &tce_cg_standDuckCollisionPose[weapon] : NULL;
+		pose = TCE_CG_DuckPose(weapon, qfalse);
 		angle = qfalse;
 	}
 	else if (!Q_stricmp(key, "StandDuckRotationCollisionOffsetAngle"))
 	{
-		pose = weapon >= 0 && weapon < 64 ? &tce_cg_standDuckCollisionPose[weapon] : NULL;
+		pose = TCE_CG_DuckPose(weapon, qfalse);
 		angle = qtrue;
 	}
 	else if (!Q_stricmp(key, "CrouchDuckRotationCollisionOffset"))
 	{
-		pose = weapon >= 0 && weapon < 64 ? &tce_cg_crouchDuckCollisionPose[weapon] : NULL;
+		pose = TCE_CG_DuckPose(weapon, qtrue);
 		angle = qfalse;
 	}
 	else
 	{
-		pose = weapon >= 0 && weapon < 64 ? &tce_cg_crouchDuckCollisionPose[weapon] : NULL;
+		pose = TCE_CG_DuckPose(weapon, qtrue);
 		angle = qtrue;
 	}
 	if (!PC_Vec_Parse(handle, &value))
@@ -247,15 +258,25 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 	for (weapon = 0; weapon < 64 && info != &tce_cg_weapons[weapon]; ++weapon)
 	{
 	}
-	if (weapon < 64)
+	if (weapon == 64)
 	{
-		tce_cg_hasGunViewOffsetDuck[weapon] = qfalse;
-		memset(&tce_cg_standDuckCollisionPose[weapon], 0,
-		       sizeof(tce_cg_standDuckCollisionPose[weapon]));
-		memset(&tce_cg_crouchDuckCollisionPose[weapon], 0,
-		       sizeof(tce_cg_crouchDuckCollisionPose[weapon]));
-		tce_cg_standDuckCollisionPose[weapon].collisionScale = 1.f;
-		tce_cg_crouchDuckCollisionPose[weapon].collisionScale = 1.f;
+		int alt;
+		for (alt = 0; alt < 64 && info != &tce_cg_altWeapons[alt]; ++alt)
+		{
+		}
+		weapon += alt;
+	}
+	if (weapon < 128)
+	{
+		tce_weaponCollisionPose_t *stand = TCE_CG_DuckPose(weapon, qfalse);
+		tce_weaponCollisionPose_t *crouch = TCE_CG_DuckPose(weapon, qtrue);
+		if (weapon < 64)
+			tce_cg_hasGunViewOffsetDuck[weapon] = qfalse;
+		else
+			tce_cg_hasAltGunViewOffsetDuck[weapon - 64] = qfalse;
+		memset(stand, 0, sizeof(*stand));
+		memset(crouch, 0, sizeof(*crouch));
+		stand->collisionScale = crouch->collisionScale = 1.f;
 	}
 	if (!trap_PC_ReadToken(handle, &token) || Q_stricmp(token.string, "{"))
 	{
@@ -320,6 +341,11 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 			{
 				VectorCopy(duckOffset, tce_cg_gunViewOffsetDuck[weapon]);
 				tce_cg_hasGunViewOffsetDuck[weapon] = qtrue;
+			}
+			else if (weapon < 128)
+			{
+				VectorCopy(duckOffset, tce_cg_altGunViewOffsetDuck[weapon - 64]);
+				tce_cg_hasAltGunViewOffsetDuck[weapon - 64] = qtrue;
 			}
 		}
 		else if (!Q_stricmp(token.string, "StandDuckRotationCollisionOffset") ||
@@ -475,6 +501,10 @@ int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info)
 	if (weapon < 64 && !tce_cg_hasGunViewOffsetDuck[weapon])
 	{
 		VectorCopy(info->gunViewOffset, tce_cg_gunViewOffsetDuck[weapon]);
+	}
+	else if (weapon >= 64 && weapon < 128 && !tce_cg_hasAltGunViewOffsetDuck[weapon - 64])
+	{
+		VectorCopy(info->gunViewOffset, tce_cg_altGunViewOffsetDuck[weapon - 64]);
 	}
 	return 1;
 }

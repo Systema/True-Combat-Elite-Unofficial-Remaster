@@ -524,6 +524,7 @@ int TCE_BG_AnimWeaponType(int weapon)
 }
 
 tce_weaponDef_t   weaponDef[TCE_MAX_WEAPONS];
+tce_weaponDef_t   altWeaponDef[TCE_MAX_WEAPONS];
 tce_gearDef_t     gearDef;
 tce_gametypeDef_t tce_gametypeDef[8];
 

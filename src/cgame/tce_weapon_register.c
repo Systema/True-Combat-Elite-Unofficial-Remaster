@@ -3,6 +3,44 @@
 #include "tce_weapon_media.h"
 
 tce_weaponInfo_t tce_cg_weapons[TCE_MAX_WEAPONS];
+tce_weaponInfo_t tce_cg_altWeapons[TCE_MAX_WEAPONS];
+
+static void TCE_CG_RegisterAlternateWeapon(int weapon)
+{
+	tce_weaponInfo_t *info = &tce_cg_altWeapons[weapon];
+	char filename[MAX_QPATH * 3];
+
+	memset(info, 0, sizeof(*info));
+	if (!gearDef.weaponSwitchFile[weapon][0] || gearDef.weaponSwitchID[weapon][0])
+	{
+		memset(&altWeaponDef[weapon], 0, sizeof(altWeaponDef[weapon]));
+		return;
+	}
+	info->foreshortenCollisionMax = 1.f;
+	info->standCollisionScale = info->crouchCollisionScale = info->proneCollisionScale = 1.f;
+	Com_sprintf(filename, sizeof(filename), "custom/%s/weapons/%s.weap",
+	            gearDef.customWeaponGroup, gearDef.weaponSwitchFile[weapon]);
+	if (!TCE_CG_RegisterWeaponFromWeaponFile(filename, info))
+	{
+		CG_Printf("^3WARNING: failed to load alternate media for weapon %d from %s; trying default\n",
+		          weapon, filename);
+		memset(info, 0, sizeof(*info));
+		info->foreshortenCollisionMax = 1.f;
+		info->standCollisionScale = info->crouchCollisionScale = info->proneCollisionScale = 1.f;
+		Com_sprintf(filename, sizeof(filename), "custom/default/weapons/%s.weap",
+		            gearDef.weaponSwitchFile[weapon]);
+		if (!TCE_CG_RegisterWeaponFromWeaponFile(filename, info))
+		{
+			CG_Printf("^1WARNING: failed to load alternate media for weapon %d from %s\n",
+			          weapon, filename);
+			memset(info, 0, sizeof(*info));
+			BG_LoadAlternateWeaponDef(weapon);
+			return;
+		}
+	}
+	info->registered = 1;
+	BG_LoadAlternateWeaponDef(weapon);
+}
 
 void TCE_CG_RegisterWeapon(int weaponNum, int force)
 {
@@ -26,6 +64,7 @@ void TCE_CG_RegisterWeapon(int weaponNum, int force)
 	info->standCollisionScale = info->crouchCollisionScale = info->proneCollisionScale = 1.f;
 	tce_customWeaponIcons[weaponNum] = 0;
 	name                                             = gearDef.weaponFile[weaponNum];
+	TCE_CG_RegisterAlternateWeapon(weaponNum);
 	if (!name[0])
 	{
 		return;

@@ -2087,6 +2087,7 @@ static void CG_RegisterGraphics(void)
 	memset(cg_weapons, 0, sizeof(cg_weapons));
 	/* The native TC cache and its SDK projection represent one original array. */
 	memset(tce_cg_weapons, 0, sizeof(tce_cg_weapons));
+	memset(tce_cg_altWeapons, 0, sizeof(tce_cg_altWeapons));
 
 // TODO: FIXME:  REMOVE REGISTRATION OF EACH MODEL FOR EVERY LEVEL LOAD
 
@@ -3319,7 +3320,9 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	 * while loading callbacks are active, before sound and graphics media. */
 	memset(&gearDef, 0, sizeof(gearDef));
 	memset(weaponDef, 0, sizeof(weaponDef));
+	memset(altWeaponDef, 0, sizeof(altWeaponDef));
 	memset(tce_cg_weapons, 0, sizeof(tce_cg_weapons));
+	memset(tce_cg_altWeapons, 0, sizeof(tce_cg_altWeapons));
 	CG_LoadGearDef();
 	BG_InitializeWeaponCollisionBounds();
 	TCE_CG_InitLightSine();

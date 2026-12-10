@@ -34,6 +34,11 @@ void G_LoadWeaponDef(void)
 	{
 		tce_weaponDef_t *weapon = &weaponDef[i];
 		const char      *filename;
+		if (i > 0 && gearDef.weaponSwitchFile[i][0] &&
+		    !gearDef.weaponSwitchID[i][0] && !altWeaponDef[i].parsed)
+		{
+			BG_LoadAlternateWeaponDef(i);
+		}
 		if (!gearDef.weaponFile[i][0] || weapon->parsed)
 		{
 			continue;

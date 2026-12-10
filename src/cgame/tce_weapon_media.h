@@ -99,11 +99,16 @@ typedef struct
 enum { TCE_TRAIL_NONE, TCE_TRAIL_GRENADE, TCE_TRAIL_ROCKET, TCE_TRAIL_PYROSMOKE, TCE_TRAIL_DYNAMITE };
 enum { TCE_BRASS_NONE, TCE_BRASS_MACHINEGUN, TCE_BRASS_PANZERFAUST };
 extern tce_weaponInfo_t tce_cg_weapons[64];
+extern tce_weaponInfo_t tce_cg_altWeapons[64];
 extern tce_weaponCollisionPose_t tce_cg_standDuckCollisionPose[64];
 extern tce_weaponCollisionPose_t tce_cg_crouchDuckCollisionPose[64];
+extern tce_weaponCollisionPose_t tce_cg_altStandDuckCollisionPose[64];
+extern tce_weaponCollisionPose_t tce_cg_altCrouchDuckCollisionPose[64];
 extern int tce_customWeaponIcons[64];
 extern vec3_t tce_cg_gunViewOffsetDuck[64];
 extern qboolean tce_cg_hasGunViewOffsetDuck[64];
+extern vec3_t tce_cg_altGunViewOffsetDuck[64];
+extern qboolean tce_cg_hasAltGunViewOffsetDuck[64];
 void TCE_CG_GetGunViewOffsetDuck(int weapon, const vec3_t fallback, vec3_t offset);
 int TCE_CG_PickWeaponSound(const int sounds[4]);
 void TCE_CG_Missile(centity_t *cent);

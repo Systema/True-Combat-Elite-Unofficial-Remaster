@@ -86,6 +86,7 @@ typedef char tce_parsed_offset_check[offsetof(tce_weaponDef_t, parsed) == 0x1c4 
 typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x3808 ? 1 : -1];
 
 extern tce_weaponDef_t weaponDef[TCE_MAX_WEAPONS];
+extern tce_weaponDef_t altWeaponDef[TCE_MAX_WEAPONS];
 extern tce_gearDef_t   gearDef;
 
 /* Windows gametypeDef stride16: the third field is not named speculatively. */
@@ -98,6 +99,7 @@ int TCE_PWF_ParseError(int handle, const char *format, ...);
 int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *definition);
 int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition);
 int BG_InitializeWeaponDef(tce_weaponDef_t *definition);
+int BG_LoadAlternateWeaponDef(int weapon);
 void BG_InitializeWeaponCollisionBounds(void);
 int BG_GetMD3CollisionBounds(int weapon, float *mins, float *maxs);
 float BG_GetMD3CollisionReach(int weapon);
