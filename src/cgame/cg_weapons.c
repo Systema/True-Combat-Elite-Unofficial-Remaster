@@ -1148,9 +1148,11 @@ CG_RegisterWeapon
 */
 /* SDK media projection: TC files are the single asset source. The original
  * renderer's portal scopes, tactical parts and sleeve override remain separate. */
+static weaponInfo_t tce_cg_altWeaponProjection[TCE_MAX_WEAPONS];
+
 void CG_RegisterWeapon(int weaponNum, qboolean force)
 {
-	weaponInfo_t *w; tce_weaponInfo_t *t; int v, p;
+	weaponInfo_t *w;
 	TCE_CG_RegisterWeapon(weaponNum, force);
 	if (weaponNum <= 0 || weaponNum >= TCE_MAX_WEAPONS)
 	{
@@ -1160,35 +1162,10 @@ void CG_RegisterWeapon(int weaponNum, qboolean force)
 	{
 		return;
 	}
-	t = &tce_cg_weapons[weaponNum];
-	memset(w, 0, sizeof(*w)); w->registered    = qtrue;
-	memcpy(w->weapAnimations, t->animations, sizeof(t->animations));
-	w->handsModel = t->handsModel; w->standModel = t->standModel; w->droppedAnglesHack = t->droppedAnglesHack;
-	for (v = 0; v < 3; ++v)
-	{
-		w->weaponModel[v].model = t->weaponModel[v].model;
-		memcpy(w->weaponModel[v].skin, t->weaponModel[v].skin, sizeof(w->weaponModel[v].skin));
-		for (p = 0; p < 7; ++p)
-		{
-			Q_strncpyz(w->partModels[v][p].tagName, t->partModels[v][p].tagName, MAX_QPATH);
-			w->partModels[v][p].model = t->partModels[v][p].model;
-			memcpy(w->partModels[v][p].skin, t->partModels[v][p].skin, sizeof(w->partModels[v][p].skin));
-		}
-	}
-	memcpy(w->flashModel, t->flashModel, sizeof(w->flashModel));
-	memcpy(w->modModels, t->modModels, sizeof(w->modModels));
-	VectorCopy(t->flashDlightColor, w->flashDlightColor);
-	memcpy(w->flashSound, t->flashSound, sizeof(w->flashSound));
-	memcpy(w->flashEchoSound, t->flashEchoSound, sizeof(w->flashEchoSound));
-	memcpy(w->lastShotSound, t->lastShotSound, sizeof(w->lastShotSound));
-	w->weaponIcon[0] = t->weaponIcon; w->weaponIcon[1] = t->weaponSelectedIcon;
-	w->missileModel  = t->missileModel; w->missileAlliedSkin = t->missileAlliedSkin; w->missileAxisSkin = t->missileAxisSkin;
-	w->missileSound  = t->missileSound; w->missileDlight = t->missileDlight; w->missileRenderfx = t->missileRenderfx;
-	VectorCopy(t->missileDlightColor, w->missileDlightColor);
-	w->ejectBrassFunc = t->ejectBrass == TCE_BRASS_MACHINEGUN?CG_MachineGunEjectBrass:t->ejectBrass == TCE_BRASS_PANZERFAUST?CG_PanzerFaustEjectBrass:NULL;
-	w->readySound     = t->readySound; w->firingSound = t->firingSound; w->overheatSound = t->overheatSound;
-	w->reloadSound    = t->reloadSound; w->reloadFastSound = t->reloadFastSound;
-	w->spinupSound    = t->spinupSound; w->spindownSound = t->spindownSound; w->switchSound = t->switchSound;
+	TCE_CG_ProjectWeaponMedia(w, &tce_cg_weapons[weaponNum]);
+	memset(&tce_cg_altWeaponProjection[weaponNum], 0, sizeof(tce_cg_altWeaponProjection[weaponNum]));
+	if (tce_cg_altWeapons[weaponNum].registered)
+		TCE_CG_ProjectWeaponMedia(&tce_cg_altWeaponProjection[weaponNum], &tce_cg_altWeapons[weaponNum]);
 }
 
 /*
@@ -2106,6 +2083,9 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	vec3_t       angles;
 	weapon_t     weaponNum;
 	weaponInfo_t *weapon;
+	const tce_weaponInfo_t *tceMedia;
+	const tce_weaponDef_t *tceDef;
+	qboolean     alternate;
 	centity_t    *nonPredictedCent;
 	qboolean     firing; // Ridah
 	qboolean     akimboFire = qfalse;
@@ -2123,7 +2103,12 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	isPlayer = (qboolean)(cent->currentState.clientNum == cg.snap->ps.clientNum);
 
 	weaponNum = cent->currentState.weapon;
-	flashlightActive = weaponDef[weaponNum].hasFlashlight ||
+	alternate = (cent->currentState.effect1Time & TCE_ES_ALT_WEAPON_FORM) &&
+	            tce_cg_altWeapons[weaponNum].registered &&
+	            tce_cg_altWeaponProjection[weaponNum].registered;
+	tceMedia = alternate ? &tce_cg_altWeapons[weaponNum] : &tce_cg_weapons[weaponNum];
+	tceDef = alternate ? &altWeaponDef[weaponNum] : &weaponDef[weaponNum];
+	flashlightActive = tceDef->hasFlashlight ||
 	                   (developer.integer >= 2 && cg_debugFlashlight.integer != 0);
 	flashlightBarrelLightValid = qfalse;
 	flashlightBarrelFlashValid = qfalse;
@@ -2192,7 +2177,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		return;
 	}
 
-	weapon = &cg_weapons[weaponNum];
+	weapon = alternate ? &tce_cg_altWeaponProjection[weaponNum] : &cg_weapons[weaponNum];
 
 	if (BG_IsAkimboWeapon(weaponNum))
 	{
@@ -2275,7 +2260,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		if ((team == TEAM_AXIS) &&
 		    weapon->weaponModel[W_TP_MODEL].skin[TEAM_AXIS])
 		{
-			gun.customSkin = weapon->weaponModel[W_FP_MODEL].skin[TEAM_AXIS];
+			gun.customSkin = weapon->weaponModel[alternate ? W_TP_MODEL : W_FP_MODEL].skin[TEAM_AXIS];
 		}
 		else if ((team == TEAM_ALLIES) &&
 		         weapon->weaponModel[W_TP_MODEL].skin[TEAM_ALLIES])
@@ -2328,8 +2313,8 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	 * the later second-hand parts; the first hand uses frame21. */
 	if (ps && !cg.renderingThirdPerson && (weaponNum == 37 || weaponNum == 38) &&
 	    ps->ammoclip[BG_FindClipForWeapon(weaponNum)] < 1 &&
-	    (parent->frame == tce_cg_weapons[weaponNum].animations[0].firstFrame ||
-	     parent->oldframe == tce_cg_weapons[weaponNum].animations[0].firstFrame ||
+	    (parent->frame == tceMedia->animations[0].firstFrame ||
+	     parent->oldframe == tceMedia->animations[0].firstFrame ||
 	     (ps->weapAnim & ~ANIM_TOGGLEBIT) == 3))
 	{
 		tceDualFrame         = parent->frame;
@@ -2366,11 +2351,11 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	}
 
 	if (!ps && developer.integer > 1 && weaponNum > 0 && weaponNum < TCE_MAX_WEAPONS &&
-	    tce_cg_weapons[weaponNum].collisionModel)
+	    tceMedia->collisionModel)
 	{
 		refEntity_t collisionModel;
 		memset(&collisionModel, 0, sizeof(collisionModel));
-		collisionModel.hModel = tce_cg_weapons[weaponNum].collisionModel;
+		collisionModel.hModel = tceMedia->collisionModel;
 		collisionModel.renderfx = parent->renderfx;
 		collisionModel.shadowPlane = parent->shadowPlane;
 		VectorCopy(parent->lightingOrigin, collisionModel.lightingOrigin);
@@ -2395,11 +2380,11 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		if (BG_CheckUTWeapon(weaponNum))
 		{
 			int                    animation = ps->weapAnim & ~ANIM_TOGGLEBIT;
-			const tce_weaponInfo_t *media    = &tce_cg_weapons[weaponNum];
+			const tce_weaponInfo_t *media    = tceMedia;
 			gun.frame = parent->frame; gun.oldframe = parent->oldframe; gun.backlerp = parent->backlerp;
 			drawpart  = qtrue;
 			/* Bolt cycling owns the same timestamp in the original. */
-			if (!weaponDef[weaponNum].bolt || animation != 7 ||
+			if (!tceDef->bolt || animation != 7 ||
 			    gun.frame < 9 || gun.frame > 23)
 			{
 				TCE_CG_WeaponSwitchPose(&gun, animation);
@@ -2445,7 +2430,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			}
 			/* Original weaponDef+0x11c is the existing recovered field;
 			 * retain the original numeric condition without guessing a category. */
-			if (!weaponDef[weaponNum].loadoutWeight &&
+			if (!tceDef->loadoutWeight &&
 			    ps->ammoclip[BG_FindClipForWeapon(weaponNum)] < 1 &&
 			    (gun.frame == media->animations[0].firstFrame ||
 			     gun.oldframe == media->animations[0].firstFrame))
@@ -2453,13 +2438,13 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 				gun.frame = gun.oldframe = media->animations[1].firstFrame;
 			}
 			/* Original UT scoped/bolt/persistent-state frame suppression. */
-			if ((weaponDef[weaponNum].bolt &&
+			if ((tceDef->bolt &&
 			     (cg.predictedPlayerState.stats[STAT_TCE_WEAPON_FLAGS] & 4) &&
 			     (animation == 2 || animation == 3 || animation == 4)) ||
-			    (weaponDef[weaponNum].loadoutWeight && cg.predictedPlayerState.persistant[10] > 0 &&
-			     weaponDef[weaponNum].unknown_0f8[6] &&
+			    (tceDef->loadoutWeight && cg.predictedPlayerState.persistant[10] > 0 &&
+			     tceDef->unknown_0f8[6] &&
 			     (animation == 0 || animation == 2 || animation == 3 || animation == 4)) ||
-			    (weaponDef[weaponNum].scoped > 1.0f && cg.tceAimActive && cg_portalScopes.integer &&
+			    (tceDef->scoped > 1.0f && cg.tceAimActive && cg_portalScopes.integer &&
 			     (animation == 0 || animation == 2 || animation == 3 || animation == 4)))
 			{
 				gun.frame = gun.oldframe = media->animations[0].firstFrame;
@@ -2478,7 +2463,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		if (!cg.renderingThirdPerson && weaponNum > 0 && weaponNum < TCE_MAX_WEAPONS)
 		{
 			tce_weaponOffset_t state; vec3_t offset, secondary; float tactical;
-			tce_weaponInfo_t   *media = &tce_cg_weapons[weaponNum];
+			const tce_weaponInfo_t *media = tceMedia;
 			memset(&state, 0, sizeof(state)); state.time = cg.time; state.aimTime = cg.zoomTime;
 			state.aiming                                 = cg.tceAimActive &&
 				!(cg.predictedPlayerState.eFlags & EF_DUCK_TIER);
@@ -2559,10 +2544,10 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	{
 		drawpart = qtrue;
 	}
-	if ((!ps || cg.renderingThirdPerson) && (developer.integer || weaponDef[weaponNum].maxammo > 2))
+	if ((!ps || cg.renderingThirdPerson) && (developer.integer || tceDef->maxammo > 2))
 	{
 		vec3_t adjustment;
-		float  scale = weaponDef[weaponNum].maxammo > 2 ? 1.075f : 1.0f;
+		float  scale = tceDef->maxammo > 2 ? 1.075f : 1.0f;
 #if defined(__linux__)
 		long double shifted[3];
 		int component;
@@ -2571,10 +2556,10 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			shifted[component] = gun.origin[component];
 		}
 		VectorSet(adjustment, cg_gun_x.value + 0.f, cg_gun_y.value + 0.f,
-		          cg_gun_z.value + (weaponDef[weaponNum].maxammo > 2 ? -1.0f : 0.0f));
+		          cg_gun_z.value + (tceDef->maxammo > 2 ? -1.0f : 0.0f));
 #else
 		VectorSet(adjustment, cg_gun_x.value, cg_gun_y.value,
-		          cg_gun_z.value + (weaponDef[weaponNum].maxammo > 2 ? -1.0f : 0.0f));
+		          cg_gun_z.value + (tceDef->maxammo > 2 ? -1.0f : 0.0f));
 #endif
 		for (i = 0; i < 3; ++i)
 		{
@@ -2600,7 +2585,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	/* Non-portal scopes hide the model but still consume the shot's casing
 	 * at its original tag before returning. */
 	if (ps && !cg.renderingThirdPerson && cg.tceAimActive &&
-	    weaponDef[weaponNum].scoped > 1.f && !cg_portalScopes.integer)
+	    tceDef->scoped > 1.f && !cg_portalScopes.integer)
 	{
 		if (flashlightActive)
 		{
@@ -2625,7 +2610,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		{
 			tce_brassContext_t context;
 			localEntity_t      *fragment;
-			qboolean           tagsInMain = tce_cg_weapons[weaponNum].tagsInMain != 0;
+			qboolean           tagsInMain = tceMedia->tagsInMain != 0;
 			if (tagsInMain)
 			{
 				refEntity_t casing;
@@ -2677,6 +2662,40 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			}
 		}
 		CG_AddWeaponWithPowerups(&gun, cent->currentState.powerups, ps, cent);
+	}
+
+	if (!ps && alternate && drawpart)
+	{
+		team_t team = cgs.clientinfo[cent->currentState.clientNum].team;
+		if (weaponNum != 27 && (cent->currentState.powerups & (1 << PW_OPS_DISGUISED)))
+			team = team == TEAM_AXIS ? TEAM_ALLIES : TEAM_AXIS;
+		for (i = 0; i < W_MAX_PARTS; ++i)
+		{
+			const partModel_t *part = &weapon->partModels[W_TP_MODEL][i];
+			refEntity_t attachment;
+			int flags = tceMedia->partModels[W_TP_MODEL][i].modFlags;
+			int slot = gearDef.slot[weaponNum];
+			int first = slot == 1 ? 2 : 0x20;
+			int second = slot == 1 ? 4 : 0x40;
+			int equipment = cent->currentState.effect3Time;
+			if (!part->model)
+				continue;
+			if (flags && (slot == 1 || slot == 2) &&
+			    (((flags & 1) && !(equipment & first)) ||
+			     ((flags & 2) && (equipment & first)) ||
+			     ((flags & 4) && !(equipment & second)) ||
+			     ((flags & 8) && (equipment & second))))
+				continue;
+			memset(&attachment, 0, sizeof(attachment));
+			attachment.hModel = part->model;
+			attachment.customSkin = (team == TEAM_AXIS || team == TEAM_ALLIES) && part->skin[team] ?
+			                        part->skin[team] : part->skin[0];
+			attachment.renderfx = gun.renderfx;
+			attachment.shadowPlane = gun.shadowPlane;
+			VectorCopy(gun.lightingOrigin, attachment.lightingOrigin);
+			CG_PositionEntityOnTag(&attachment, &gun, part->tagName, 0, NULL);
+			CG_AddWeaponWithPowerups(&attachment, cent->currentState.powerups, NULL, cent);
+		}
 	}
 
 	if ((!ps || cg.renderingThirdPerson) &&
@@ -2851,7 +2870,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 					}
 				}
 
-				if (BG_CheckUTWeapon(weaponNum) && i == 0 && tce_cg_weapons[weaponNum].tagsInMain)
+				if (BG_CheckUTWeapon(weaponNum) && i == 0 && tceMedia->tagsInMain)
 				{
 					memset(&tceBrassParent, 0, sizeof(tceBrassParent));
 					tceBrassParent.hModel = barrel.hModel;
@@ -2862,7 +2881,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 				/* Original part modFlags consume the selected gear slot and
 				 * ps+0x10c (stats15). Other slots do not filter these flags. */
 				{
-					int flags  = tce_cg_weapons[weaponNum].partModels[W_FP_MODEL][i].modFlags;
+					int flags  = tceMedia->partModels[W_FP_MODEL][i].modFlags;
 					int slot   = gearDef.slot[weaponNum];
 					int first  = slot == 1 ? 2 : 0x20;
 					int second = slot == 1 ? 4 : 0x40;
@@ -2920,11 +2939,11 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 					}
 
 					{
-						const tce_partModel_t *part = &tce_cg_weapons[weaponNum].partModels[W_FP_MODEL][i];
+						const tce_partModel_t *part = &tceMedia->partModels[W_FP_MODEL][i];
 						qboolean              aimed = cg.tceAimActive && cg.tceAimComplete &&
 						                              !cg.tceScopeBlocked && !cg.renderingThirdPerson;
 						qboolean              muzzlePartDrawn;
-						if (aimed && cg_portalScopes.integer && weaponDef[weaponNum].scoped > 1.f)
+						if (aimed && cg_portalScopes.integer && tceDef->scoped > 1.f)
 						{
 							muzzlePartDrawn = !part->portalScope && !part->noPortalScope;
 						}
@@ -2951,7 +2970,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 							muzzleBarrel = barrel;
 							muzzleBarrelValid = qtrue;
 						}
-						if (aimed && cg_portalScopes.integer && weaponDef[weaponNum].scoped > 1.f)
+						if (aimed && cg_portalScopes.integer && tceDef->scoped > 1.f)
 						{
 							if (part->portalScope)
 							{
@@ -3060,7 +3079,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	if (weaponNum > 0 && weaponNum < TCE_MAX_WEAPONS && cent->tceEjectPending && ps)
 	{
 		const refEntity_t *ejectParent = &gun;
-		if (ps && tce_cg_weapons[weaponNum].tagsInMain)
+		if (ps && tceMedia->tagsInMain)
 		{
 			ejectParent = tceBrassParentReady?&tceBrassParent:NULL;
 		}
@@ -3150,7 +3169,7 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 	else
 	{
 		CG_PositionRotatedEntityOnTag(&flash,
-		                              (tce_cg_weapons[weaponNum].tagsInMain && isPlayer && !cg.renderingThirdPerson && tceBrassParentReady)
+		                              (tceMedia->tagsInMain && isPlayer && !cg.renderingThirdPerson && tceBrassParentReady)
 		    ? &tceBrassParent : &gun, "tag_flash");
 	}
 

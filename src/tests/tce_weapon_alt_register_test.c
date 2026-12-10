@@ -41,6 +41,19 @@ int BG_LoadAlternateWeaponDef(int weapon)
 int main(void)
 {
 	const int weapon = TCE_WP_TH1;
+	weaponInfo_t projection;
+	tce_weaponInfo_t source = { 0 };
+	source.weaponModel[W_TP_MODEL].model = 123;
+	source.weaponModel[W_TP_MODEL].skin[2] = 45;
+	source.partModels[W_TP_MODEL][3].model = 678;
+	strcpy(source.partModels[W_TP_MODEL][3].tagName, "tag_scope");
+	source.animations[0].firstFrame = 11;
+	TCE_CG_ProjectWeaponMedia(&projection, &source);
+	CHECK(projection.weaponModel[W_TP_MODEL].model == 123);
+	CHECK(projection.weaponModel[W_TP_MODEL].skin[2] == 45);
+	CHECK(projection.partModels[W_TP_MODEL][3].model == 678);
+	CHECK(!strcmp(projection.partModels[W_TP_MODEL][3].tagName, "tag_scope"));
+	CHECK(projection.weapAnimations[0].firstFrame == 11);
 	memset(&gearDef, 0, sizeof(gearDef));
 	strcpy(gearDef.customWeaponGroup, "fixture");
 	strcpy(gearDef.weaponFile[weapon], "primary");

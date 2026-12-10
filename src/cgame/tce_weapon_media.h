@@ -113,6 +113,7 @@ void TCE_CG_GetGunViewOffsetDuck(int weapon, const vec3_t fallback, vec3_t offse
 int TCE_CG_PickWeaponSound(const int sounds[4]);
 void TCE_CG_Missile(centity_t *cent);
 void TCE_CG_RegisterWeapon(int weaponNum, int force);
+void TCE_CG_ProjectWeaponMedia(weaponInfo_t *weapon, const tce_weaponInfo_t *media);
 int TCE_CG_RW_ParseClient(int handle, tce_weaponInfo_t *info);
 int TCE_CG_RegisterWeaponFromWeaponFile(const char *filename, tce_weaponInfo_t *info);
 int TCE_CG_ParseWeaponConfig(const char *filename, tce_weaponInfo_t *info);

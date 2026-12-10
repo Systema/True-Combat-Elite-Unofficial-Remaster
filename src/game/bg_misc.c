@@ -2508,7 +2508,7 @@ static void BG_TCEPlayerStateFields(const playerState_t *ps, entityState_t *s)
 	s->angles[PITCH] = ps->holdable[TCE_FREELOOK_PITCH] ? (ps->holdable[TCE_FREELOOK_PITCH] - TCE_FREELOOK_CENTER) * .01f : 0;
 	s->angles[YAW]   = ps->holdable[TCE_FREELOOK_YAW] ? (ps->holdable[TCE_FREELOOK_YAW] - TCE_FREELOOK_CENTER) * .01f : 0;
 	/* Player effect1Time bits in use here: 0x002, 0x004, 0x008, 0x010,
-	 * 0x020, 0x040 and 0x400. Do not reuse them for weapon-form state. */
+	 * 0x020, 0x040 and 0x400. 0x080 is reserved for weapon-form state. */
 	s->effect1Time   = 0;
 	if (ps->pm_flags & 1)
 	{

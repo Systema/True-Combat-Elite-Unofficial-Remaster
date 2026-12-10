@@ -9,6 +9,40 @@ qboolean tce_cg_hasGunViewOffsetDuck[64];
 vec3_t tce_cg_altGunViewOffsetDuck[64];
 qboolean tce_cg_hasAltGunViewOffsetDuck[64];
 
+void TCE_CG_ProjectWeaponMedia(weaponInfo_t *w, const tce_weaponInfo_t *t)
+{
+	int v, p;
+	memset(w, 0, sizeof(*w)); w->registered = qtrue;
+	memcpy(w->weapAnimations, t->animations, sizeof(t->animations));
+	w->handsModel = t->handsModel; w->standModel = t->standModel; w->droppedAnglesHack = t->droppedAnglesHack;
+	for (v = 0; v < 3; ++v)
+	{
+		w->weaponModel[v].model = t->weaponModel[v].model;
+		memcpy(w->weaponModel[v].skin, t->weaponModel[v].skin, sizeof(w->weaponModel[v].skin));
+		for (p = 0; p < 7; ++p)
+		{
+			Q_strncpyz(w->partModels[v][p].tagName, t->partModels[v][p].tagName, MAX_QPATH);
+			w->partModels[v][p].model = t->partModels[v][p].model;
+			memcpy(w->partModels[v][p].skin, t->partModels[v][p].skin, sizeof(w->partModels[v][p].skin));
+		}
+	}
+	memcpy(w->flashModel, t->flashModel, sizeof(w->flashModel));
+	memcpy(w->modModels, t->modModels, sizeof(w->modModels));
+	VectorCopy(t->flashDlightColor, w->flashDlightColor);
+	memcpy(w->flashSound, t->flashSound, sizeof(w->flashSound));
+	memcpy(w->flashEchoSound, t->flashEchoSound, sizeof(w->flashEchoSound));
+	memcpy(w->lastShotSound, t->lastShotSound, sizeof(w->lastShotSound));
+	w->weaponIcon[0] = t->weaponIcon; w->weaponIcon[1] = t->weaponSelectedIcon;
+	w->missileModel = t->missileModel; w->missileAlliedSkin = t->missileAlliedSkin; w->missileAxisSkin = t->missileAxisSkin;
+	w->missileSound = t->missileSound; w->missileDlight = t->missileDlight; w->missileRenderfx = t->missileRenderfx;
+	VectorCopy(t->missileDlightColor, w->missileDlightColor);
+	w->ejectBrassFunc = t->ejectBrass == TCE_BRASS_MACHINEGUN ? CG_MachineGunEjectBrass :
+	                    t->ejectBrass == TCE_BRASS_PANZERFAUST ? CG_PanzerFaustEjectBrass : NULL;
+	w->readySound = t->readySound; w->firingSound = t->firingSound; w->overheatSound = t->overheatSound;
+	w->reloadSound = t->reloadSound; w->reloadFastSound = t->reloadFastSound;
+	w->spinupSound = t->spinupSound; w->spindownSound = t->spindownSound; w->switchSound = t->switchSound;
+}
+
 int TCE_CG_PickWeaponSound(const int sounds[4])
 {
 	int i, count = 0, choice;

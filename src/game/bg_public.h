@@ -693,6 +693,9 @@ typedef enum
 #define TCE_STAT_STANCE_SHIFT 16
 #define TCE_STAT_STANCE_MASK 0x00030000
 #define TCE_STAT_CYCLE_PENDING 0x00040000
+/* ET_PLAYER effect1Time: 0x002..0x040 and 0x400 are used by TC player
+ * presentation; 0x080 is reserved for the held weapon's alternate form. */
+#define TCE_ES_ALT_WEAPON_FORM 0x080
 
 /* Directional kick state occupies the networked 16-bit PERS_WOLFKICK slot. */
 #define TCE_KICK_DURATION 520
