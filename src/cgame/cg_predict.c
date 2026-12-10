@@ -1046,11 +1046,11 @@ static void CG_ApplyKickHeldToUsercmd(usercmd_t *cmd, qboolean held)
 {
 	if (held)
 	{
-		cmd->wbuttons |= WBUTTON_KICK;
+		cmd->flags |= UCMD_FLAG_TCE_KICK;
 	}
 	else
 	{
-		cmd->wbuttons = (byte)(cmd->wbuttons & ~WBUTTON_KICK);
+		cmd->flags = (byte)(cmd->flags & ~UCMD_FLAG_TCE_KICK);
 	}
 }
 

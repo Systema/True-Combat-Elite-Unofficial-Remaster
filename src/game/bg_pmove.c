@@ -1907,7 +1907,7 @@ static void PM_TCEKickLockMovement(void)
 static void PM_TCEKickTick(void)
 {
 	const int flags = pm->ps->stats[STAT_TCE_FLAGS];
-	qboolean pressed = (pm->cmd.wbuttons & WBUTTON_KICK) != 0;
+	qboolean pressed = (pm->cmd.flags & UCMD_FLAG_TCE_KICK) != 0;
 
 	pm->tceKickTime         = TCE_KICK_TIME(pm->ps);
 	pm->tceKickDuration     = pm->tceKickTime ? TCE_KICK_DURATION : 0;

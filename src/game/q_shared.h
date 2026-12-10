@@ -1406,7 +1406,6 @@ typedef struct playerState_s
 //----(SA) wolf buttons
 #define WBUTTON_ATTACK2     1
 #define WBUTTON_ZOOM        2
-#define WBUTTON_KICK        4
 #define WBUTTON_RELOAD      8
 #define WBUTTON_LEANLEFT    16
 #define WBUTTON_LEANRIGHT   32
