@@ -32,7 +32,7 @@ qboolean TCE_OmniWeaponAvailable(gentity_t *ent, int playerClass,
 	}
 	role  = BG_WolfClassToTCE(playerClass);
 	skill = (int)ent->client->sess.skillpoints[role] + 1;
-	if (!BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][role],
+	if (!BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, role, ent->client->sess.sessionTeam),
 	                          gearDef.team[weapon], skill, ent->client->sess.sessionTeam))
 	{
 		return qfalse;

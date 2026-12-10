@@ -955,7 +955,7 @@ static qboolean TCE_SpawnWeaponAvailable(int weapon, int tcClass, int skill, int
 	{
 		return qfalse;
 	}
-	return BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][tcClass],
+	return BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, tcClass, team),
 	                            gearDef.team[weapon], skill, team);
 }
 

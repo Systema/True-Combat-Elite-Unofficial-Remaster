@@ -12,7 +12,7 @@ static int available(const tce_limboLoadout_t *s, int weapon)
 {
 	int role   = BG_WolfClassToTCE(s->playerClass);
 	int rating = role == BG_WolfClassToTCE(s->scoreClass)?s->rating:s->previousRating;
-	return BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][role],
+	return BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, role, s->team),
 	                            gearDef.team[weapon], rating + 20, s->team);
 }
 int TCE_LimboWeaponCount(const tce_limboLoadout_t *s, int slot)

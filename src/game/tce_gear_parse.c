@@ -49,6 +49,10 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 	{
 		return TCE_PWF_ParseError(handle, "expected '{'");
 	}
+	memset(def->requiredSkillSpecops, 0, sizeof(def->requiredSkillSpecops));
+	memset(def->requiredSkillTerror, 0, sizeof(def->requiredSkillTerror));
+	memset(def->hasRequiredSkillSpecops, 0, sizeof(def->hasRequiredSkillSpecops));
+	memset(def->hasRequiredSkillTerror, 0, sizeof(def->hasRequiredSkillTerror));
 	while (trap_PC_ReadToken(handle, &token) && token.string[0] != '}')
 	{
 #define GROUP(key, field, error) \
@@ -120,6 +124,23 @@ int BG_ParseGearDef(const char *primary, const char *fallback, tce_gearDef_t *de
 					}
 					for (i = 0; i < 3; ++i)
 						def->requiredSkill[weapon][i] = TCE_GearSkillToInt(skill[i]);
+				}
+				else if (!Q_stricmp(token.string, "requiredSkillSpecops") ||
+				         !Q_stricmp(token.string, "requiredSkillTerror"))
+				{
+					int specops = !Q_stricmp(token.string, "requiredSkillSpecops");
+					int values[3];
+					for (i = 0; i < 3; ++i)
+					{
+						if (!PC_Int_Parse(handle, &values[i]))
+						{
+							return TCE_PWF_ParseError(handle, "expected 3 %s values", token.string);
+						}
+					}
+					memcpy(specops ? def->requiredSkillSpecops[weapon] : def->requiredSkillTerror[weapon],
+					       values, sizeof(values));
+					if (specops) def->hasRequiredSkillSpecops[weapon] = qtrue;
+					else def->hasRequiredSkillTerror[weapon] = qtrue;
 				}
 				else if (!Q_stricmp(token.string, "startClips"))
 				{

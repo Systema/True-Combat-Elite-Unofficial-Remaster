@@ -2729,7 +2729,7 @@ void CG_LimboPanel_Setup(void)
 			}
 			team = CG_LimboPanel_GetTeam();
 			requiredRole = BG_WolfClassToTCE(CG_LimboPanel_GetClass());
-			if (BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][requiredRole],
+			if (BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, requiredRole, team),
 			                         gearDef.team[weapon], TCE_AddInt32(rating, 20), team))
 			{
 				if (!CG_LimboPanel_RealWeaponIsDisabled(weapon) && weapon == ci->latchedweapon)
@@ -3117,7 +3117,7 @@ int CG_LimboPanel_WeaponCount_ForSlot(int number)
 		}
 		team = CG_LimboPanel_GetTeam();
 		role = BG_WolfClassToTCE(CG_LimboPanel_GetClass());
-		if (BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][role],
+		if (BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, role, team),
 		                         gearDef.team[weapon], TCE_AddInt32(rating, 20), team))
 		{
 			++count;
@@ -3211,7 +3211,7 @@ weapon_t CG_LimboPanel_GetWeaponForNumber(int number, int slot, qboolean ignoreD
 	for (i = 0; i < MAX_WEAPS_PER_CLASS; i++)
 	{
 		weapon = weapons[i];
-		available = BG_WeaponIsAvailable(weapon, gearDef.requiredSkill[weapon][role],
+		available = BG_WeaponIsAvailable(weapon, BG_TCERequiredSkill(weapon, role, CG_LimboPanel_GetTeam()),
 		                                gearDef.team[weapon], TCE_AddInt32(rating, 20), CG_LimboPanel_GetTeam());
 		if (available)
 		{
@@ -3420,7 +3420,7 @@ qboolean CG_LimboPanel_RealWeaponIsDisabled(weapon_t weap)
 		return qtrue;
 	}
 	role = BG_WolfClassToTCE(CG_LimboPanel_GetClass());
-	if (TCE_AddInt32(rating, 1) < gearDef.requiredSkill[weap][role])
+	if (TCE_AddInt32(rating, 1) < BG_TCERequiredSkill(weap, role, CG_LimboPanel_GetTeam()))
 	{
 		return qtrue;
 	}

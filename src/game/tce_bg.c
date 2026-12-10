@@ -653,6 +653,20 @@ int TCE_BG_WeaponInWolfMP(int weapon)
 	}
 }
 
+int BG_TCERequiredSkill(int weapon, int role, int team)
+{
+	if ((unsigned)weapon >= TCE_MAX_WEAPONS || (unsigned)role >= 3)
+	{
+		Com_Printf("^1ERROR: invalid weapon %d or role %d for required skill\n", weapon, role);
+		return 0;
+	}
+	if (team == TEAM_ALLIES && gearDef.hasRequiredSkillSpecops[weapon])
+		return gearDef.requiredSkillSpecops[weapon][role];
+	if (team == TEAM_AXIS && gearDef.hasRequiredSkillTerror[weapon])
+		return gearDef.requiredSkillTerror[weapon][role];
+	return gearDef.requiredSkill[weapon][role];
+}
+
 int BG_WeaponIsAvailable(int weapon, int requiredSkill, int weaponTeam,
                          int playerSkill, int playerTeam)
 {

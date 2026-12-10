@@ -8,6 +8,14 @@
 
 static const char *input;
 
+void QDECL Com_Printf(const char *fmt, ...)
+{
+	va_list args;
+	va_start(args, fmt);
+	vfprintf(stderr, fmt, args);
+	va_end(args);
+}
+
 int trap_PC_LoadSource(const char *filename)
 {
 	(void)filename;
@@ -145,6 +153,38 @@ int main(void)
 	input = "gear_manager { gm_weapon { weaponID TH1 startClips - 1 } }";
 	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gear));
 	CHECK(gear.startClips[TCE_WP_TH1] == 0);
+
+	input = "gear_manager { gm_weapon { weaponID TH1 weaponFile rifle team both "
+	        "requiredSkill 1 2 3 ReQuIrEdSkIlLsPeCoPs 4 0 6 "
+	        "requiredSkillTerror 7 8 9 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gearDef));
+	CHECK(gearDef.hasRequiredSkillSpecops[TCE_WP_TH1]);
+	CHECK(gearDef.hasRequiredSkillTerror[TCE_WP_TH1]);
+	for (i = 0; i < 3; ++i)
+	{
+		CHECK(BG_TCERequiredSkill(TCE_WP_TH1, i, TEAM_ALLIES) == (i == 1 ? 0 : 4 + i));
+		CHECK(BG_TCERequiredSkill(TCE_WP_TH1, i, TEAM_AXIS) == 7 + i);
+		CHECK(BG_TCERequiredSkill(TCE_WP_TH1, i, TEAM_SPECTATOR) == 1 + i);
+	}
+	CHECK(!BG_WeaponIsAvailable(TCE_WP_TH1, BG_TCERequiredSkill(TCE_WP_TH1, 1, TEAM_ALLIES),
+	                            gearDef.team[TCE_WP_TH1], 100, TEAM_ALLIES));
+	CHECK(BG_WeaponIsAvailable(TCE_WP_TH1, BG_TCERequiredSkill(TCE_WP_TH1, 1, TEAM_AXIS),
+	                           gearDef.team[TCE_WP_TH1], 8, TEAM_AXIS));
+	CHECK(!BG_WeaponIsAvailable(TCE_WP_TH1, BG_TCERequiredSkill(TCE_WP_TH1, 1, TEAM_AXIS),
+	                            gearDef.team[TCE_WP_TH1], 7, TEAM_AXIS));
+	input = "gear_manager { gm_weapon { weaponID TH1 requiredSkill 1 2 3 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gearDef));
+	CHECK(!gearDef.hasRequiredSkillSpecops[TCE_WP_TH1]);
+	CHECK(!gearDef.hasRequiredSkillTerror[TCE_WP_TH1]);
+	CHECK(BG_TCERequiredSkill(TCE_WP_TH1, 2, TEAM_ALLIES) == 3);
+	CHECK(BG_TCERequiredSkill(TCE_WP_TH1, 1, TEAM_AXIS) == 2);
+	input = "gear_manager { gm_weapon { weaponID TH1 requiredSkill 1 2 3 requiredSkillTerror 7 8 9 } }";
+	CHECK(BG_ParseGearDef("fixture.gear", "fallback", &gearDef));
+	CHECK(BG_TCERequiredSkill(TCE_WP_TH1, 2, TEAM_ALLIES) == 3);
+	CHECK(BG_TCERequiredSkill(TCE_WP_TH1, 1, TEAM_AXIS) == 8);
+	input = "gear_manager { gm_weapon { weaponID TH1 requiredSkillSpecops 1 2";
+	CHECK(!BG_ParseGearDef("fixture.gear", "fallback", &gearDef));
+	CHECK(!gearDef.hasRequiredSkillSpecops[TCE_WP_TH1]);
 	puts("ammo capacity contract passed");
 	return 0;
 }

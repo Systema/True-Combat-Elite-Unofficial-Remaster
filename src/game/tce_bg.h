@@ -60,6 +60,10 @@ typedef struct
 	char playerSkinGroup[64], playerVoiceGroup[64], playerIconGroup[64];
 	char customWeaponGroup[64];
 	int mapOverbrightBits, parsed;
+	int requiredSkillSpecops[TCE_MAX_WEAPONS][3];
+	int requiredSkillTerror[TCE_MAX_WEAPONS][3];
+	qboolean hasRequiredSkillSpecops[TCE_MAX_WEAPONS];
+	qboolean hasRequiredSkillTerror[TCE_MAX_WEAPONS];
 } tce_gearDef_t;
 
 /* C89-compatible compile-time checks for the recovered 32-bit layouts. */
@@ -71,7 +75,7 @@ typedef char tce_single_reload_offset_check[offsetof(tce_weaponDef_t, singleRelo
 typedef char tce_weight_offset_check[offsetof(tce_weaponDef_t, loadoutWeight) == 0x11c ? 1 : -1];
 typedef char tce_firemode_offset_check[offsetof(tce_weaponDef_t, semiauto) == 0x15c ? 1 : -1];
 typedef char tce_parsed_offset_check[offsetof(tce_weaponDef_t, parsed) == 0x1c4 ? 1 : -1];
-typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x1808 ? 1 : -1];
+typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x2008 ? 1 : -1];
 
 extern tce_weaponDef_t weaponDef[TCE_MAX_WEAPONS];
 extern tce_gearDef_t   gearDef;
@@ -103,6 +107,7 @@ int BG_WeapIDToWeaponNum(const char *id);
 int BG_CheckUTWeapon(int weapon);
 /* Separate from the ET SDK whitelist until all weapon IDs are integrated. */
 int TCE_BG_WeaponInWolfMP(int weapon);
+int BG_TCERequiredSkill(int weapon, int role, int team);
 int BG_WeaponIsAvailable(int weapon, int requiredSkill, int weaponTeam,
                          int playerSkill, int playerTeam);
 int BG_FiremodeWeapon(int weapon);

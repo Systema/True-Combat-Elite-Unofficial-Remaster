@@ -158,7 +158,7 @@ int main(int argc, char **argv) {
         }
         for(present=0;present<2;++present) {
             for(j=0;j<64;++j)gearDef.weaponFile[j][0]=present?'w':0;
-            memcpy(base+0x23cf5a0,&gearDef,sizeof(gearDef));
+            memcpy(base+0x23cf5a0,&gearDef,offsetof(tce_gearDef_t, requiredSkillSpecops));
             for(w=-16;w<=80;++w)for(wt=-1;wt<=3;++wt)for(pt=0;pt<=3;++pt)
             for(v1=0;v1<7;++v1)for(v2=0;v2<7;++v2) {
                 if(available(w,values[v1],wt,values[v2],pt)!=
@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
             gearDef.team[2]=1;gearDef.team[39]=override?2:0;
             gearDef.equivalentWeapon[39]=2;gearDef.equivalentWeapon[2]=39;
             memcpy(base+0x24435c0,weaponDef,sizeof(weaponDef));
-            memcpy(base+0x23cf5a0,&gearDef,sizeof(gearDef));
+            memcpy(base+0x23cf5a0,&gearDef,offsetof(tce_gearDef_t, requiredSkillSpecops));
             client.sess.sessionTeam=2;client.sess.playerType=0;
             client.sess.playerWeapon=33;client.sess.playerWeapon2=39;
             *(int *)(raw+0xb30)=2;*(int *)(raw+0xb40)=0;
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
             for(pc=0;pc<3;++pc)gearDef.requiredSkill[j][pc]=(j+pc)%5;
         }
         memcpy(base+0x24435c0,weaponDef,sizeof(weaponDef));
-        memcpy(base+0x23cf5a0,&gearDef,sizeof(gearDef));
+        memcpy(base+0x23cf5a0,&gearDef,offsetof(tce_gearDef_t, requiredSkillSpecops));
         *(int *)(base+0x6d8d4c)=7;
         g_gametype.integer=7;
         if(!redirect(base+0xa20e4,fixedRandom) || !redirect(rand,fixedRandom))return 2;

@@ -85,7 +85,7 @@ int main(int argc,char **argv) {
             weaponDef[i].loadoutWeight=(seed>>22)%6;
             *(int *)(b+0x4c1e03c+i*0x1cc)=weaponDef[i].loadoutWeight;
         }
-        memcpy(b+0x4ba9f00,&gearDef,sizeof(gearDef));
+        memcpy(b+0x4ba9f00,&gearDef,offsetof(tce_gearDef_t, requiredSkillSpecops));
         gearDef.parsed=1;cg.clientNum=0;cgs.ccSelectedTeam=team==2?0:1;
         cgs.ccSelectedClass=cls;cgs.ccSelectedWeapon=0;cgs.gametype=s.gametype;
         cgs.clientinfo[0].tceClassRating=s.rating;cgs.clientinfo[0].tcePreviousClassRating=s.previousRating;
