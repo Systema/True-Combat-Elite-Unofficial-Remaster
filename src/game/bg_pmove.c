@@ -5435,6 +5435,7 @@ static void PM_BeginWeaponReload(int weapon)
 	{
 		return;
 	}
+	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~TCE_STAT_CYCLE_PENDING;
 	if ((weapon == 31 || weapon == 62) && pm->ps->ammoclip[31])
 	{
 		return;
@@ -5591,6 +5592,7 @@ static void PM_FinishWeaponChange(void)
 {
 	int      oldweapon, newweapon = pm->ps->nextWeapon, bodyEvent;
 	qboolean altSwitch = qfalse, animate = qtrue;
+	pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~TCE_STAT_CYCLE_PENDING;
 	if (newweapon < 0 || newweapon >= TCE_MAX_WEAPONS)
 	{
 		newweapon = 0;
@@ -7101,6 +7103,71 @@ static void PM_TCEApplyQueuedWeaponRecoil(void)
 }
 
 
+/* Bolt/pump weapons cycle by hand; dual-mode shotguns only in pump mode. */
+static qboolean PM_TCEWeaponUsesManualCycle(int weapon)
+{
+	return (unsigned)weapon < TCE_WEAPON_CAPACITY &&
+	       (weaponDef[weapon].bolt ||
+	        (weaponDef[weapon].pump &&
+	         (!weaponDef[weapon].semiauto || pm->ps->persistant[10] == 0)));
+}
+
+static void PM_TCEStartManualCycle(int weapon)
+{
+	if (weaponDef[weapon].bolt)
+	{
+		PM_ContinueWeaponAnim(8);
+		PM_WeaponAddTime(weaponDef[weapon].unknown_1a0);
+		pm->ps->weaponstate = WEAPON_TCE_CYCLE;
+		PM_AddEvent(EV_TCE_RELOAD_BOLT);
+	}
+	else
+	{
+		PM_ContinueWeaponAnim(WEAP_ATTACK2);
+		PM_WeaponAddTime(weaponDef[weapon].unknown_19c);
+		pm->ps->weaponstate = WEAPON_TCE_CYCLE;
+		PM_AddEvent(EV_TCE_RELOAD_PUMP2);
+	}
+}
+
+/* Returns true while a fired round is waiting to be cycled. 0x400 is
+ * tceAttackButtonLatched. */
+static qboolean PM_TCEUpdateCyclePending(void)
+{
+	int *flags = &pm->ps->stats[STAT_TCE_WEAPON_FLAGS];
+	int weapon = pm->ps->weapon;
+
+	if (!(*flags & TCE_STAT_CYCLE_PENDING))
+	{
+		return qfalse;
+	}
+	if (!PM_TCEWeaponUsesManualCycle(weapon) || PM_WeaponClipEmpty(weapon))
+	{
+		*flags &= ~TCE_STAT_CYCLE_PENDING;
+		return qfalse;
+	}
+	if (pm->ps->weaponstate != WEAPON_READY || pm->ps->weaponTime > 0)
+	{
+		return qtrue;
+	}
+	if (!(pm->cmd.buttons & BUTTON_ATTACK))
+	{
+		pm->ps->pm_flags &= ~0x400;
+		if (!pm->tceManualBolt)
+		{
+			*flags &= ~TCE_STAT_CYCLE_PENDING;
+			PM_TCEStartManualCycle(weapon);
+		}
+	}
+	else if (pm->tceManualBolt && !(pm->ps->pm_flags & 0x400))
+	{
+		pm->ps->pm_flags |= 0x400;
+		*flags &= ~TCE_STAT_CYCLE_PENDING;
+		PM_TCEStartManualCycle(weapon);
+	}
+	return qtrue;
+}
+
 /* Original grenade/shot countdown, mechanical cycling and selection phase.
  * True is a whole PM_Weapon early exit; otherwise publish delayedFire for the
  * following aim/action gates. No native stack/register adapter is required. */
@@ -7189,6 +7256,16 @@ static qboolean PM_TCEUpdateWeaponCycle(qboolean akimboFire, qboolean *delayedRe
 
 	/* A bolt's clip query occurs before its firing/timer checks. Keep the
 	 * original callback order and reload the definition after callbacks. */
+	PM_TCEUpdateCyclePending();
+	if (PM_TCEWeaponUsesManualCycle(pm->ps->weapon) && !PM_WeaponClipEmpty(pm->ps->weapon) &&
+	    pm->ps->weaponstate == WEAPON_FIRING && pm->ps->weaponDelay <= 0 &&
+	    !delayedFire && pm->ps->weaponTime <= 0 &&
+	    !(weaponDef[pm->ps->weapon].pump && (pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & 0x800)))
+	{
+		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] |= TCE_STAT_CYCLE_PENDING;
+		pm->ps->weaponstate = WEAPON_READY;
+		pm->ps->weaponTime  = 0;
+	}
 	if ((unsigned)pm->ps->weapon < TCE_WEAPON_CAPACITY &&
 	    weaponDef[pm->ps->weapon].bolt && !PM_WeaponClipEmpty(pm->ps->weapon) &&
 	    pm->ps->weaponstate == WEAPON_FIRING && pm->ps->weaponDelay <= 0 &&
@@ -7260,6 +7337,7 @@ static qboolean PM_TCEUpdateWeaponCycle(qboolean akimboFire, qboolean *delayedRe
 		{
 			pm->ps->persistant[10] = 1;
 		}
+		pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~TCE_STAT_CYCLE_PENDING;
 		PM_WeaponAddTime(750);
 		PM_AddEvent(EV_TCE_FIREMODE);
 		return qtrue;
@@ -7727,6 +7805,10 @@ static qboolean PM_TCEUpdateWeaponTrigger(qboolean delayedFire)
 	{
 		pm->ps->weaponstate = WEAPON_READY;
 		PM_BeginWeaponReload(pm->ps->weapon);
+		return qtrue;
+	}
+	if (pm->ps->stats[STAT_TCE_WEAPON_FLAGS] & TCE_STAT_CYCLE_PENDING)
+	{
 		return qtrue;
 	}
 	if ((unsigned)pm->ps->weapon < TCE_WEAPON_CAPACITY)

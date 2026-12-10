@@ -722,6 +722,7 @@ typedef struct
 	int characterIndex;
 
 	ipFilter_t complaintips[MAX_COMPLAINTIPS];
+	qboolean tceManualBolt;
 } clientPersistant_t;
 
 typedef struct

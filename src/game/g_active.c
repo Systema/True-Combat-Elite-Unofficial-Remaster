@@ -1686,6 +1686,7 @@ void ClientThink_real(gentity_t *ent)
 	pm.pmove_msec  = pmove_msec.integer;
 
 	pm.noWeapClips = qfalse;
+	pm.tceManualBolt = client->pers.tceManualBolt;
 
 	VectorCopy(client->ps.origin, client->oldOrigin);
 

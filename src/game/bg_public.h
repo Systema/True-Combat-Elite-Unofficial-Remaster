@@ -589,6 +589,7 @@ typedef struct
 	int tracemask;                  // collide against these types of surfaces
 	int debugLevel;                 // if set, diagnostic output will be printed
 	qboolean noFootsteps;           // if the game is setup for no footsteps by the server
+	qboolean tceManualBolt;
 	qboolean noWeapClips;               // if the game is setup for no weapon clips by the server
 	qboolean gauntletHit;           // true if a gauntlet attack would actually hit something
 
@@ -690,6 +691,7 @@ typedef enum
 #define STAT_TCE_AIM_PHASE 13
 #define TCE_STAT_STANCE_SHIFT 16
 #define TCE_STAT_STANCE_MASK 0x00030000
+#define TCE_STAT_CYCLE_PENDING 0x00040000
 
 /* Directional kick state occupies the networked 16-bit PERS_WOLFKICK slot. */
 #define TCE_KICK_DURATION 520

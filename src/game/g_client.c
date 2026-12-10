@@ -1435,6 +1435,7 @@ void ClientUserinfoChanged(int clientNum)
 	characterIndex = client->pers.characterIndex;
 
 	G_TCEUserinfoOptions(&client->ps, userinfo);
+	client->pers.tceManualBolt = atoi(Info_ValueForKey(userinfo, "cg_manualBolt")) != 0;
 	// To communicate it to cgame
 	client->ps.stats[STAT_PLAYER_CLASS] = client->sess.playerType;
 	// Gordon: Not needed any more as it's in clientinfo?
