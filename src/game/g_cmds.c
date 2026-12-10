@@ -4160,6 +4160,15 @@ void ClientCommand(int clientNum)
 
 	trap_Argv(0, cmd, sizeof(cmd));
 
+	if (Q_stricmp(cmd, "tce_kick") == 0)
+	{
+		if (ent->health > 0 && ent->client->ps.pm_type == PM_NORMAL)
+		{
+			ent->client->tceKickQueued = qtrue;
+		}
+		return;
+	}
+
 	if (Q_stricmp(cmd, "stanceup") == 0 || Q_stricmp(cmd, "stancedown") == 0)
 	{
 		playerState_t *ps = &ent->client->ps;

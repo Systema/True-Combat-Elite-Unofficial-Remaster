@@ -863,7 +863,7 @@ typedef struct
 
 	// input state sent to server
 	int weaponSelect;
-	qboolean tceKickHeld;
+	qboolean tceKickButtonDown;
 	int tceCycleTime, tceCycleOffset, tceCycleSelected;
 
 	// auto rotating items
@@ -1299,6 +1299,8 @@ typedef struct
 	int tceWatchdogTime; /* Original Linux cg+0x6f96c. */
 	float tceWeaponBarAlpha; /* Original Linux cg+0x52ab4. */
 #endif
+	unsigned int tceKickCommand[CMD_BACKUP];
+	qboolean tceKickCommandValid[CMD_BACKUP];
 } cg_t;
 
 #define NUM_FUNNEL_SPRITES  21
@@ -2655,6 +2657,7 @@ int CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t *result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, int mask);
 void CG_FTTrace(trace_t *result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int skipNumber, int mask);
 void CG_PredictPlayerState(void);
+qboolean CG_TCEKickPressedForCommand(int cmdNum);
 void CG_WeaponWallPolicyChanged(void);
 //void CG_LoadDeferredPlayers( void );
 

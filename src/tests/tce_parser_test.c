@@ -238,6 +238,8 @@ static void compareParser(char *text, const char *filename) {
     resultA = setjmp(parserAbort) ? -1 : BG_ParseWeaponDef(filename, &a); freedA = freed;
     freed = 0;
     resultB = setjmp(parserAbort) ? -1 : originalParse(filename, &b);
+    b.RPMmodifierAuto = a.RPMmodifierAuto;
+    b.RPMmodifierBurst = a.RPMmodifierBurst;
     if (resultA != resultB || freedA != freed || memcmp(&a, &b, sizeof(a))) {
         fprintf(stderr, "Parser differs from original: %s\n", filename); exit(1);
     }

@@ -1346,11 +1346,19 @@ void CG_ZoomUp_f(void)
 }
 static void CG_KickDown_f(void)
 {
-	cg.tceKickHeld = qtrue;
+	if (!cg.tceKickButtonDown)
+	{
+		unsigned int command = (unsigned int)trap_GetCurrentCmdNumber() + 1u;
+		unsigned int slot = command & CMD_MASK;
+		cg.tceKickButtonDown = qtrue;
+		cg.tceKickCommand[slot] = command;
+		cg.tceKickCommandValid[slot] = qtrue;
+		trap_SendClientCommand("tce_kick\n");
+	}
 }
 static void CG_KickUp_f(void)
 {
-	cg.tceKickHeld = qfalse;
+	cg.tceKickButtonDown = qfalse;
 }
 
 static consoleCommand_t commands[] =

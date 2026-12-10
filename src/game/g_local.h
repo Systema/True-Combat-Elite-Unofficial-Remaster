@@ -929,6 +929,7 @@ struct gclient_s
 	/* Kick state mirrored from the playerState kick bits after each Pmove. */
 	int tceKickTime, tceKickDuration;
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
+	qboolean tceKickQueued;
 };
 
 typedef struct

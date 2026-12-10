@@ -1042,16 +1042,11 @@ to ease the jerk.
 
 pmoveExt_t oldpmext[CMD_BACKUP];
 
-static void CG_ApplyKickHeldToUsercmd(usercmd_t *cmd, qboolean held)
+qboolean CG_TCEKickPressedForCommand(int cmdNum)
 {
-	if (held)
-	{
-		cmd->flags |= UCMD_FLAG_TCE_KICK;
-	}
-	else
-	{
-		cmd->flags = (byte)(cmd->flags & ~UCMD_FLAG_TCE_KICK);
-	}
+	unsigned int command = (unsigned int)cmdNum;
+	unsigned int slot = command & CMD_MASK;
+	return cg.tceKickCommandValid[slot] && cg.tceKickCommand[slot] == command;
 }
 
 static void CG_ClearWeaponWallHistory(pmoveExt_t *history)
@@ -1253,12 +1248,6 @@ void CG_PredictPlayerState(void)
 		trap_GetUserCmd(cmdNum, &cg_pmove.cmd);
 		// get the previous command
 		trap_GetUserCmd(cmdNum - 1, &cg_pmove.oldcmd);
-		CG_ApplyKickHeldToUsercmd(&cg_pmove.cmd,
-		                          cmdNum == current ? cg.tceKickHeld :
-		                          (cg_pmove.cmd.flags & UCMD_FLAG_TCE_KICK) != 0);
-		CG_ApplyKickHeldToUsercmd(&cg_pmove.oldcmd,
-		                          (cg_pmove.oldcmd.flags & UCMD_FLAG_TCE_KICK) != 0);
-
 		if (cg_pmove.pmove_fixed)
 		{
 			// rain - added tracemask
@@ -1396,6 +1385,7 @@ void CG_PredictPlayerState(void)
 		cg_pmove.tceKickPendingStand = qfalse;
 		cg_pmove.tceKickTraceFired   = qfalse;
 		cg_pmove.tceKickButtonHeld   = qfalse;
+		cg_pmove.tceKickPressed      = CG_TCEKickPressedForCommand(cmdNum);
 		cg_pmove.tceStanceImpulse =
 			cmdNum == current && cg_pmove.ps->pm_type == PM_NORMAL ? cg.tceStanceImpulse : 0;
 		Pmove(&cg_pmove);

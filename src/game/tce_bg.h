@@ -14,7 +14,7 @@ typedef struct
 {
 	unsigned char unknown_000[0x40];
 	int startClips;                       /* 0x040 */
-	unsigned char unknown_044[8];
+	int RPMmodifierAuto, RPMmodifierBurst; /* 0x044, 0x048; mod-private */
 	char weapClass[64];                   /* 0x04c */
 	char caliberClass[64];                /* 0x08c */
 	int characteristic;                  /* 0x0cc */
@@ -62,6 +62,8 @@ typedef struct
 
 /* C89-compatible compile-time checks for the recovered 32-bit layouts. */
 typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1d8 ? 1 : -1];
+typedef char tce_rpm_auto_offset_check[offsetof(tce_weaponDef_t, RPMmodifierAuto) == 0x044 ? 1 : -1];
+typedef char tce_rpm_burst_offset_check[offsetof(tce_weaponDef_t, RPMmodifierBurst) == 0x048 ? 1 : -1];
 typedef char tce_maxclip_offset_check[offsetof(tce_weaponDef_t, maxclip) == 0x0d8 ? 1 : -1];
 typedef char tce_single_reload_offset_check[offsetof(tce_weaponDef_t, singleReload) == 0x170 ? 1 : -1];
 typedef char tce_weight_offset_check[offsetof(tce_weaponDef_t, loadoutWeight) == 0x11c ? 1 : -1];

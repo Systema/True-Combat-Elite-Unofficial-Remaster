@@ -2105,6 +2105,7 @@ void ClientSpawn(gentity_t *ent, qboolean revived, qboolean hostage)
 	gentity_t          *savedTCSpawn;
 	index  = (int)(ent - g_entities);
 	client = ent->client;
+	client->tceKickQueued = qfalse;
 	G_TCEPresentationResetClient(ent);
 	G_UpdateSpawnCounts();
 	savedTCSpawn = client->tceLastSpawnPoint;

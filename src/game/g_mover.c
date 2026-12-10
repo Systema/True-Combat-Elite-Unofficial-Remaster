@@ -865,9 +865,9 @@ Pos1 is "at rest", pos2 is "activated"
 SetMoverState
 ===============
 */
-/* Construct the original rotational rates without linking an entity. This is
- * also used to preview a blocked door's opposite trajectory. In particular,
- * kicked odd durations retain their original rate and truncated duration. */
+#define TCE_DOOR_KICK_DURATION 250
+
+/* Also used to preview a blocked door's opposite trajectory. */
 static void G_TCERotationTrajectory(const gentity_t *ent, moverState_t state,
                                     trajectory_t *trajectory)
 {
@@ -878,8 +878,13 @@ static void G_TCERotationTrajectory(const gentity_t *ent, moverState_t state,
 		VectorClear(trajectory->trBase);
 		if (ent->flags & FL_KICKACTIVATE)
 		{
-			f = 2000.0 / ent->gDuration;
-			trajectory->trDuration = ent->gDuration / 2.0;
+			int kickDuration = ent->gDuration < TCE_DOOR_KICK_DURATION ? ent->gDuration : TCE_DOOR_KICK_DURATION;
+			if (kickDuration < 1)
+			{
+				kickDuration = 1;
+			}
+			trajectory->trDuration = kickDuration;
+			f = 1000.0f / (float)kickDuration;
 		}
 		else if (ent->flags & FL_SOFTACTIVATE)
 		{
@@ -910,7 +915,7 @@ static void G_TCERotationTrajectory(const gentity_t *ent, moverState_t state,
 
 /* G_MoverTeam has already paused a failed move and restored its logical
  * angle. Map that actual angle onto the opposite trajectory's stored rate,
- * rather than treating different (or truncated kicked) durations as equal.
+ * rather than treating different kicked durations as equal.
  * An integer clock can only select the nearest representable millisecond. */
 static int G_TCEReverseRotationTime(const gentity_t *ent, moverState_t state,
                                    int now)
@@ -1008,6 +1013,15 @@ void SetMoverState(gentity_t *ent, moverState_t moverState, int time)
 		VectorSubtract(ent->pos2, ent->pos1, delta);
 //----(SA)	numerous changes start here
 		ent->s.pos.trDuration = ent->gDuration;
+		if (ent->flags & FL_KICKACTIVATE)
+		{
+			int kickDuration = ent->gDuration < TCE_DOOR_KICK_DURATION ? ent->gDuration : TCE_DOOR_KICK_DURATION;
+			if (kickDuration < 1)
+			{
+				kickDuration = 1;
+			}
+			ent->s.pos.trDuration = kickDuration;
+		}
 		f                     = 1000.0 / ent->s.pos.trDuration;
 		VectorScale(delta, f, ent->s.pos.trDelta);
 		ent->s.pos.trType = TR_LINEAR_STOP;
@@ -1312,6 +1326,7 @@ void Reached_BinaryMover(gentity_t *ent)
 		{
 			ent->think     = ReturnToPos1;
 			ent->nextthink = 0;
+			ent->flags &= ~FL_KICKACTIVATE;
 			return;
 		}
 
@@ -1372,6 +1387,7 @@ void Reached_BinaryMover(gentity_t *ent)
 		{
 			ent->think     = ReturnToPos1Rotate;
 			ent->nextthink = 0;
+			ent->flags &= ~FL_KICKACTIVATE;
 			return;
 		}
 
@@ -2218,6 +2234,41 @@ targeted by another entity.
 Blocked_Door
 ================
 */
+static int G_TCEReverseKickedSlideTime(const gentity_t *ent, int now)
+{
+	int oldDuration = ent->s.pos.trDuration;
+	int newDuration;
+	double elapsed, fraction;
+
+	if (ent->moverState == MOVER_1TO2)
+	{
+		newDuration = ent->closespeed ? ent->gDurationBack : ent->gDuration;
+	}
+	else
+	{
+		newDuration = ent->gDuration < TCE_DOOR_KICK_DURATION ? ent->gDuration : TCE_DOOR_KICK_DURATION;
+		if (newDuration < 1)
+		{
+			newDuration = 1;
+		}
+	}
+	if (oldDuration <= 0 || newDuration <= 0)
+	{
+		return now;
+	}
+	elapsed = (double)now - ent->s.pos.trTime;
+	fraction = elapsed / oldDuration;
+	if (fraction < 0.0)
+	{
+		fraction = 0.0;
+	}
+	else if (fraction > 1.0)
+	{
+		fraction = 1.0;
+	}
+	return TCE_SubInt32(now, (int)((1.0 - fraction) * newDuration + 0.5));
+}
+
 void Blocked_Door(gentity_t *ent, gentity_t *other)
 {
 	gentity_t *slave;
@@ -2255,7 +2306,14 @@ void Blocked_Door(gentity_t *ent, gentity_t *other)
 	for ( slave = ent ; slave ; slave = slave->teamchain )
 	{
 //		time = level.time - slave->s.pos.trTime;
-		time = level.time - (slave->s.pos.trDuration - (level.time - slave->s.pos.trTime));
+		if (slave->flags & FL_KICKACTIVATE)
+		{
+			time = G_TCEReverseKickedSlideTime(slave, level.time);
+		}
+		else
+		{
+			time = level.time - (slave->s.pos.trDuration - (level.time - slave->s.pos.trTime));
+		}
 
 		if (slave->moverState == MOVER_1TO2)
 		{

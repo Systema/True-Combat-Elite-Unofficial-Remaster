@@ -328,6 +328,8 @@ void CG_Respawn(qboolean revived)
 #endif
 	int autoReload;
 
+	cg.tceKickButtonDown = qfalse;
+	memset(cg.tceKickCommandValid, 0, sizeof(cg.tceKickCommandValid));
 	cg.thisFrameTeleport = qtrue;
 #if defined(_WIN32)
 	cg.serverRespawning                 = qfalse;

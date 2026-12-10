@@ -1413,8 +1413,6 @@ typedef struct playerState_s
 #define WBUTTON_PRONE       128 // Arnout: wbutton now
 //----(SA) end
 
-#define UCMD_FLAG_TCE_KICK  0x02
-
 #define MOVE_RUN            120         // if forwardmove or rightmove are >= MOVE_RUN,
                                         // then BUTTON_WALKING should be set
 

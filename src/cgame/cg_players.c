@@ -1202,6 +1202,17 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 			animIndex = tempIndex;
 		}
 	}
+	tempIndex = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
+	if (clientNum == cg.predictedPlayerState.clientNum &&
+	    TCE_KICK_TIME(&cg.predictedPlayerState) == 0 &&
+	    tempIndex >= 0 && tempIndex < character->animModelInfo->numAnimations &&
+	    character->animModelInfo->animations[tempIndex] &&
+	    (character->animModelInfo->animations[tempIndex]->flags & ANIMFL_TCE_KICK))
+	{
+		cent->pe.legs.tceKickReversing = qfalse;
+		cent->pe.legs.tceKickDone = qtrue;
+		cent->pe.legs.tceKickAnim = cent->currentState.legsAnim;
+	}
 	if (cent->pe.legs.tceKickReversing &&
 	    (cent->currentState.eFlags & EF_DEAD || cent->currentState.legsAnim != cent->pe.legs.tceKickAnim))
 	{

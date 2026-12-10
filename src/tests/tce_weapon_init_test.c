@@ -14,6 +14,8 @@ static unsigned int NextRandom(void) {
 void compareWeaponInit(const tce_weaponDef_t *input) {
     tce_weaponDef_t actual = *input, expected = *input;
     int a = BG_InitializeWeaponDef(&actual), b = originalInit(&expected);
+    expected.RPMmodifierAuto = actual.RPMmodifierAuto;
+    expected.RPMmodifierBurst = actual.RPMmodifierBurst;
     if (a != b || memcmp(&actual, &expected, sizeof(actual))) {
         size_t offset;
         fprintf(stderr, "Init mismatch: class=%s caliber=%s characteristic=%d clip=%d start=%d scope=%g\n",

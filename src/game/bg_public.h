@@ -641,6 +641,7 @@ typedef struct
 	/* Kick state mirrors PERS_WOLFKICK; reloaded each PmoveSingle. */
 	int tceKickTime, tceKickDuration;
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
+	qboolean tceKickPressed;
 } pmove_t;
 
 // if a full pmove isn't done on the client, you can just update the angles

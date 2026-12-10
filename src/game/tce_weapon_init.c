@@ -62,6 +62,11 @@ int BG_InitializeWeaponDef(tce_weaponDef_t *w)
 	const int *table;
 	int       i, defaultClip, clipLimit;
 	unsigned int clipLimitBits;
+	if (!w->parsed)
+	{
+		w->RPMmodifierAuto = 0;
+		w->RPMmodifierBurst = 0;
+	}
 	w->hasFlashlight = w->hasFlashlight ? qtrue : qfalse;
 	if (!Q_stricmp(w->weapClass, "K") || !Q_stricmp(w->weapClass, "DC") ||
 	    !Q_stricmp(w->weapClass, "G"))

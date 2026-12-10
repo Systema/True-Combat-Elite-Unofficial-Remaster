@@ -1907,7 +1907,7 @@ static void PM_TCEKickLockMovement(void)
 static void PM_TCEKickTick(void)
 {
 	const int flags = pm->ps->persistant[PERS_WOLFKICK];
-	qboolean pressed = (pm->cmd.flags & UCMD_FLAG_TCE_KICK) != 0;
+	qboolean pressed = pm->tceKickPressed;
 
 	pm->tceKickTime         = TCE_KICK_TIME(pm->ps);
 	pm->tceKickDuration     = pm->tceKickTime ? TCE_KICK_DURATION : 0;
@@ -1920,6 +1920,7 @@ static void PM_TCEKickTick(void)
 
 	if (pm->tceKickTime > 0)
 	{
+		pm_tceKickEdge = qfalse;
 		pm->tceKickTime -= pml.msec;
 		if (pm->tceKickTime <= 0 || pm->ps->pm_type != PM_NORMAL ||
 		    pm->ps->stats[STAT_HEALTH] <= 0)
@@ -1949,6 +1950,7 @@ static void PM_TCEKickUpdate(void)
 	    (ps->stats[STAT_TCE_FLAGS] & TCE_STAT_WARMUP_LOCK) ||
 	    BG_PlayerMounted(ps->eFlags) || ps->persistant[PERS_HWEAPON_USE])
 	{
+		pm_tceKickEdge          = qfalse;
 		pm->tceKickTime         = 0;
 		pm->tceKickDuration     = 0;
 		pm->tceKickPendingStand = qfalse;
@@ -1958,6 +1960,7 @@ static void PM_TCEKickUpdate(void)
 	}
 	if (pm->tceKickTime > 0)
 	{
+		pm_tceKickEdge = qfalse;
 		pm->tceKickPendingStand = qfalse;
 		PM_TCEKickStore();
 		return;
@@ -8109,6 +8112,7 @@ static int PM_TCEShotCadence(qboolean akimboFire, int attackAnimation, int *spre
 	int      weapon         = pm->ps->weapon;
 	int      interval       = 0;
 	qboolean doubleInterval = qfalse;
+	qboolean standardFirearm = qfalse;
 	*spread = 0;
 	switch (weapon)
 	{
@@ -8119,6 +8123,7 @@ static int PM_TCEShotCadence(qboolean akimboFire, int attackAnimation, int *spre
 	case 2: case 5: case 6: case 13: case 14: case 23: case 24: case 25:
 	case 32: case 33: case 39: case 40: case 41: case 42: case 43: case 44:
 	case 45: case 46: case 47: case 48: case 49: case 50: case 51:
+		standardFirearm = qtrue;
 		if (weaponDef[weapon].pump)
 		{
 			pm->ps->stats[STAT_TCE_WEAPON_FLAGS] &= ~0x800;
@@ -8127,10 +8132,12 @@ static int PM_TCEShotCadence(qboolean akimboFire, int attackAnimation, int *spre
 		interval = weaponDef[pm->ps->weapon].nextShotTime;
 		break;
 	case 3: case 8: case 10:
+		standardFirearm = qtrue;
 		interval = weaponDef[weapon].nextShotTime;
 		*spread  = 15 + rand() % 10;
 		break;
 	case 7: case 52:
+		standardFirearm = qtrue;
 		*spread  = 20;
 		interval = weaponDef[weapon].nextShotTime;
 		break;
@@ -8172,15 +8179,27 @@ static int PM_TCEShotCadence(qboolean akimboFire, int attackAnimation, int *spre
 		*spread = weapon == 37 || weapon == 53 ? 20 : 35;
 		break;
 	case 57: case 58:
+		standardFirearm = qtrue;
 		*spread  = 200;
 		interval = weaponDef[weapon].nextShotTime;
 		break;
 	case 59:
+		standardFirearm = qtrue;
 		*spread  = 100;
 		interval = weaponDef[weapon].nextShotTime;
 		break;
 	default:
 		break;
+	}
+	if (standardFirearm && pm->ps->persistant[10] == 0 &&
+	    weaponDef[weapon].fullauto && weaponDef[weapon].RPMmodifierAuto > 0)
+	{
+		interval = weaponDef[weapon].RPMmodifierAuto;
+	}
+	else if (standardFirearm && pm->ps->persistant[10] == 1 &&
+	         weaponDef[weapon].burst > 1 && weaponDef[weapon].RPMmodifierBurst > 0)
+	{
+		interval = weaponDef[weapon].RPMmodifierBurst;
 	}
 	return interval;
 }

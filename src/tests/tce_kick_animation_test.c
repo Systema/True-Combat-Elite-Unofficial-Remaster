@@ -53,6 +53,8 @@ static void setup(centity_t *cent)
 	cent->pe.legs.animationNumber = ANIM_TOGGLEBIT;
 	cent->pe.legs.oldAnimationNumber = ANIM_TOGGLEBIT;
 	cent->currentState.legsAnim = ANIM_TOGGLEBIT;
+	cent->currentState.clientNum = 1;
+	cg.predictedPlayerState.clientNum = 0;
 	cent->pe.torso.animation = &animations[1];
 	cent->pe.torso.animationNumber = 1;
 	cent->pe.torso.oldAnimationNumber = 1;
@@ -142,6 +144,15 @@ int main(void)
 	cent.pe.legs.animation = &animations[1];
 	CG_TCEKickContactAnimation(&cent);
 	CHECK(!cent.pe.legs.tceKickReversing);
+
+	setup(&cent);
+	cent.currentState.clientNum = cg.predictedPlayerState.clientNum;
+	cg.predictedPlayerState.persistant[PERS_WOLFKICK] = 100;
+	CG_PlayerAnimation(&cent, &body);
+	CHECK(cent.pe.legs.animationNumber == ANIM_TOGGLEBIT);
+	cg.predictedPlayerState.persistant[PERS_WOLFKICK] = 0;
+	CG_PlayerAnimation(&cent, &body);
+	CHECK(cent.pe.legs.animationNumber == 1);
 	puts("kick animation contract passed");
 	return 0;
 }

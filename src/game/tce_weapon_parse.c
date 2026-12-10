@@ -23,7 +23,7 @@ int TCE_PWF_ParseError(int handle, const char *format, ...)
 
 int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 {
-	enum { FIELD_INT, FIELD_FLOAT, FIELD_STRING };
+	enum { FIELD_INT, FIELD_FLOAT, FIELD_STRING, FIELD_NONNEG_INT };
 	static const struct
 	{
 		const char *name;
@@ -52,6 +52,8 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		FIELD(subsonic, FIELD_INT, "expected subsonic value"),
 		FIELD(jamPercentage, FIELD_FLOAT, "expected jamPercentage value"),
 		FIELD(grenadeTimer, FIELD_INT, "expected grenadeTimer value"),
+		FIELD(RPMmodifierAuto, FIELD_NONNEG_INT, "expected non-negative RPMmodifierAuto value"),
+		FIELD(RPMmodifierBurst, FIELD_NONNEG_INT, "expected non-negative RPMmodifierBurst value"),
 		FIELD(noTacMode, FIELD_INT, "expected noTacMode value"),
 		{ "HasTracerRed", offsetof(tce_weaponDef_t, hasTracerRed), FIELD_INT, "expected HasTracerRed value" },
 		{ "HasTracerGreen", offsetof(tce_weaponDef_t, hasTracerGreen), FIELD_INT, "expected HasTracerGreen value" },
@@ -63,7 +65,10 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	};
 	pc_token_t   token;
 	unsigned int i;
-	int          ok, handle = trap_PC_LoadSource(filename);
+	int          ok, handle;
+	definition->RPMmodifierAuto = 0;
+	definition->RPMmodifierBurst = 0;
+	handle = trap_PC_LoadSource(filename);
 	if (!handle)
 	{
 		return 0;
@@ -99,6 +104,11 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		else
 		{
 			ok = PC_Int_Parse(handle, (int *)((char *)definition + fields[i].offset));
+			if (ok && fields[i].type == FIELD_NONNEG_INT &&
+			    *(int *)((char *)definition + fields[i].offset) < 0)
+			{
+				ok = 0;
+			}
 		}
 		if (!ok)
 		{

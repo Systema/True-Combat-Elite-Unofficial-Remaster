@@ -3,6 +3,12 @@
 *An Unofficial Update/Remaster for True Combat: Elite / True Combat: CQB*   
 (TCERM)
 
+### Weapon firing intervals
+
+Weapon `.specs` files may specify `RPMmodifierAuto` and `RPMmodifierBurst` as
+non-negative shot intervals in milliseconds. Zero or an omitted value uses
+the weapon's normal interval; semi-auto is unchanged.
+
 
 
 ### Credits & Attribution

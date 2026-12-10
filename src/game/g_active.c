@@ -1652,6 +1652,7 @@ void ClientThink_real(gentity_t *ent)
 	pm.tceKickPendingStand           = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_PENDING_STAND) != 0;
 	pm.tceKickTraceFired             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_TRACE_FIRED) != 0;
 	pm.tceKickButtonHeld             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_BUTTON_HELD) != 0;
+	pm.tceKickPressed                = client->tceKickQueued;
 	pm.character                     = client->pers.character;
 	pm.tceBotFreeClimb               = (ent->r.svFlags & SVF_BOT) && client->tceNavFreeClimbRequested;
 	client->tceNavFreeClimbRequested = qfalse;
@@ -1774,6 +1775,7 @@ void ClientThink_real(gentity_t *ent)
 
 	G_TCEPoseBeginCommand(ent);
 	monsterslick = Pmove(&pm);
+	client->tceKickQueued = qfalse;
 	G_TCEPoseEndCommand(ent);
 	client->tceStanceImpulse = pm.tceStanceImpulse;
 	client->tceKickTime          = TCE_KICK_TIME(&client->ps);

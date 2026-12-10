@@ -3187,7 +3187,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 	// clear everything
 	memset(&cgs, 0, sizeof(cgs));
 	memset(&cg, 0, sizeof(cg));
-	cg.tceKickHeld = qfalse;
+	cg.tceKickButtonDown = qfalse;
 	memset(cg_entities, 0, sizeof(cg_entities));
 	memset(cg_weapons, 0, sizeof(cg_weapons));
 	memset(cg_items, 0, sizeof(cg_items));
@@ -3421,7 +3421,7 @@ Called before every level change or subsystem restart
 */
 void CG_Shutdown(void)
 {
-	cg.tceKickHeld = qfalse;
+	cg.tceKickButtonDown = qfalse;
 #if defined(FEATURE_OMNIBOT) && defined(FEATURE_NAVSTUDIO)
 	OmnibotResetClient();
 #endif

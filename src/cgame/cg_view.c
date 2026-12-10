@@ -3343,9 +3343,5 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
 	// let the client system know what our weapon, holdable item and zoom settings are
 	userCmdFlags = cg.showGameView ? 0x01 : 0x00;
-	if (cg.tceKickHeld)
-	{
-		userCmdFlags |= UCMD_FLAG_TCE_KICK;
-	}
 	trap_SetUserCmdValue(cg.weaponSelect, userCmdFlags, cg.zoomSensitivity, cg.identifyClientRequest);
 }
