@@ -1874,23 +1874,23 @@ static qboolean pm_tceKickEdge;
 
 static void PM_TCEKickStore(void)
 {
-	int *flags = &pm->ps->stats[STAT_TCE_FLAGS];
+	int *flags = &pm->ps->persistant[PERS_WOLFKICK];
 	int time = pm->tceKickTime < 0 ? 0 : pm->tceKickTime > 1023 ? 1023 : pm->tceKickTime;
 
-	*flags &= ~(TCE_STAT_KICK_TIME_MASK | TCE_STAT_KICK_PENDING_STAND |
-	            TCE_STAT_KICK_TRACE_FIRED | TCE_STAT_KICK_BUTTON_HELD);
-	*flags |= time << TCE_STAT_KICK_TIME_SHIFT;
+	*flags &= ~(TCE_KICK_TIME_MASK | TCE_KICK_PENDING_STAND |
+	            TCE_KICK_TRACE_FIRED | TCE_KICK_BUTTON_HELD);
+	*flags |= time;
 	if (pm->tceKickPendingStand)
 	{
-		*flags |= TCE_STAT_KICK_PENDING_STAND;
+		*flags |= TCE_KICK_PENDING_STAND;
 	}
 	if (pm->tceKickTraceFired)
 	{
-		*flags |= TCE_STAT_KICK_TRACE_FIRED;
+		*flags |= TCE_KICK_TRACE_FIRED;
 	}
 	if (pm->tceKickButtonHeld)
 	{
-		*flags |= TCE_STAT_KICK_BUTTON_HELD;
+		*flags |= TCE_KICK_BUTTON_HELD;
 	}
 }
 
@@ -1906,14 +1906,14 @@ static void PM_TCEKickLockMovement(void)
  * timer and records the button edge. Runs before view angles are updated. */
 static void PM_TCEKickTick(void)
 {
-	const int flags = pm->ps->stats[STAT_TCE_FLAGS];
+	const int flags = pm->ps->persistant[PERS_WOLFKICK];
 	qboolean pressed = (pm->cmd.flags & UCMD_FLAG_TCE_KICK) != 0;
 
 	pm->tceKickTime         = TCE_KICK_TIME(pm->ps);
 	pm->tceKickDuration     = pm->tceKickTime ? TCE_KICK_DURATION : 0;
-	pm->tceKickPendingStand = (flags & TCE_STAT_KICK_PENDING_STAND) != 0;
-	pm->tceKickTraceFired   = (flags & TCE_STAT_KICK_TRACE_FIRED) != 0;
-	pm->tceKickButtonHeld   = (flags & TCE_STAT_KICK_BUTTON_HELD) != 0;
+	pm->tceKickPendingStand = (flags & TCE_KICK_PENDING_STAND) != 0;
+	pm->tceKickTraceFired   = (flags & TCE_KICK_TRACE_FIRED) != 0;
+	pm->tceKickButtonHeld   = (flags & TCE_KICK_BUTTON_HELD) != 0;
 
 	pm_tceKickEdge        = pressed && !pm->tceKickButtonHeld;
 	pm->tceKickButtonHeld = pressed;

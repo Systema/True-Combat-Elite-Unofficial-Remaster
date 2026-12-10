@@ -2265,6 +2265,7 @@ void ClientSpawn(gentity_t *ent, qboolean revived, qboolean hostage)
 	}
 	client->ps.persistant[PERS_TEAM]        = client->sess.sessionTeam;
 	client->ps.persistant[PERS_HWEAPON_USE] = 0;
+	client->ps.persistant[PERS_WOLFKICK]    = 0;
 
 #if (defined(_WIN32) || defined(__linux__)) && !defined(Q3_VM)
 	client->airOutTime = TCE_AddInt32(level.time, 12000);

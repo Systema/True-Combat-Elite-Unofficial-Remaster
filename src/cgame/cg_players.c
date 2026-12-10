@@ -757,7 +757,8 @@ void CG_TCEKickContactAnimation(centity_t *cent)
 {
 	lerpFrame_t *lf = &cent->pe.legs;
 
-	if (!lf->animation || lf->tceKickReversing || cent->currentState.eFlags & EF_DEAD)
+	if (!lf->animation || !(lf->animation->flags & ANIMFL_TCE_KICK) ||
+	    lf->tceKickReversing || lf->tceKickDone || cent->currentState.eFlags & EF_DEAD)
 	{
 		return;
 	}
@@ -932,6 +933,10 @@ void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, ce
 				lf->animationTime    = cg.time;
 				lf->frameTime        = cg.time;
 			}
+			if (anim->flags & ANIMFL_REVERSED)
+			{
+				f = anim->numFrames - 1 - f;
+			}
 		}
 		else if (!lf->animSpeedScale)
 		{
@@ -956,7 +961,7 @@ void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, ce
 				f = 0;
 			}
 		}
-		else if ((lf == &cent->pe.legs) && otherAnim && !(anim->flags & ANIMFL_FIRINGANIM) && ((lf->animationNumber & ~ANIM_TOGGLEBIT) == (cent->pe.torso.animationNumber & ~ANIM_TOGGLEBIT)) && (!anim->moveSpeed))
+		else if ((lf == &cent->pe.legs) && otherAnim && !(anim->flags & (ANIMFL_FIRINGANIM | ANIMFL_TCE_KICK)) && ((lf->animationNumber & ~ANIM_TOGGLEBIT) == (cent->pe.torso.animationNumber & ~ANIM_TOGGLEBIT)) && (!anim->moveSpeed))
 		{
 			// legs should synch with torso
 			f = cent->pe.torso.frame - otherAnim->firstFrame;
@@ -1017,7 +1022,14 @@ void CG_RunLerpFrameRate(clientInfo_t *ci, lerpFrame_t *lf, int newAnimation, ce
 		if (f >= anim->numFrames)
 		{
 			f -= anim->numFrames;
-			if (anim->loopFrames)
+			if (lf == &cent->pe.legs && (anim->flags & ANIMFL_TCE_KICK))
+			{
+				f = anim->numFrames - 1;
+				lf->tceKickDone = qtrue;
+				lf->tceKickAnim = lf->animationNumber;
+				lf->frameTime = cg.time;
+			}
+			else if (anim->loopFrames)
 			{
 				f %= anim->loopFrames;
 				f += anim->numFrames - anim->loopFrames;
@@ -1190,17 +1202,34 @@ static void CG_PlayerAnimation(centity_t *cent, refEntity_t *body)
 			animIndex = tempIndex;
 		}
 	}
+	if (cent->pe.legs.tceKickReversing &&
+	    (cent->currentState.eFlags & EF_DEAD || cent->currentState.legsAnim != cent->pe.legs.tceKickAnim))
+	{
+		cent->pe.legs.tceKickReversing = qfalse;
+	}
 	if (cent->pe.legs.tceKickReversing)
 	{
 		animIndex = cent->pe.legs.tceKickAnim;
 	}
 	else if (cent->pe.legs.tceKickDone)
 	{
-		if ((animIndex & ~ANIM_TOGGLEBIT) == (cent->pe.legs.tceKickAnim & ~ANIM_TOGGLEBIT))
+		if (!(cent->currentState.eFlags & EF_DEAD) &&
+		    cent->currentState.legsAnim == cent->pe.legs.tceKickAnim)
 		{
-			// the playerstate still reports the finished kick; use the stance idle instead
+			float speedSquared = cent->currentState.pos.trDelta[0] * cent->currentState.pos.trDelta[0] +
+			                     cent->currentState.pos.trDelta[1] * cent->currentState.pos.trDelta[1];
+			qboolean moving = speedSquared > 25.0f;
+			moveType = (cent->currentState.eFlags & EF_CROUCHING) ?
+			           (moving ? ANIM_MT_WALKCR : ANIM_MT_IDLECR) :
+			           (moving ? ANIM_MT_RUN : ANIM_MT_IDLE);
 			tempIndex = BG_GetAnimScriptAnimation(clientNum, character->animModelInfo, cent->currentState.aiState,
-			                                      (cent->currentState.eFlags & EF_CROUCHING) ? ANIM_MT_IDLECR : ANIM_MT_IDLE);
+			                                      moveType);
+			if (tempIndex < 0 && moving)
+			{
+				moveType = (cent->currentState.eFlags & EF_CROUCHING) ? ANIM_MT_IDLECR : ANIM_MT_IDLE;
+				tempIndex = BG_GetAnimScriptAnimation(clientNum, character->animModelInfo, cent->currentState.aiState,
+				                                      moveType);
+			}
 			if (tempIndex > -1)
 			{
 				animIndex = tempIndex;

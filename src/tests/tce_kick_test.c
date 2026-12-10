@@ -12,6 +12,25 @@ int main(void)
 	vec3_t front = { 32, -64, 0 }, back = { 32, 64, 0 };
 	vec3_t reverseFront = { 32, -64, 0 };
 	int a, b, c, d;
+	playerState_t ps = { 0 };
+
+	/* Model MSG_WriteShort/MSG_ReadShort, including a set sign bit. */
+	for (a = 0; a <= TCE_KICK_TIME_MASK; ++a)
+	{
+		for (b = 0; b < 8; ++b)
+		{
+			int wire = a | (b << 10);
+			int sign;
+			for (sign = 0; sign <= 0x8000; sign += 0x8000)
+			{
+				int bits = (wire | sign) & 0xffff;
+				ps.persistant[PERS_WOLFKICK] = bits >= 0x8000 ? bits - 0x10000 : bits;
+				ps.stats[STAT_TCE_FLAGS] = -32768;
+				CHECK(TCE_KICK_TIME(&ps) == a);
+				CHECK((ps.persistant[PERS_WOLFKICK] & 0x1fff) == wire);
+			}
+		}
+	}
 
 	/* Opposite sides of the door give opposite push/pull, and the hinge side swaps with the viewpoint. */
 	a = TCE_KickDoorHintDirection(hinge, center, rotate, 90, front);

@@ -638,7 +638,7 @@ typedef struct
 	int tceWeaponWallLeanMode;
 	qboolean tceWeaponWallEnabled; /* Shared mod-private movement option. */
 	int tceStanceImpulse; /* Local one-step stance input; never networked in playerState. */
-	/* Kick state mirrors STAT_TCE_FLAGS kick bits; reloaded each PmoveSingle. */
+	/* Kick state mirrors PERS_WOLFKICK; reloaded each PmoveSingle. */
 	int tceKickTime, tceKickDuration;
 	qboolean tceKickPendingStand, tceKickTraceFired, tceKickButtonHeld;
 } pmove_t;
@@ -690,18 +690,14 @@ typedef enum
 #define TCE_STAT_STANCE_SHIFT 16
 #define TCE_STAT_STANCE_MASK 0x00030000
 
-/* Directional kick state lives in the high bits of STAT_TCE_FLAGS so client
- * prediction and the server share it through the snapshot (low bits are used
- * by other TC:E flags). Bits 16-25: remaining kick ms; 26-28: state bits. */
+/* Directional kick state occupies the networked 16-bit PERS_WOLFKICK slot. */
 #define TCE_KICK_DURATION 520
 #define TCE_KICK_IMPACT_TIME 340
-#define TCE_STAT_KICK_TIME_SHIFT 16
-#define TCE_STAT_KICK_TIME_MASK 0x03ff0000
-#define TCE_STAT_KICK_PENDING_STAND 0x04000000
-#define TCE_STAT_KICK_TRACE_FIRED 0x08000000
-#define TCE_STAT_KICK_BUTTON_HELD 0x10000000
-#define TCE_KICK_TIME(ps) \
-	(((ps)->stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TIME_MASK) >> TCE_STAT_KICK_TIME_SHIFT)
+#define TCE_KICK_TIME_MASK 0x03ff
+#define TCE_KICK_PENDING_STAND 0x0400
+#define TCE_KICK_TRACE_FIRED 0x0800
+#define TCE_KICK_BUTTON_HELD 0x1000
+#define TCE_KICK_TIME(ps) ((ps)->persistant[PERS_WOLFKICK] & TCE_KICK_TIME_MASK)
 
 /* Kick contact material, carried in event parms. */
 typedef enum
@@ -1442,6 +1438,7 @@ typedef enum hudHeadAnimNumber_s
 #define ANIMFL_LADDERANIM   0x1
 #define ANIMFL_FIRINGANIM   0x2
 #define ANIMFL_REVERSED     0x4
+#define ANIMFL_TCE_KICK     0x8
 
 typedef struct animation_s
 {

@@ -779,6 +779,10 @@ static void BG_ParseCommands(char **input, animScriptItem_t *scriptItem, animMod
 				animModelInfo->animations[command->animIndex[partIndex]]->flags      |= ANIMFL_FIRINGANIM;
 				animModelInfo->animations[command->animIndex[partIndex]]->initialLerp = 40;
 			}
+			if (parseEvent == ANIM_ET_KICK && command->bodyPart[partIndex] != ANIM_BP_TORSO)
+			{
+				animModelInfo->animations[command->animIndex[partIndex]]->flags |= ANIMFL_TCE_KICK;
+			}
 			// check for a duration for this animation instance
 			token = COM_ParseExt(input, qfalse);
 			if (token && token[0])

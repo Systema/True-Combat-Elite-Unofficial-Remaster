@@ -13,6 +13,10 @@ Configuration names are case-insensitive in the game. The [Cvar reference](Docs/
 - On contact the legs animation rewinds to its first frame at 1.65x speed, then returns to the normal stance.
 - Four randomized kick sounds per surface, per door material and for pull doors, and two for door breaches (`sound/player/kick/`). Sound files and the `gfx/2d/door*Hint` icons must be supplied by the content pack.
 
+### Fixed
+
+- Kick state now survives network snapshots without permanently locking movement or turning. Kick animations return to locomotion after finishing or rewinding, including scripts without an explicit duration. Client and server modules must both be updated for the new kick-state encoding.
+
 ## 1.0.5 — 2026-11-25
 
 ### Added

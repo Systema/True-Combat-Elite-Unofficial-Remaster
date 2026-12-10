@@ -1649,9 +1649,9 @@ void ClientThink_real(gentity_t *ent)
 	                                 client->tceStanceImpulse : 0;
 	pm.tceKickTime                   = TCE_KICK_TIME(&client->ps);
 	pm.tceKickDuration               = pm.tceKickTime ? TCE_KICK_DURATION : 0;
-	pm.tceKickPendingStand           = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_PENDING_STAND) != 0;
-	pm.tceKickTraceFired             = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TRACE_FIRED) != 0;
-	pm.tceKickButtonHeld             = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_BUTTON_HELD) != 0;
+	pm.tceKickPendingStand           = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_PENDING_STAND) != 0;
+	pm.tceKickTraceFired             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_TRACE_FIRED) != 0;
+	pm.tceKickButtonHeld             = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_BUTTON_HELD) != 0;
 	pm.character                     = client->pers.character;
 	pm.tceBotFreeClimb               = (ent->r.svFlags & SVF_BOT) && client->tceNavFreeClimbRequested;
 	client->tceNavFreeClimbRequested = qfalse;
@@ -1778,13 +1778,13 @@ void ClientThink_real(gentity_t *ent)
 	client->tceStanceImpulse = pm.tceStanceImpulse;
 	client->tceKickTime          = TCE_KICK_TIME(&client->ps);
 	client->tceKickDuration      = client->tceKickTime ? TCE_KICK_DURATION : 0;
-	client->tceKickPendingStand  = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_PENDING_STAND) != 0;
-	client->tceKickTraceFired    = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_TRACE_FIRED) != 0;
-	client->tceKickButtonHeld    = (client->ps.stats[STAT_TCE_FLAGS] & TCE_STAT_KICK_BUTTON_HELD) != 0;
+	client->tceKickPendingStand  = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_PENDING_STAND) != 0;
+	client->tceKickTraceFired    = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_TRACE_FIRED) != 0;
+	client->tceKickButtonHeld    = (client->ps.persistant[PERS_WOLFKICK] & TCE_KICK_BUTTON_HELD) != 0;
 	if (client->tceKickTime > 0 && client->tceKickTime <= TCE_KICK_IMPACT_TIME &&
 	    !client->tceKickTraceFired && ent->health > 0)
 	{
-		client->ps.stats[STAT_TCE_FLAGS] |= TCE_STAT_KICK_TRACE_FIRED;
+		client->ps.persistant[PERS_WOLFKICK] |= TCE_KICK_TRACE_FIRED;
 		client->tceKickTraceFired         = qtrue;
 		G_ExecuteTCEKickTrace(ent);
 	}
