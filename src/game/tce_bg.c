@@ -540,6 +540,15 @@ int BG_TCEWeaponAlternate(uint64_t mask, int weapon)
 	       !gearDef.weaponSwitchID[weapon][0] && altWeaponDef[weapon].parsed;
 }
 
+qboolean BG_TCEWeaponSwitchAllowed(const playerState_t *ps)
+{
+	return ps->pm_type == PM_NORMAL && ps->stats[STAT_HEALTH] > 0 &&
+	       ps->persistant[PERS_TEAM] != TEAM_SPECTATOR &&
+	       !(ps->eFlags & EF_DEAD) &&
+	       !(ps->pm_flags & (PMF_RESPAWNED | PMF_LIMBO | PMF_FOLLOW | PMF_TIME_LOCKPLAYER)) &&
+	       !(ps->stats[STAT_TCE_FLAGS] & TCE_STAT_WARMUP_LOCK);
+}
+
 void BG_TCEWeaponDefViewReset(void)
 {
 	tce_defViewMask = 0;

@@ -1162,6 +1162,39 @@ static tce_weaponInfo_t *CG_TCEFirstPersonMedia(int weapon)
 	return CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altWeapons[weapon] : &tce_cg_weapons[weapon];
 }
 
+const char *CG_TCEWeaponShortName(int weapon)
+{
+	if ((unsigned)weapon >= TCE_MAX_WEAPONS)
+		return "";
+	if (cg.snap && !(cg.snap->ps.pm_flags & PMF_FOLLOW) &&
+	    BG_TCEWeaponAlternate(cg.tceSwitchPredictedMask, weapon) &&
+	    tce_cg_altWeapons[weapon].registered && tce_cg_altWeapons[weapon].deployMenuShortName[0])
+		return tce_cg_altWeapons[weapon].deployMenuShortName;
+	return tce_cg_weapons[weapon].deployMenuShortName;
+}
+
+void CG_TCEPredictedWeaponForm(entityState_t *state)
+{
+	qboolean alternate;
+	if ((cg.snap->ps.pm_flags & PMF_FOLLOW) && (unsigned)state->clientNum < MAX_CLIENTS)
+	{
+		centity_t *cent = &cg_entities[state->clientNum];
+		alternate = cent->currentValid && cent->currentState.weapon == state->weapon &&
+		            (cent->currentState.effect1Time & TCE_ES_ALT_WEAPON_FORM);
+	}
+	else if (cg.snap->ps.pm_flags & PMF_FOLLOW)
+	{
+		alternate = qfalse;
+	}
+	else
+	{
+		alternate = BG_TCEWeaponAlternate(cg.tceSwitchPredictedMask, state->weapon);
+	}
+	state->effect1Time &= ~TCE_ES_ALT_WEAPON_FORM;
+	if (alternate)
+		state->effect1Time |= TCE_ES_ALT_WEAPON_FORM;
+}
+
 void CG_RegisterWeapon(int weaponNum, qboolean force)
 {
 	weaponInfo_t *w;
@@ -2109,12 +2142,16 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 
 	bg_playerclass_t *classInfo;
 
+	if (cg.renderingThirdPerson)
+		ps = NULL;
 	classInfo = BG_GetPlayerClassInfo(cgs.clientinfo[cent->currentState.clientNum].team, cgs.clientinfo[cent->currentState.clientNum].cls);
 
 	// (SA) might as well have this check consistant throughout the routine
 	isPlayer = (qboolean)(cent->currentState.clientNum == cg.snap->ps.clientNum);
 
 	weaponNum = cent->currentState.weapon;
+	if ((unsigned)weaponNum >= TCE_MAX_WEAPONS)
+		return;
 	alternate = (ps ? CG_TCEFirstPersonAlternate(weaponNum) :
 	             (cent->currentState.effect1Time & TCE_ES_ALT_WEAPON_FORM) != 0) &&
 	            tce_cg_altWeapons[weaponNum].registered &&
@@ -5184,7 +5221,7 @@ void CG_PrevWeaponBar_f(void)
 }
 static int CG_TCECycleWidth(int weapon)
 {
-	return CG_Text_Width_Ext(tce_cg_weapons[weapon].deployMenuShortName, .2f, 0, &cgs.media.limboFont1);
+	return CG_Text_Width_Ext(CG_TCEWeaponShortName(weapon), .2f, 0, &cgs.media.limboFont1);
 }
 static void CG_TCECycleBorder(float x, float y, float w, float h, const float *color)
 {
@@ -5193,7 +5230,7 @@ static void CG_TCECycleBorder(float x, float y, float w, float h, const float *c
 static void CG_TCECycleText(float x, float y, const float *color, int weapon)
 {
 	vec4_t ink; memcpy(ink, color, sizeof(ink));
-	CG_Text_Paint_Ext(x, y, .2f, .2f, ink, tce_cg_weapons[weapon].deployMenuShortName, 0, 0, 3, &cgs.media.limboFont1);
+	CG_Text_Paint_Ext(x, y, .2f, .2f, ink, CG_TCEWeaponShortName(weapon), 0, 0, 3, &cgs.media.limboFont1);
 }
 static int CG_TCECycleSelectable(int weapon)
 {
@@ -5276,7 +5313,7 @@ void CG_DrawPlayerWeaponBar(rectDef_t *rect, qboolean drawHighlighted, int align
 		{
 			continue;
 		}
-		name = tce_cg_weapons[weapon].deployMenuShortName;
+		name = CG_TCEWeaponShortName(weapon);
 		width = (float)CG_Text_Width_Ext(name, .2f, 0, &cgs.media.limboFont1);
 		x = (float)((long double)rect->x + 82.0L - 12.0L - width);
 		y = (float)((long double)rect->y - 18.0L + 12.0L - 4.0L - 12.0L - 12.0L - (5 - bank) * 16);

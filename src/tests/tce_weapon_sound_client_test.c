@@ -1,5 +1,8 @@
 #include "../cgame/tce_weapon_file.c"
 #include "../cgame/cg_event.c"
+#define TCE_CG_RW_ParseError TCE_CG_RW_ParseErrorMedia
+#include "../cgame/tce_weapon_media.c"
+#undef TCE_CG_RW_ParseError
 #include <ctype.h>
 #include <stdio.h>
 
@@ -44,6 +47,14 @@ qboolean PC_Float_Parse(int handle, float *value)
 	return qtrue;
 }
 
+qboolean PC_Int_Parse(int handle, int *value)
+{
+	pc_token_t token;
+	if (!trap_PC_ReadToken(handle, &token) || token.type != TT_NUMBER) return qfalse;
+	*value = token.intvalue;
+	return qtrue;
+}
+
 qboolean PC_Vec_Parse(int handle, vec3_t *value)
 {
 	return PC_Float_Parse(handle, &(*value)[0]) &&
@@ -55,6 +66,21 @@ sfxHandle_t trap_S_RegisterSound(const char *name, qboolean compressed)
 {
 	(void)name; (void)compressed;
 	return ++registrations;
+}
+
+qhandle_t trap_R_RegisterModel(const char *name)
+{
+	if (!strcmp(name, "alternate_model")) return 21;
+	if (!strcmp(name, "alternate_part")) return 22;
+	if (!strcmp(name, "alternate_flash")) return 23;
+	return 0;
+}
+
+qhandle_t trap_R_RegisterSkin(const char *name)
+{
+	if (!strcmp(name, "alternate_skin")) return 31;
+	if (!strcmp(name, "alternate_part_skin")) return 32;
+	return 0;
 }
 
 void QDECL CG_Printf(const char *format, ...)
@@ -137,6 +163,20 @@ int main(void)
 	CHECK(!tce_cg_hasAltGunViewOffsetDuck[TCE_WP_TH1]);
 	CHECK(tce_cg_altGunViewOffsetDuck[TCE_WP_TH1][0] == 9);
 	CHECK(!tce_cg_altStandDuckCollisionPose[TCE_WP_TH1].hasCollisionScale);
+	input = "{ deployMenuShortName AltShort deployMenuName AltFull }";
+	CHECK(TCE_CG_RW_ParseClient(1, &tce_cg_altWeapons[TCE_WP_TH1]));
+	CHECK(!strcmp(tce_cg_altWeapons[TCE_WP_TH1].deployMenuShortName, "AltShort"));
+	CHECK(!strcmp(tce_cg_altWeapons[TCE_WP_TH1].deployMenuName, "AltFull"));
+	input = "{ thirdPerson { model alternate_model axisSkin alternate_skin "
+	        "flashModel alternate_flash weaponLink { part 0 { tag tag_barrel "
+	        "model alternate_part axisSkin alternate_part_skin } } } }";
+	CHECK(TCE_CG_RW_ParseClient(1, &tce_cg_altWeapons[TCE_WP_TH1]));
+	CHECK(tce_cg_altWeapons[TCE_WP_TH1].weaponModel[W_TP_MODEL].model == 21);
+	CHECK(tce_cg_altWeapons[TCE_WP_TH1].weaponModel[W_TP_MODEL].skin[TEAM_AXIS] == 31);
+	CHECK(tce_cg_altWeapons[TCE_WP_TH1].flashModel[W_TP_MODEL] == 23);
+	CHECK(tce_cg_altWeapons[TCE_WP_TH1].partModels[W_TP_MODEL][0].model == 22);
+	CHECK(tce_cg_altWeapons[TCE_WP_TH1].partModels[W_TP_MODEL][0].skin[TEAM_AXIS] == 32);
+	CHECK(!strcmp(tce_cg_altWeapons[TCE_WP_TH1].partModels[W_TP_MODEL][0].tagName, "tag_barrel"));
 
 	cg.snap = &snap;
 	cgs.media.selectSound = 99;

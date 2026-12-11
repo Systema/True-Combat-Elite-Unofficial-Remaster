@@ -281,7 +281,7 @@ void CG_DrawPlayerWeaponIcon(rectDef_t *rect, qboolean drawHighlighted, int alig
 	}
 
 	/* TC displays the selected weapon's short name instead of the SDK icon. */
-	name = tce_cg_weapons[cg.weaponSelect].deployMenuShortName;
+	name = CG_TCEWeaponShortName(cg.weaponSelect);
 	x = (rect->x + 82.0f) - 12.0f;
 	x -= CG_Text_Width_Ext(name, 0.2f, 0, &cgs.media.limboFont1);
 	y = ((((rect->y - 18.0f) + 12.0f) - 4.0f) - 12.0f) - 12.0f;

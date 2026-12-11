@@ -92,6 +92,25 @@ int main(void)
 	char spec[128];
 	int i, j;
 
+	client.tceWeaponSwitchMask = (uint64_t)1 << TCE_WP_TH1;
+	client.tceAltAmmoClip[TCE_WP_TH1] = 7;
+	client.tceAltAmmo[TCE_WP_TH1] = 14;
+	client.tceWeaponSwitchSequence = 5;
+	client.tceWeaponSwitchAck = 3;
+	client.tceWeaponSwitchQueued = 2;
+	client.pmext.tceWeaponSwitchPending = 1;
+	client.pmext.tceWeaponSwitchGuardEnd = 1;
+	client.ps.weapon = TCE_WP_TH1;
+	client.ps.weaponstate = WEAPON_DROPPING;
+	client.ps.weaponTime = 100;
+	G_TCEWeaponSwitchReset(&client);
+	CHECK(!client.tceWeaponSwitchMask && !client.tceAltAmmoClip[TCE_WP_TH1] &&
+	      !client.tceAltAmmo[TCE_WP_TH1] && !client.tceWeaponSwitchQueued);
+	CHECK(client.tceWeaponSwitchAck == 5 && client.tceWeaponSwitchDirty);
+	CHECK(!client.pmext.tceWeaponSwitchPending && !client.pmext.tceWeaponSwitchGuardEnd &&
+	      client.ps.weaponstate == WEAPON_READY && !client.ps.weaponTime &&
+	      client.ps.nextWeapon == TCE_WP_TH1);
+
 	for (i = 0; i < (int)(sizeof(classes) / sizeof(classes[0])); ++i)
 	{
 		for (j = 0; j < (int)(sizeof(calibers) / sizeof(calibers[0])); ++j)

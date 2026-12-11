@@ -1367,6 +1367,8 @@ static void CG_WeaponSwitch_f(void)
 	usercmd_t command;
 	int sequence, slot;
 	if (!cg.snap || cg.demoPlayback || !cg.tceSwitchSynchronized ||
+	    !BG_TCEWeaponSwitchAllowed(&cg.snap->ps) ||
+	    !BG_TCEWeaponSwitchAllowed(&cg.predictedPlayerState) ||
 	    cg.tceSwitchSequence - cg.tceSwitchAck >= TCE_SWITCH_QUEUE - 1 ||
 	    !trap_GetUserCmd(trap_GetCurrentCmdNumber(), &command))
 	{

@@ -60,6 +60,9 @@ disable the weapon for that class). Omitted team overrides use `requiredSkill`.
 
 Weapons configured for switching can change form or weapon with `weaponswitch`,
 bound to `G` by default. Switch Firemode remains separately bindable in Controls.
+Weapon switching is unavailable during the pre-round freeze and while dead or
+spectating. Alternate forms use their own third-person appearance and, when
+provided, their own short name in the weapon HUD.
 An alternate `.specs` may specify `startClips`; if omitted, it uses the
 weapon's `.gear` value.
 

@@ -1657,7 +1657,13 @@ void ClientThink_real(gentity_t *ent)
 	pm.tceWeaponSwitchMask           = &client->tceWeaponSwitchMask;
 	pm.tceAltAmmoClip                = client->tceAltAmmoClip;
 	pm.tceAltAmmo                    = client->tceAltAmmo;
-	if (client->tceWeaponSwitchQueued > 0)
+	if (client->tceWeaponSwitchQueued > 0 && !BG_TCEWeaponSwitchAllowed(&client->ps))
+	{
+		client->tceWeaponSwitchAck = client->tceWeaponSwitchSequence;
+		client->tceWeaponSwitchQueued = 0;
+		client->tceWeaponSwitchDirty = qtrue;
+	}
+	else if (client->tceWeaponSwitchQueued > 0)
 	{
 		int slot = client->tceWeaponSwitchAck % TCE_SWITCH_QUEUE;
 		if (TCE_SubInt32(ucmd->serverTime, client->tceWeaponSwitchTimes[slot]) >= 0)

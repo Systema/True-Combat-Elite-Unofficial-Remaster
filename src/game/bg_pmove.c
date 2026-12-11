@@ -8656,8 +8656,8 @@ static void PM_TCEUpdateWeaponSwitch(void)
 		return;
 	}
 	pm->tceWeaponSwitchImpulse = 0;
-	if (weapon <= 0 || weapon >= TCE_WEAPON_CAPACITY || ps->pm_type != PM_NORMAL ||
-	    (ps->pm_flags & (PMF_RESPAWNED | PMF_LADDER)) || (ps->eFlags & EF_DEAD) ||
+	if (weapon <= 0 || weapon >= TCE_WEAPON_CAPACITY || !BG_TCEWeaponSwitchAllowed(ps) ||
+	    (ps->pm_flags & PMF_LADDER) ||
 	    ps->weaponDelay || ps->grenadeTimeLeft > 0 || dropping ||
 	    ps->weaponstate == WEAPON_RAISING || ps->weaponstate == WEAPON_RAISING_TORELOAD)
 	{
@@ -12133,6 +12133,18 @@ int Pmove(pmove_t *pmove)
 	const uint64_t *savedMask = tce_bgSwitchMask;
 	int            result;
 
+	if (!BG_TCEWeaponSwitchAllowed(pmove->ps))
+	{
+		pmove->tceWeaponSwitchImpulse = 0;
+		if (pmove->pmext && pmove->pmext->tceWeaponSwitchPending)
+		{
+			pmove->pmext->tceWeaponSwitchPending = 0;
+			pmove->pmext->tceWeaponSwitchGuardEnd = 0;
+			pmove->ps->nextWeapon = pmove->ps->weapon;
+			pmove->ps->weaponstate = WEAPON_READY;
+			pmove->ps->weaponTime = 0;
+		}
+	}
 	if (pmove->pmext && pmove->pmext->tceWeaponSwitchGuardEnd)
 	{
 		if (pmove->cmd.weapon != pmove->pmext->tceWeaponSwitchFrom)

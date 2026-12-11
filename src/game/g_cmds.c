@@ -4189,6 +4189,15 @@ void ClientCommand(int clientNum)
 		if (sequence > 0 && sequence == client->tceWeaponSwitchSequence + 1 &&
 		    client->tceWeaponSwitchQueued < TCE_SWITCH_QUEUE)
 		{
+			if (!BG_TCEWeaponSwitchAllowed(&client->ps) || client->sess.sessionTeam == TEAM_SPECTATOR ||
+			    ((g_gametype.integer == 5 || g_gametype.integer == 7 || g_gametype.integer == 2) &&
+			     (g_gamestate.integer == GS_WARMUP || g_gamestate.integer == GS_WARMUP_COUNTDOWN)))
+			{
+				client->tceWeaponSwitchSequence = client->tceWeaponSwitchAck = sequence;
+				client->tceWeaponSwitchQueued = 0;
+				G_TCESendWeaponSwitchState(ent);
+				return;
+			}
 			if (time > level.time && (unsigned)time - (unsigned)level.time > 1000u)
 			{
 				time = level.time;

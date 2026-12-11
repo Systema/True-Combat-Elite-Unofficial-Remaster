@@ -94,6 +94,7 @@ static const mediaField_t fields[] =
 	FIELD("flashReverbVolume",     INT_VALUE,   flashReverbVolume,        "expected flashReverbVolume value"),
 	FIELD("portalScopeWidth",      INT_VALUE,   portalScopeWidth,         "expected portalScopeWidth value"),
 	FIELD("deployMenuShortName",   TEXT,        deployMenuShortName,      "deployMenuShortName"),
+	FIELD("deployMenuName",        TEXT,        deployMenuName,           "deployMenuName"),
 	FIELD("deployMenuDescription", TEXT,        deployMenuDescription,    "deployMenuDescription"),
 	FIELD("deployMenuType",        TEXT,        deployMenuType,           "deployMenuType")
 };

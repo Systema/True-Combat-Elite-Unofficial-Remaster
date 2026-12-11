@@ -935,6 +935,25 @@ qboolean AddWeaponToPlayer(gclient_t *client, weapon_t weapon, int ammo, int amm
 	return qtrue;
 }
 
+void G_TCEWeaponSwitchReset(gclient_t *client)
+{
+	client->tceWeaponSwitchMask = 0;
+	memset(client->tceAltAmmoClip, 0, sizeof(client->tceAltAmmoClip));
+	memset(client->tceAltAmmo, 0, sizeof(client->tceAltAmmo));
+	if (client->pmext.tceWeaponSwitchPending)
+	{
+		client->ps.weaponstate = WEAPON_READY;
+		client->ps.weaponTime = 0;
+		client->ps.nextWeapon = client->ps.weapon;
+	}
+	client->pmext.tceWeaponSwitchPending = 0;
+	client->pmext.tceWeaponSwitchFrom = 0;
+	client->pmext.tceWeaponSwitchGuardEnd = 0;
+	client->tceWeaponSwitchAck = client->tceWeaponSwitchSequence;
+	client->tceWeaponSwitchQueued = 0;
+	client->tceWeaponSwitchDirty = qtrue;
+}
+
 /* Separate-pool alternate forms start with their own .specs magazine and reserve. */
 void G_TCEWeaponSwitchGrant(gclient_t *client, int weapon)
 {
@@ -1019,6 +1038,7 @@ static void TCE_SetSpawnWeapons(gclient_t *client)
 	int tcClass = BG_WolfClassToTCE(pc);
 	int skill, primary, secondary, weight;
 	int flags = g_entities[client->ps.clientNum].r.svFlags;
+	G_TCEWeaponSwitchReset(client);
 	client->ps.classWeaponTime          = -999999;
 	client->ps.stats[STAT_PLAYER_CLASS] = pc;
 	client->ps.teamNum                  = pc;

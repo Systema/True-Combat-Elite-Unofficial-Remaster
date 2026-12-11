@@ -93,6 +93,7 @@ extern tce_gearDef_t   gearDef;
 /* Alternate-form (WeaponSwitchFile) profile selection. */
 extern const uint64_t *tce_bgSwitchMask;
 int BG_TCEWeaponAlternate(uint64_t mask, int weapon);
+qboolean BG_TCEWeaponSwitchAllowed(const playerState_t *ps);
 tce_weaponDef_t *BG_TCEWeaponDefs(void);
 tce_weaponDef_t *BG_TCEWeaponDefsRaw(void);
 void BG_TCEWeaponDefViewReset(void);

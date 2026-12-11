@@ -946,6 +946,7 @@ struct gclient_s
 };
 
 void G_TCEWeaponSwitchGrant(gclient_t *client, int weapon);
+void G_TCEWeaponSwitchReset(gclient_t *client);
 void G_TCESendWeaponSwitchState(gentity_t *ent);
 
 typedef struct
