@@ -27,6 +27,11 @@ int main(void)
 	int fromClip, toClip, fromAmmo, toAmmo;
 	int sequence;
 
+	CHECK(offsetof(pmove_t, tceManualBolt) > offsetof(pmove_t, pointcontents));
+#if defined(__i386__) || defined(_M_IX86)
+	CHECK(offsetof(pmove_t, mins) == 0xf4 && offsetof(pmove_t, maxs) == 0x100);
+	CHECK(offsetof(pmove_t, trace) == 0x124);
+#endif
 	pm = &move;
 	move.ps = &ps;
 	move.pmext = &ext;
@@ -249,6 +254,16 @@ int main(void)
 	CHECK(ext.tceWeaponSwitchPending == 2 && ps.nextWeapon == TCE_WP_TH2);
 	PM_FinishWeaponChange();
 	CHECK(ps.weapon == TCE_WP_TH2 && !ext.tceWeaponSwitchPending);
+	BG_TCEWeaponDefsRaw()[32].hasWeaponSwitch = 1;
+	BG_TCEWeaponDefsRaw()[63].hasWeaponSwitch = 1;
+	strcpy(gearDef.weaponSwitchFile[32], "alternate32");
+	strcpy(gearDef.weaponSwitchFile[63], "alternate63");
+	altWeaponDef[32].parsed = altWeaponDef[63].parsed = 1;
+	altWeaponDef[32].maxclip = 32;
+	altWeaponDef[63].maxclip = 63;
+	switchMask = ((uint64_t)1 << 32) | ((uint64_t)1 << 63);
+	CHECK(BG_TCEWeaponAlternate(switchMask, 32) && BG_TCEWeaponAlternate(switchMask, 63));
+	CHECK(weaponDef[32].maxclip == 32 && weaponDef[63].maxclip == 63);
 	tce_bgSwitchMask = NULL;
 	puts("weapon sound movement contract passed");
 	return 0;

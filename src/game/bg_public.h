@@ -592,7 +592,6 @@ typedef struct
 	int tracemask;                  // collide against these types of surfaces
 	int debugLevel;                 // if set, diagnostic output will be printed
 	qboolean noFootsteps;           // if the game is setup for no footsteps by the server
-	qboolean tceManualBolt;
 	qboolean noWeapClips;               // if the game is setup for no weapon clips by the server
 	qboolean gauntletHit;           // true if a gauntlet attack would actually hit something
 
@@ -634,6 +633,7 @@ typedef struct
 	// these will be different functions during game and cgame
 	void (*trace)(trace_t *results, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask);
 	int (*pointcontents)(const vec3_t point, int passEntityNum);
+	qboolean tceManualBolt;
 #ifdef GAMEDLL
 	/* One trusted Omni input may use the original TC free-climb physics.
 	 * Server-local tail field; playerState/network and cgame layout unchanged. */

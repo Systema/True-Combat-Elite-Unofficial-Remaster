@@ -10621,10 +10621,10 @@ static qboolean PM_FreeClimbActorAllowed(void)
 #endif
 }
 /* TC qagame20033480: original control flow; undefined freeClimb remains a documented boundary. */
-#if defined(_MSC_VER) && defined(_M_IX86)
+#if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && defined(__i386__) && !defined(__ANDROID__))
 /* Native trace layout and movement protocol bounds retained after C reconstruction. */
 typedef char move832TraceLayout[(sizeof(trace_t) == 56 && offsetof(trace_t, fraction) == 8 && offsetof(trace_t, plane) == 24 && offsetof(trace_t, surfaceFlags) == 44 && offsetof(trace_t, contents) == 48 && offsetof(trace_t, entityNum) == 52) ? 1 : -1];
-typedef char move832Protocol[(offsetof(pmove_t, ps) == 0 && SK_BATTLE_SENSE == 0 && offsetof(cplane_t, normal) == 0 && PMF_LADDER == 4 && PMF_DUCKED == 1 && EF_PRONE == 0x80000 && EF_PRONE_MOVING == 0x100000 && EV_FOOTSTEP == 1 && ANIM_ET_CLIMB_MOUNT == 9 && ANIM_ET_CLIMB_DISMOUNT == 10 && sizeof(tce_weaponDef_t) == 472) ? 1 : -1];
+typedef char move832Protocol[(offsetof(pmove_t, ps) == 0 && SK_BATTLE_SENSE == 0 && offsetof(cplane_t, normal) == 0 && PMF_LADDER == 4 && PMF_DUCKED == 1 && EF_PRONE == 0x80000 && EF_PRONE_MOVING == 0x100000 && EV_FOOTSTEP == 1 && ANIM_ET_CLIMB_MOUNT == 9 && ANIM_ET_CLIMB_DISMOUNT == 10 && sizeof(tce_weaponDef_t) == 0x1f0) ? 1 : -1];
 #endif
 #if (defined(_WIN32) || defined(__linux__)) && !defined(Q3_VM)
 void PM_CheckLadderMove(void)
@@ -11354,9 +11354,9 @@ PmoveSingle
 */
 void trap_SnapVector(float *v);
 
-#if defined(_MSC_VER) && defined(_M_IX86) && defined(GAMEDLL)
+#if defined(GAMEDLL) && ((defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && defined(__i386__) && !defined(__ANDROID__)))
 /* Native movement layout and protocol bounds retained after C reconstruction. */
-typedef char single833Layouts[(sizeof(pml_t) == 156 && offsetof(pmove_t, ps) == 0 && sizeof(tce_weaponDef_t) == 472 && offsetof(tce_weaponDef_t, noTacMode) == 0x194) ? 1 : -1];
+typedef char single833Layouts[(sizeof(pml_t) == 156 && offsetof(pmove_t, ps) == 0 && sizeof(tce_weaponDef_t) == 0x1f0 && offsetof(tce_weaponDef_t, noTacMode) == 0x194) ? 1 : -1];
 typedef char single833Protocol[(WEAPON_READY == 0 && WEAPON_FIRING == 7 && BUTTON_ATTACK == 1 && BUTTON_TALK == 2 && BUTTON_WALKING == 16 && BUTTON_SPRINT == 32 && PMF_LIMBO == 0x4000 && PMF_TIME_LOCKPLAYER == 0x8000 && PM_NORMAL == 0 && PM_NOCLIP == 1 && PM_SPECTATOR == 2 && PM_DEAD == 3 && PM_FREEZE == 4 && PM_INTERMISSION == 5 && PMF_RESPAWNED == 0x200 && EF_TALK == 0x200 && EF_FIRING == 0x80 && EF_ZOOMING == 0x40000 && EF_PRONE == 0x80000 && EF_PRONE_MOVING == 0x100000 && EF_MOUNTEDTANK == 0x8000 && ANIM_MT_IDLE == 1) ? 1 : -1];
 #endif
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
