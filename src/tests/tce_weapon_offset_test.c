@@ -66,7 +66,7 @@ static void compare(unsigned char *base,int weapon,tce_weaponOffset_t *s,
     PUTF(0x34010168,s->developerOffset[0]);PUTF(0x34010288,s->developerOffset[1]);PUTF(0x340103a8,s->developerOffset[2]);
     memcpy(base+0x484af38+weapon*0xfd0,s->gunViewOffset,12);
     memcpy(base+0x484af44+weapon*0xfd0,s->gunAimOffset,12);
-    memcpy(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],sizeof(tce_weaponDef_t));
+    memcpy(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],0x1cc);
     PUTF(0x34846e6c,999);
     for(i=0;i<10;++i)expected[i]=actual[i]=12345.25f;
     callOriginal(base+0x72360,weapon,expected+1,expected+(alias?1:5),&axis[0][0],repair?zero:legacy);
@@ -78,7 +78,7 @@ static void compare(unsigned char *base,int weapon,tce_weaponOffset_t *s,
     }
     checkFloat(scale,expectedScale,"scale",0);
     require(!memcmp(s,&savedState,sizeof(*s))&&!memcmp(axis,savedAxis,sizeof(savedAxis))&&!memcmp(legacy,savedLegacy,sizeof(savedLegacy)),"input mutation");
-    require(!memcmp(&weaponDef[weapon],&savedDefinition,sizeof(savedDefinition))&&!memcmp(base+0x4c1df20+weapon*0x1cc,&savedDefinition,sizeof(savedDefinition)),"weapon definition mutation");
+    require(!memcmp(&weaponDef[weapon],&savedDefinition,sizeof(savedDefinition))&&!memcmp(base+0x4c1df20+weapon*0x1cc,&savedDefinition,0x1cc),"weapon definition mutation");
     require(*(int *)(base+0x407dea4)==s->time&&*(int *)(base+0x407f1c8)==s->aimTime&&*(int *)(base+0x40a496c)==s->aiming&&*(int *)(base+0x40a49fc)==s->secondaryAiming&&*(int *)(base+0x40a4a00)==s->secondaryAimTime,"original state mutation");
     ++cases;if(repair)++repairCases;
 }

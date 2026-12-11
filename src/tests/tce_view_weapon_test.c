@@ -57,7 +57,7 @@ static int positionCases(unsigned char *base) {
   memset(raw,0,sizeof(raw));memcpy(raw+6,state.viewOrigin,12);memcpy(raw+9,state.viewAxis,36);
   *(void **)(base+0x40863ac)=raw;
   memcpy(base+0x484af50+w*0xfd0,state.gunViewAngles,12);
-  memcpy(base+0x4c1df20+w*0x1cc,&weaponDef[w],sizeof(weaponDef[w]));
+  memcpy(base+0x4c1df20+w*0x1cc,&weaponDef[w],0x1cc);
   fn(eo,ea);CG_CalculateWeaponPosition(o,a);
   for(k=0;k<3;++k)if(fabs(o[k]-eo[k])>.001f || fabs(a[k]-ea[k])>.001f) {
    printf("position mismatch w%d posture%d delta%d lean%d axis%d origin%f/%f angle%f/%f\n",w,p,deltas[d],l,k,o[k],eo[k],a[k],ea[k]);return 0;

@@ -67,7 +67,8 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		FIELD(weaponSwitchAmmoPool, FIELD_INT, "expected WeaponSwitchAmmoPool value"),
 		FIELD(weaponSwitchToggleScope, FIELD_INT, "expected WeaponSwitchToggleScope value"),
 		FIELD(weaponSwitchDisableScope, FIELD_INT, "expected WeaponSwitchDisableScope value"),
-		FIELD(weaponSwitchEnableScope, FIELD_INT, "expected WeaponSwitchEnableScope value")
+		FIELD(weaponSwitchEnableScope, FIELD_INT, "expected WeaponSwitchEnableScope value"),
+		FIELD(weaponSwitchTransition, FIELD_INT, "expected WeaponSwitchTransition value")
 #undef FIELD
 	};
 	pc_token_t   token;
@@ -82,6 +83,7 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	definition->weaponSwitchToggleScope = 0;
 	definition->weaponSwitchDisableScope = 0;
 	definition->weaponSwitchEnableScope = 0;
+	definition->weaponSwitchTransition = 0;
 	handle = trap_PC_LoadSource(filename);
 	if (!handle)
 	{
@@ -135,6 +137,11 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 				definition->maxclip = 0;
 			else if (definition->maxclip > TCE_MAX_CLIP_AMMO)
 				definition->maxclip = TCE_MAX_CLIP_AMMO;
+		}
+		else if (fields[i].offset == offsetof(tce_weaponDef_t, weaponSwitchTransition) &&
+		         definition->weaponSwitchTransition < 0)
+		{
+			definition->weaponSwitchTransition = 0;
 		}
 	}
 	if (!!definition->weaponSwitchToggleScope + !!definition->weaponSwitchDisableScope +

@@ -55,7 +55,7 @@ static void compare(unsigned char *base,int weapon,int category,int lifetime,int
     cg.time=*(int *)(base+0x407dea4)=variant&1?17000001:-301;
     cg_brassTime.integer=*(int *)(base+0x4b3292c)=lifetime;
     memset(&weaponDef[weapon],0x35,sizeof(tce_weaponDef_t));weaponDef[weapon].weaponCategory=category;
-    memcpy(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],sizeof(tce_weaponDef_t));
+    memcpy(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],0x1cc);
     cgs.media.smallgunBrassModel=*(int *)(base+0x25880d0)=variant%3?913:0;
     cgs.media.machinegunBrassModel=*(int *)(base+0x25880c8)=variant%3?914:0;
     cgs.media.shotgunBrassModel=*(int *)(base+0x25880d4)=variant%3?915:0;
@@ -87,7 +87,7 @@ static void compare(unsigned char *base,int weapon,int category,int lifetime,int
     }
     require(!memcmp(&parent,&savedParent,sizeof(parent))&&!memcmp(&cent,&savedCent,sizeof(cent))&&!memcmp(&context,&savedContext,sizeof(context)),"port inputs changed");
     require(!memcmp(rawCent,savedRaw,sizeof(rawCent))&&!memcmp(rawSnap,savedSnap,sizeof(rawSnap)),"original inputs changed");
-    require(!memcmp(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],sizeof(tce_weaponDef_t)),"weapon definition changed");
+    require(!memcmp(base+0x4c1df20+weapon*0x1cc,&weaponDef[weapon],0x1cc),"weapon definition changed");
     ++cases;
 }
 int main(int argc,char **argv){

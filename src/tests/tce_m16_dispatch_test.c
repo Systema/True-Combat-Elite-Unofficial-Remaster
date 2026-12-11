@@ -28,7 +28,7 @@ int main(int argc,char **argv) {
  *(void **)(ent+0x190)=raw;actor.client=&client;
  *(int *)(ent+0xe8)=actor.s.weapon=45;*(int *)(raw+0xa4)=client.ps.weapon=45;
  gearDef.parsed=1;weaponDef[45].parsed=1;
- memset(base+0x24435c0,0,64*sizeof(tce_weaponDef_t));
+ memset(base+0x24435c0,0,64*0x1cc);
  *(int *)(base+0x784f6c)=1;
  for(dead=0;dead<2;++dead)for(heavy=0;heavy<2;++heavy)for(air=0;air<2;++air)
  for(user=0;user<2;++user)for(k=0;k<7;++k) {

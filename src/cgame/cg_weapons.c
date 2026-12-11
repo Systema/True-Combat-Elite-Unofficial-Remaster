@@ -1162,6 +1162,128 @@ static tce_weaponInfo_t *CG_TCEFirstPersonMedia(int weapon)
 	return CG_TCEFirstPersonAlternate(weapon) ? &tce_cg_altWeapons[weapon] : &tce_cg_weapons[weapon];
 }
 
+static void CG_TCEWeaponProfileOffsets(int weapon, qboolean alternate, vec3_t view, vec3_t aim)
+{
+	const tce_weaponInfo_t *media = alternate ? &tce_cg_altWeapons[weapon] : &tce_cg_weapons[weapon];
+	vec3_t duckOffset;
+	float blend = 0.f;
+	int elapsed = TCE_SubInt32(cg.time, cg.tceDuckOffsetTime);
+	int axis;
+	if (elapsed < 0)
+		elapsed = 0;
+	if (cg.tceDuckOffsetTime == 0)
+		blend = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) ? 1.f : 0.f;
+	else if (elapsed >= 250)
+		blend = cg.tceDuckOffsetTo;
+	else if (elapsed > 0)
+		blend = cg.tceDuckOffsetFrom + (cg.tceDuckOffsetTo - cg.tceDuckOffsetFrom) * (elapsed * .004f);
+	if (alternate && tce_cg_hasAltGunViewOffsetDuck[weapon])
+		VectorCopy(tce_cg_altGunViewOffsetDuck[weapon], duckOffset);
+	else if (alternate)
+		VectorCopy(media->gunViewOffset, duckOffset);
+	else
+		TCE_CG_GetGunViewOffsetDuck(weapon, media->gunViewOffset, duckOffset);
+	for (axis = 0; axis < 3; ++axis)
+		view[axis] = media->gunViewOffset[axis] + (duckOffset[axis] - media->gunViewOffset[axis]) * blend;
+	if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
+		VectorClear(aim);
+	else
+		VectorCopy(media->gunViewAimOffset, aim);
+}
+
+static void CG_TCEBlendWeaponOffsets(vec3_t view, vec3_t aim)
+{
+	int elapsed, i;
+	float fraction;
+	if (!cg.weaponSwitchTransActive)
+		return;
+	elapsed = TCE_SubInt32(cg.time, cg.weaponSwitchTransStartTime);
+	if (elapsed >= cg.weaponSwitchTransDuration)
+	{
+		cg.weaponSwitchTransActive = qfalse;
+		return;
+	}
+	fraction = elapsed > 0 ? (float)elapsed / (float)cg.weaponSwitchTransDuration : 0.f;
+	fraction = fraction * fraction * (3.f - 2.f * fraction);
+	for (i = 0; i < 3; ++i)
+	{
+		view[i] = cg.weaponSwitchFromViewOffset[i] + fraction * (view[i] - cg.weaponSwitchFromViewOffset[i]);
+		aim[i] = cg.weaponSwitchFromAimOffset[i] + fraction * (aim[i] - cg.weaponSwitchFromAimOffset[i]);
+	}
+}
+
+void CG_TCEWeaponSwitchTransitionEvent(int weapon)
+{
+	int target;
+	if (!cg.tceWeaponTransitionValid || weapon != cg.tceWeaponTransitionWeapon ||
+	    weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
+		return;
+	target = gearDef.weaponSwitchID[weapon][0] ? BG_WeapIDToWeaponNum(gearDef.weaponSwitchID[weapon]) : weapon;
+	if (target <= 0 || target >= TCE_MAX_WEAPONS)
+		return;
+	cg.tceWeaponTransitionPendingSource = weapon;
+	cg.tceWeaponTransitionPendingTarget = target;
+}
+
+void CG_TCEUpdateWeaponTransition(void)
+{
+	playerState_t *ps = &cg.predictedPlayerState;
+	int weapon = ps->weapon;
+	qboolean alternate, dropping;
+	vec3_t view, aim;
+	if (!cg.snap || (cg.snap->ps.pm_flags & PMF_FOLLOW) ||
+	    weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
+	{
+		cg.tceWeaponTransitionValid = qfalse;
+		cg.tceWeaponTransitionPendingSource = 0;
+		cg.weaponSwitchTransActive = qfalse;
+		return;
+	}
+	alternate = CG_TCEFirstPersonAlternate(weapon);
+	dropping = ps->weaponstate == WEAPON_DROPPING || ps->weaponstate == WEAPON_DROPPING_TORELOAD;
+	if (cg.tceWeaponTransitionValid &&
+	    (weapon != cg.tceWeaponTransitionWeapon || alternate != cg.tceWeaponTransitionAlternate))
+	{
+		int oldWeapon = cg.tceWeaponTransitionWeapon;
+		qboolean oldAlternate = cg.tceWeaponTransitionAlternate;
+		qboolean switched = cg.tceWeaponTransitionPendingSource == oldWeapon &&
+		                    cg.tceWeaponTransitionPendingTarget == weapon;
+		const tce_weaponDef_t *source = oldAlternate ? &altWeaponDef[oldWeapon] : &weaponDef[oldWeapon];
+		const tce_weaponDef_t *target = alternate ? &altWeaponDef[weapon] : &weaponDef[weapon];
+		int duration = target->weaponSwitchTransition > 0 ? target->weaponSwitchTransition :
+		               source->weaponSwitchTransition;
+		CG_TCEWeaponProfileOffsets(oldWeapon, oldAlternate, view, aim);
+		CG_TCEBlendWeaponOffsets(view, aim);
+		cg.weaponSwitchTransActive = switched && duration > 0;
+		if (cg.weaponSwitchTransActive)
+		{
+			VectorCopy(view, cg.weaponSwitchFromViewOffset);
+			VectorCopy(aim, cg.weaponSwitchFromAimOffset);
+			cg.weaponSwitchTransStartTime = cg.time;
+			cg.weaponSwitchTransDuration = duration;
+		}
+		cg.tceWeaponTransitionPendingSource = 0;
+	}
+	else if (dropping && ps->nextWeapon != weapon &&
+	         (!cg.tceWeaponTransitionPendingSource ||
+	          ps->nextWeapon != cg.tceWeaponTransitionPendingTarget))
+	{
+		cg.weaponSwitchTransActive = qfalse;
+		cg.tceWeaponTransitionPendingSource = 0;
+	}
+	else if (!dropping)
+	{
+		cg.tceWeaponTransitionPendingSource = 0;
+	}
+	cg.tceWeaponTransitionValid = qtrue;
+	cg.tceWeaponTransitionWeapon = weapon;
+	cg.tceWeaponTransitionAlternate = alternate;
+	CG_TCEWeaponProfileOffsets(weapon, alternate, view, aim);
+	CG_TCEBlendWeaponOffsets(view, aim);
+	VectorCopy(view, cg.tceWeaponTransitionViewOffset);
+	VectorCopy(aim, cg.tceWeaponTransitionAimOffset);
+}
+
 const char *CG_TCEWeaponShortName(int weapon)
 {
 	if ((unsigned)weapon >= TCE_MAX_WEAPONS)
@@ -2524,54 +2646,15 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 			state.developerOffset[0]                     = cg_tacX.value;
 			state.developerOffset[1]                     = cg_tacY.value;
 			state.developerOffset[2]                     = cg_tacZ.value;
+			if (cg.tceWeaponTransitionValid && cg.tceWeaponTransitionWeapon == weaponNum &&
+			    cg.tceWeaponTransitionAlternate == alternate)
 			{
-				vec3_t duckOffset;
-				float blend = 0.f;
-				int elapsed = TCE_SubInt32(cg.time, cg.tceDuckOffsetTime);
-				int axis;
-				if (elapsed < 0)
-				{
-					elapsed = 0;
-				}
-				if (cg.tceDuckOffsetTime == 0)
-				{
-					blend = (cg.predictedPlayerState.eFlags & EF_DUCK_TIER) ? 1.f : 0.f;
-				}
-				else if (elapsed >= 250)
-				{
-					blend = cg.tceDuckOffsetTo;
-				}
-				else if (elapsed > 0)
-				{
-					float fraction = elapsed * .004f;
-					blend = cg.tceDuckOffsetFrom +
-						(cg.tceDuckOffsetTo - cg.tceDuckOffsetFrom) * fraction;
-				}
-				if (alternate && tce_cg_hasAltGunViewOffsetDuck[weaponNum])
-				{
-					VectorCopy(tce_cg_altGunViewOffsetDuck[weaponNum], duckOffset);
-				}
-				else if (alternate)
-				{
-					VectorCopy(media->gunViewOffset, duckOffset);
-				}
-				else
-				{
-					TCE_CG_GetGunViewOffsetDuck(weaponNum, media->gunViewOffset, duckOffset);
-				}
-				for (axis = 0; axis < 3; ++axis)
-				{
-					state.gunViewOffset[axis] = media->gunViewOffset[axis] +
-						(duckOffset[axis] - media->gunViewOffset[axis]) * blend;
-				}
-			}
-			if (cg.predictedPlayerState.eFlags & EF_DUCK_TIER)
-			{
-				VectorClear(state.gunAimOffset);
+				VectorCopy(cg.tceWeaponTransitionViewOffset, state.gunViewOffset);
+				VectorCopy(cg.tceWeaponTransitionAimOffset, state.gunAimOffset);
 			}
 			else
 			{
-				VectorCopy(media->gunViewAimOffset, state.gunAimOffset);
+				CG_TCEWeaponProfileOffsets(weaponNum, alternate, state.gunViewOffset, state.gunAimOffset);
 			}
 			TCE_CG_EliteFPWeaponOffset(weaponNum, &state, parent->axis, offset, secondary, &tactical, NULL);
 			VectorCopy(secondary, tceSecondaryOffset);

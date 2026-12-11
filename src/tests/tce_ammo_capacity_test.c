@@ -130,14 +130,19 @@ int main(void)
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR }", -1));
 	CHECK(weapon->maxclip == 30 && weapon->startingClip == 30 && weapon->startingAmmo == 90);
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR hasweaponswitch 1 "
-	                  "WeaponSwitchInstant 1 WeaponSwitchAmmoPool 1 WeaponSwitchEnableScope 1 }", 1));
+	                  "WeaponSwitchInstant 1 WeaponSwitchAmmoPool 1 WeaponSwitchEnableScope 1 "
+	                  "WeaponSwitchTransition 750 }", 1));
 	CHECK(weapon->hasWeaponSwitch == 1 && weapon->weaponSwitchInstant == 1);
+	CHECK(weapon->weaponSwitchTransition == 750);
 	CHECK(weapon->weaponSwitchAmmoPool == 1 && weapon->weaponSwitchEnableScope == 1);
 	CHECK(!weapon->weaponSwitchDisableScope && !weapon->weaponSwitchToggleScope);
 	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR }", 1));
 	CHECK(!weapon->hasWeaponSwitch && !weapon->weaponSwitchInstant &&
 	      !weapon->weaponSwitchAmmoPool && !weapon->weaponSwitchToggleScope &&
-	      !weapon->weaponSwitchDisableScope && !weapon->weaponSwitchEnableScope);
+	      !weapon->weaponSwitchDisableScope && !weapon->weaponSwitchEnableScope &&
+	      !weapon->weaponSwitchTransition);
+	CHECK(parseWeapon(weapon, "weaponDef { weapClass CAR WeaponSwitchTransition - 20 }", 1));
+	CHECK(weapon->weaponSwitchTransition == 0);
 	CHECK(!parseWeapon(weapon, "weaponDef { WeaponSwitchToggleScope 1 WeaponSwitchDisableScope 1 }", 1));
 	CHECK(!parseWeapon(weapon, "weaponDef { WeaponSwitchEnableScope 1 WeaponSwitchDisableScope 1 }", 1));
 

@@ -44,7 +44,7 @@ int main(int argc,char **argv) {
             aim.shotAngles[i]=sample();aim.muzzle[i]=sample();
             aim.right[i]=sample()/256;aim.up[i]=sample()/256;
         }
-        memcpy(base+0x24435c0+w*0x1cc,&def,sizeof(def));
+        memcpy(base+0x24435c0+w*0x1cc,&def,0x1cc);
         memcpy(base+0x66bb90,aim.muzzle,12);
         memcpy(base+0x66bbb0,aim.right,12);memcpy(base+0x66bbd0,aim.up,12);
         memcpy(client+0x129c,aim.shotAngles,12);

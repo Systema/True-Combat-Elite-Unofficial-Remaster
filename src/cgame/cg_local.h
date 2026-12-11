@@ -1308,6 +1308,12 @@ typedef struct
 	int tceSwitchSequence, tceSwitchAck;
 	qboolean tceSwitchSynchronized;
 	int tceSwitchTimes[TCE_SWITCH_QUEUE], tceSwitchSequences[TCE_SWITCH_QUEUE];
+	qboolean tceWeaponTransitionValid, tceWeaponTransitionAlternate;
+	int tceWeaponTransitionWeapon, tceWeaponTransitionPendingSource, tceWeaponTransitionPendingTarget;
+	int weaponSwitchTransStartTime, weaponSwitchTransDuration;
+	vec3_t weaponSwitchFromViewOffset, weaponSwitchFromAimOffset;
+	vec3_t tceWeaponTransitionViewOffset, tceWeaponTransitionAimOffset;
+	qboolean weaponSwitchTransActive;
 } cg_t;
 
 #define NUM_FUNNEL_SPRITES  21
@@ -2770,6 +2776,8 @@ void TCE_CG_GrenadeTrail(centity_t *ent, const weaponInfo_t *wi);
 void CG_GrappleTrail(centity_t *ent, const weaponInfo_t *wi);
 void CG_AddViewWeapon(playerState_t *ps);
 void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent);
+void CG_TCEWeaponSwitchTransitionEvent(int weapon);
+void CG_TCEUpdateWeaponTransition(void);
 
 void CG_OutOfAmmoChange(qboolean allowforceswitch);
 

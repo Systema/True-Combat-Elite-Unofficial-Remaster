@@ -329,6 +329,9 @@ void CG_Respawn(qboolean revived)
 	int autoReload;
 
 	cg.tceKickButtonDown = qfalse;
+	cg.tceWeaponTransitionValid = qfalse;
+	cg.tceWeaponTransitionPendingSource = 0;
+	cg.weaponSwitchTransActive = qfalse;
 	memset(cg.tceKickCommandValid, 0, sizeof(cg.tceKickCommandValid));
 	cg.thisFrameTeleport = qtrue;
 #if defined(_WIN32)

@@ -42,7 +42,7 @@ static void compare(unsigned char *base,tce_weaponPosition_t *state) {
     for(i=0;i<sizeof(mappings)/sizeof(mappings[0]);++i)memcpy(base+mappings[i].address-0x30000000,(char *)state+mappings[i].offset,mappings[i].size);
     memcpy(refdef+6,state->viewOrigin,12);memcpy(refdef+9,state->viewAxis,36);*(void **)(base+0x40863ac)=refdef;
     memcpy(base+0x484af50+state->weapon*0xfd0,state->gunViewAngles,12);
-    memcpy(base+0x4c1df20+state->weapon*0x1cc,&weaponDef[state->weapon],sizeof(tce_weaponDef_t));
+    memcpy(base+0x4c1df20+state->weapon*0x1cc,&weaponDef[state->weapon],0x1cc);
     *(float *)(base+0x48896c8)=state->developerAngles[0];*(float *)(base+0x4012c28)=state->developerAngles[1];*(float *)(base+0x488c968)=state->developerAngles[2];
     function(expectedOrigin,expectedAngles);
     for(i=0;i<sizeof(mappings)/sizeof(mappings[0]);++i)memcpy((char *)&original+mappings[i].offset,base+mappings[i].address-0x30000000,mappings[i].size);

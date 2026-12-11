@@ -48,7 +48,7 @@ static void original_state(byte *base, const tce_weaponPosition_t *state, float 
 	memcpy(refdef + 9, state->viewAxis, 36);
 	*(void **)(base + 0x40863ac) = refdef;
 	memcpy(base + 0x484af50 + state->weapon * 0xfd0, state->gunViewAngles, 12);
-	memcpy(base + 0x4c1df20 + state->weapon * 0x1cc, &weaponDef[state->weapon], sizeof(tce_weaponDef_t));
+	memcpy(base + 0x4c1df20 + state->weapon * 0x1cc, &weaponDef[state->weapon], 0x1cc);
 	*(float *)(base + 0x48896c8) = state->developerAngles[0];
 	*(float *)(base + 0x4012c28) = state->developerAngles[1];
 	*(float *)(base + 0x488c968) = state->developerAngles[2];

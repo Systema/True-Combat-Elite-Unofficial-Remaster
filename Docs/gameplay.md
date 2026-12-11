@@ -65,6 +65,9 @@ spectating. Alternate forms use their own third-person appearance and, when
 provided, their own short name in the weapon HUD.
 An alternate `.specs` may specify `startClips`; if omitted, it uses the
 weapon's `.gear` value.
+`WeaponSwitchTransition` in a weapon `.specs` sets the first-person offset
+transition time in milliseconds (default `0`). The target form's value takes
+precedence; if it is zero, the outgoing form's value is used.
 
 ## Damage and spawning
 

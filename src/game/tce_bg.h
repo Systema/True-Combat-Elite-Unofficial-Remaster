@@ -54,6 +54,7 @@ typedef struct
 	int weaponSwitchToggleScope;
 	int weaponSwitchDisableScope;
 	int weaponSwitchEnableScope;
+	int weaponSwitchTransition;
 } tce_weaponDef_t;
 
 typedef struct
@@ -76,7 +77,7 @@ typedef struct
 } tce_gearDef_t;
 
 /* C89-compatible compile-time checks for the recovered 32-bit layouts. */
-typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1f0 ? 1 : -1];
+typedef char tce_weapon_size_check[sizeof(tce_weaponDef_t) == 0x1f4 ? 1 : -1];
 typedef char tce_rpm_auto_offset_check[offsetof(tce_weaponDef_t, RPMmodifierAuto) == 0x044 ? 1 : -1];
 typedef char tce_rpm_burst_offset_check[offsetof(tce_weaponDef_t, RPMmodifierBurst) == 0x048 ? 1 : -1];
 typedef char tce_maxclip_offset_check[offsetof(tce_weaponDef_t, maxclip) == 0x0d8 ? 1 : -1];

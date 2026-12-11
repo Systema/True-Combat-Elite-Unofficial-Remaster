@@ -19,7 +19,7 @@ int main(int argc,char **argv) {
   move.ps=&ps;move.pmext=&ext;move.trace=traceFail;pm=&move;
   memcpy(raw,&ps,0x420);*(void **)rp=raw;*(void **)(rp+0x124)=traceFail;
   *(void **)(base+0x4ba9edc)=rp;*(int *)(base+0x4ba9e68)=0;*(int *)(base+0x4ba9ecc)=0;
-  memcpy(base+0x4c1df20+w*0x1cc,&weaponDef[w],sizeof(weaponDef[w]));
+  memcpy(base+0x4c1df20+w*0x1cc,&weaponDef[w],0x1cc);
   original(raw,ex,&move.cmd,traceFail,0);PM_UpdateViewAngles(&ps,&ext,&move.cmd,traceFail,0);
   if(ps.holdable[5]!=*(int *)(raw+0x3a4) || ps.holdable[6]!=*(int *)(raw+0x3a8)) {printf("offset case%d gate%d %d/%d %d/%d\n",n,g,ps.holdable[5],*(int *)(raw+0x3a4),ps.holdable[6],*(int *)(raw+0x3a8));return 1;}
   for(k=0;k<3;++k)if(fabs(ps.viewangles[k]-*(float *)(raw+0xb0+k*4))>.0002f){printf("angle case%d gate%d axis%d %g/%g\n",n,g,k,ps.viewangles[k],*(float *)(raw+0xb0+k*4));return 3;}
