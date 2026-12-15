@@ -46,7 +46,7 @@ https://discord.gg/VdSyWyyUT
 
 
 
-<a href="https://paypal.com"><img width="1013" height="122" alt="Donate to True Combat" src="https://github.com/user-attachments/assets/cd3f034c-ea25-4675-9dd6-75b5b20a137c" /></a>                           
+<a href="[https://paypal.com](https://www.paypal.com/paypalme/truecombat)"><img width="1013" height="122" alt="Donate to True Combat" src="https://github.com/user-attachments/assets/cd3f034c-ea25-4675-9dd6-75b5b20a137c" /></a>                           
 
 <b>Donate to True Combat:</b><br>
 https://www.paypal.com/paypalme/truecombat
