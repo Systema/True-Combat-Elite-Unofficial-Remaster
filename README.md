@@ -46,7 +46,9 @@ https://discord.gg/VdSyWyyUT
 
 
 
-<img width="1035" height="141" alt="image" src="https://github.com/user-attachments/assets/ee99c62e-30c7-4bc9-abd5-b238427aeda2" />
-* **Donate to True Combat:**            
-https://www.paypal.com/paypalme/truecombat
+<img width="1035" height="141" alt="image" src="https://github.com" />
+
+* **Donate to True Combat:**
+https://paypal.com
+
 
