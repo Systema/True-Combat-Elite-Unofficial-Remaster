@@ -28,6 +28,10 @@ Originally Created and Developed by
 
 Thank you.
 
+<img width="739" height="276" alt="image" src="https://github.com/user-attachments/assets/642605c9-61d4-419c-a96c-ae7e7f5c1d15" />
+http://www.truecombatelite.com/index.php?page=truecombat
+
+
 * **TCE2 Open-Source Codebase:**    
 Built upon reconstruction by **jay1110**  
  https://github.com/jay1110/true-combat
@@ -39,3 +43,10 @@ http://www.truecombatelite.com/forums/viewtopic.php?f=4&t=3262&p=33867#p33867
 * **Elite Soldiers Discord**    
 **Provided by Chuckie_NL**    
 https://discord.gg/VdSyWyyUT
+
+
+
+<img width="1035" height="141" alt="image" src="https://github.com/user-attachments/assets/ee99c62e-30c7-4bc9-abd5-b238427aeda2" />
+* **Donate to True Combat:**    
+https://www.paypal.com/paypalme/truecombat
+
