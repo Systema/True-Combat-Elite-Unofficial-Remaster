@@ -4,12 +4,24 @@
 
 tce_weaponInfo_t tce_cg_weapons[TCE_MAX_WEAPONS];
 tce_weaponInfo_t tce_cg_altWeapons[TCE_MAX_WEAPONS];
+qhandle_t tce_cg_customReticleShader[TCE_MAX_WEAPONS];
+qhandle_t tce_cg_altCustomReticleShader[TCE_MAX_WEAPONS];
+
+static void TCE_CG_LoadAlternateReticle(int weapon)
+{
+	if (BG_LoadAlternateWeaponDef(weapon) && tce_altCustomReticleShader[weapon][0])
+	{
+		tce_cg_altCustomReticleShader[weapon] =
+			trap_R_RegisterShaderNoMip(tce_altCustomReticleShader[weapon]);
+	}
+}
 
 static void TCE_CG_RegisterAlternateWeapon(int weapon)
 {
 	tce_weaponInfo_t *info = &tce_cg_altWeapons[weapon];
 	char filename[MAX_QPATH * 3];
 
+	tce_cg_altCustomReticleShader[weapon] = 0;
 	memset(info, 0, sizeof(*info));
 	if (!gearDef.weaponSwitchFile[weapon][0] || gearDef.weaponSwitchID[weapon][0])
 	{
@@ -34,12 +46,12 @@ static void TCE_CG_RegisterAlternateWeapon(int weapon)
 			CG_Printf("^1WARNING: failed to load alternate media for weapon %d from %s\n",
 			          weapon, filename);
 			memset(info, 0, sizeof(*info));
-			BG_LoadAlternateWeaponDef(weapon);
+			TCE_CG_LoadAlternateReticle(weapon);
 			return;
 		}
 	}
 	info->registered = 1;
-	BG_LoadAlternateWeaponDef(weapon);
+	TCE_CG_LoadAlternateReticle(weapon);
 }
 
 void TCE_CG_RegisterWeapon(int weaponNum, int force)
@@ -57,6 +69,7 @@ void TCE_CG_RegisterWeapon(int weaponNum, int force)
 	{
 		return;
 	}
+	tce_cg_customReticleShader[weaponNum] = 0;
 	memset(info, 0, sizeof(*info)); info->registered = 1;
 	tce_cg_hasGunViewOffsetDuck[weaponNum] = qfalse;
 	VectorClear(tce_cg_gunViewOffsetDuck[weaponNum]);
@@ -86,6 +99,11 @@ void TCE_CG_RegisterWeapon(int weaponNum, int force)
 	if (!BG_ParseWeaponDef(filename, &weaponDef[weaponNum]))
 	{
 		CG_Printf("^1WARNING: client failed to register specs for weapon %i from %s.specs\n", weaponNum, base);
+	}
+	else if (tce_customReticleShader[weaponNum][0])
+	{
+		tce_cg_customReticleShader[weaponNum] =
+			trap_R_RegisterShaderNoMip(tce_customReticleShader[weaponNum]);
 	}
 	weaponDef[weaponNum].startClips = gearDef.startClips[weaponNum];
 	BG_TCEWeaponDefViewReset();

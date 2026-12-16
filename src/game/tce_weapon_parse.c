@@ -5,6 +5,9 @@
 #include "bg_public.h"
 #include "tce_bg.h"
 
+char tce_customReticleShader[TCE_MAX_WEAPONS][MAX_QPATH];
+char tce_altCustomReticleShader[TCE_MAX_WEAPONS][MAX_QPATH];
+
 int TCE_PWF_ParseError(int handle, const char *format, ...)
 {
 	static char message[4096];
@@ -73,7 +76,37 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	};
 	pc_token_t   token;
 	unsigned int i;
-	int          ok, handle;
+	int          ok, handle, hasCustomReticleShader = 0;
+	char         ignoredReticleShader[MAX_QPATH];
+	char         *customReticleShader = NULL;
+	uintptr_t    definitionAddress = (uintptr_t)definition;
+	uintptr_t    primaryAddress = (uintptr_t)&weaponDef[0];
+	uintptr_t    alternateAddress = (uintptr_t)&altWeaponDef[0];
+	size_t       definitionOffset;
+
+	if (definitionAddress >= primaryAddress &&
+	    definitionAddress - primaryAddress < sizeof(weaponDef))
+	{
+		definitionOffset = definitionAddress - primaryAddress;
+		if (definitionOffset % sizeof(tce_weaponDef_t) == 0)
+		{
+			customReticleShader = tce_customReticleShader[
+				definitionOffset / sizeof(tce_weaponDef_t)];
+			customReticleShader[0] = '\0';
+		}
+	}
+	else if (definitionAddress >= alternateAddress &&
+	         definitionAddress - alternateAddress < sizeof(altWeaponDef))
+	{
+		definitionOffset = definitionAddress - alternateAddress;
+		if (definitionOffset % sizeof(tce_weaponDef_t) == 0)
+		{
+			customReticleShader = tce_altCustomReticleShader[
+				definitionOffset / sizeof(tce_weaponDef_t)];
+			customReticleShader[0] = '\0';
+		}
+	}
+
 	definition->RPMmodifierAuto = 0;
 	definition->RPMmodifierBurst = 0;
 	definition->maxclipSpecified = qfalse;
@@ -100,6 +133,18 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 	}
 	while (trap_PC_ReadToken(handle, &token) && token.string[0] != '}')
 	{
+		if (!Q_stricmp(token.string, "useCustomReticleShader"))
+		{
+			char *shaderPath = customReticleShader ? customReticleShader : ignoredReticleShader;
+			ok = PC_String_ParseNoAlloc(handle, shaderPath, MAX_QPATH);
+			if (!ok)
+			{
+				return TCE_PWF_ParseError(handle, "expected useCustomReticleShader path");
+			}
+			definition->useScopeReticleShader = 1;
+			hasCustomReticleShader = 1;
+			continue;
+		}
 		for (i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
 			if (!Q_stricmp(token.string, fields[i].name))
 			{
@@ -143,6 +188,10 @@ int BG_ParseWeaponDef(const char *filename, tce_weaponDef_t *definition)
 		{
 			definition->weaponSwitchTransition = 0;
 		}
+	}
+	if (hasCustomReticleShader)
+	{
+		definition->useScopeReticleShader = 1;
 	}
 	if (!!definition->weaponSwitchToggleScope + !!definition->weaponSwitchDisableScope +
 	    !!definition->weaponSwitchEnableScope > 1)

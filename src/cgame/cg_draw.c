@@ -1458,7 +1458,8 @@ static void CG_TCELinuxReticleProject(const vec3_t forward, const vec3_t right,
 
 /* Native Linux portal-reticle drawing with explicit float/double boundaries. */
 static void CG_TCELinuxReticlePortal851(int type, const float *x, const float *y,
-                                        const vec4_t black, const vec4_t red)
+                                        const vec4_t black, const vec4_t red,
+                                        qhandle_t customShader, float customWidth)
 {
 	float centerX, centerY, viewport;
 	int   configuredWidth = tce_cg_weapons[0].portalScopeWidth;
@@ -1466,7 +1467,13 @@ static void CG_TCELinuxReticlePortal851(int type, const float *x, const float *y
 	memcpy(&centerX, x, sizeof(centerX));
 	memcpy(&centerY, y, sizeof(centerY));
 	viewport = (float)((long double)1.2f * 480.0f);
-	if (type == 2)
+	if (customShader)
+	{
+		float left = (float)((long double)centerX - (long double)customWidth * 0.5L);
+		float top = (float)((long double)centerY - (long double)customWidth * 0.5L);
+		CG_DrawPic(left, top, customWidth, customWidth, customShader);
+	}
+	else if (type == 2)
 	{
 		qhandle_t   shader;
 		long double width;
@@ -1582,12 +1589,20 @@ static long double CG_TCEWindowsScopeAsin(long double value);
 /* Windows stores the type2 width before drawing, and compares the held blue
  * lighting product after comparing the stored red and green channels. */
 static void CG_TCEWindowsReticlePortal(int type, float centerX, float centerY,
-                                      const vec4_t black, const vec4_t red)
+                                      const vec4_t black, const vec4_t red,
+                                      qhandle_t customShader, float customWidth)
 {
 	int configuredWidth = tce_cg_weapons[0].portalScopeWidth;
 	float width, halfWidth, left, top;
 
-	if (type == 2)
+	if (customShader)
+	{
+		halfWidth = (float)((long double)customWidth * .5L);
+		left = (float)((long double)centerX - halfWidth);
+		top = (float)((long double)centerY - halfWidth);
+		CG_DrawPic(left, top, customWidth, customWidth, customShader);
+	}
+	else if (type == 2)
 	{
 		long double scaledWidth = (long double)configuredWidth * .88f;
 		if (!(scaledWidth > 0.L))
@@ -1730,8 +1745,10 @@ static void CG_DrawWeapReticle(void)
 	qboolean           previous = tce_uiCoordinates;
 	vec4_t             black = { 0, 0, 0, 1 }, red = { 0.5f, 0, 0, 0.7f }, light;
 	vec3_t             angles;
-	int                weapon, type, i;
-	float              x, y, size, half, quarter;
+	int                weapon, type, i, alternate;
+	uint64_t           switchMask;
+	qhandle_t          customShader;
+	float              x, y, size, customWidth, half, quarter;
 	static const float ticksX[] = { 224, 248, 272, 296, 341, 365, 389, 413 };
 	static const float ticksY[] = { 144, 168, 192, 216, 263, 287, 311, 335 };
 	weapon = ((cg.snap->ps.pm_flags & PMF_FOLLOW) || cg.demoPlayback)?cg.snap->ps.weapon:cg.predictedPlayerState.weapon;
@@ -1739,10 +1756,24 @@ static void CG_DrawWeapReticle(void)
 	{
 		return;
 	}
+	switchMask = ((cg.snap->ps.pm_flags & PMF_FOLLOW) || cg.demoPlayback) ?
+	             cg.tceSwitchSnapshotMask : cg.tceSwitchPredictedMask;
+	alternate = BG_TCEWeaponAlternate(switchMask, weapon);
+	customShader = alternate ? tce_cg_altCustomReticleShader[weapon] :
+	                            tce_cg_customReticleShader[weapon];
 	type              = weaponDef[weapon].scopeReticleType;
 	tce_uiCoordinates = qtrue;
 	if (!cg_portalScopes.integer)
 	{
+		if (customShader)
+		{
+			CG_HudViewportMaskMargins(qtrue);
+			CG_FillRect(0, 0, 186, 480, black);
+			CG_FillRect(666, 0, 186, 480, black);
+			CG_DrawPic(186, 0, 480, 480, customShader);
+			tce_uiCoordinates = previous;
+			return;
+		}
 		/* Types0/1 use the SDK640 layout (center320); type2 uses TC854
 		 * (center426). Keep their circles centered on the same world view. */
 		if (CG_WideScreenEnabled() && type != 2) tce_uiCoordinates = qfalse;
@@ -1787,14 +1818,25 @@ static void CG_DrawWeapReticle(void)
 	else
 	{
 		CG_TCEScopeCenter(&x, &y, angles);
+		customWidth = (float)(alternate ? tce_cg_altWeapons[weapon].portalScopeWidth :
+		                                  tce_cg_weapons[weapon].portalScopeWidth);
+		if (customWidth <= 0)
+		{
+			customWidth = 250.0f;
+		}
 #if defined(__GNUC__) && defined(__i386__) && defined(__linux__)
-		CG_TCELinuxReticlePortal851(type, &x, &y, black, red);
+		CG_TCELinuxReticlePortal851(type, &x, &y, black, red, customShader, customWidth);
 #elif defined(_MSC_VER) && defined(_M_IX86)
-		CG_TCEWindowsReticlePortal(type, x, y, black, red);
+		CG_TCEWindowsReticlePortal(type, x, y, black, red, customShader, customWidth);
 #else
 		/* Original reticle reads slot-zero width, unlike the scene viewport. */
 		size = (float)tce_cg_weapons[0].portalScopeWidth;
-		if (type == 2)
+		if (customShader)
+		{
+			CG_DrawPic(x - customWidth * 0.5f, y - customWidth * 0.5f,
+			           customWidth, customWidth, customShader);
+		}
+		else if (type == 2)
 		{
 			size *= 0.88f; if (size <= 0)
 			{
