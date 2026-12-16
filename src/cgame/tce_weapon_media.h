@@ -106,6 +106,8 @@ extern tce_weaponCollisionPose_t tce_cg_crouchDuckCollisionPose[64];
 extern tce_weaponCollisionPose_t tce_cg_altStandDuckCollisionPose[64];
 extern tce_weaponCollisionPose_t tce_cg_altCrouchDuckCollisionPose[64];
 extern int tce_customWeaponIcons[64];
+extern qhandle_t tce_cg_customReticleShader[TCE_MAX_WEAPONS];
+extern qhandle_t tce_cg_altCustomReticleShader[TCE_MAX_WEAPONS];
 extern vec3_t tce_cg_gunViewOffsetDuck[64];
 extern qboolean tce_cg_hasGunViewOffsetDuck[64];
 extern vec3_t tce_cg_altGunViewOffsetDuck[64];

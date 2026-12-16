@@ -89,6 +89,8 @@ typedef char tce_gear_size_check[sizeof(tce_gearDef_t) == 0x3808 ? 1 : -1];
 
 extern tce_weaponDef_t weaponDef[TCE_MAX_WEAPONS];
 extern tce_weaponDef_t altWeaponDef[TCE_MAX_WEAPONS];
+extern char tce_customReticleShader[TCE_MAX_WEAPONS][MAX_QPATH];
+extern char tce_altCustomReticleShader[TCE_MAX_WEAPONS][MAX_QPATH];
 extern tce_gearDef_t   gearDef;
 
 /* Alternate-form (WeaponSwitchFile) profile selection. */
