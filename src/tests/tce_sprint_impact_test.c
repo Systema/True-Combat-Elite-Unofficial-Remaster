@@ -4,12 +4,15 @@
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "sprint impact failed at %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 static int traceMode, traceCount, traceFlags, traceEntity;
+static int lastAnim, animCalls;
 static float chestFraction, waistFraction, traceNormalX, traceNormalY, traceNormalZ;
 
 int BG_AnimScriptEvent(playerState_t *ps, animModelInfo_t *model, scriptAnimEventTypes_t event,
                        qboolean isContinue, qboolean force)
 {
-	(void)ps; (void)model; (void)event; (void)isContinue; (void)force;
+	(void)ps; (void)model; (void)isContinue; (void)force;
+	lastAnim = event;
+	++animCalls;
 	return 0;
 }
 
@@ -59,6 +62,7 @@ static void TestTrace(trace_t *result, const vec3_t start, const vec3_t mins,
 		{
 			result->fraction = .5f;
 			result->plane.normal[2] = 1.f;
+			result->surfaceFlags = traceFlags;
 		}
 	}
 	else
@@ -76,10 +80,14 @@ int main(void)
 	static playerState_t ps;
 	static pmove_t move;
 	static pmoveExt_t ext;
+	static bg_character_t initialCharacter;
+	static animModelInfo_t initialModel;
 	int event;
 	pm = &move;
 	move.ps = &ps;
 	move.pmext = &ext;
+	move.character = &initialCharacter;
+	initialCharacter.animModelInfo = &initialModel;
 	move.trace = TestTrace;
 	move.tracemask = MASK_PLAYERSOLID | CONTENTS_TRIGGER;
 	ps.weapon = TCE_WP_TH1;
@@ -101,6 +109,7 @@ int main(void)
 	CHECK(PM_CheckProne());
 	CHECK((ps.eFlags & (EF_PRONE | EF_PRONE_MOVING)) == (EF_PRONE | EF_PRONE_MOVING));
 	CHECK(ext.sprintTime == 0 && ext.tceProneDiveUntil == 2750);
+	CHECK(ext.tceDiveAirborne && lastAnim == ANIM_ET_DIVE && animCalls == 1);
 	CHECK(ps.velocity[0] == 550.f && ps.velocity[2] == 115.f);
 	PM_TCEProneDiveLock();
 	CHECK(!move.cmd.forwardmove && !(move.cmd.buttons & BUTTON_ATTACK));
@@ -126,7 +135,45 @@ int main(void)
 	pml.forward[0] = 1.f;
 	CHECK(PM_CheckProne());
 	CHECK((ps.eFlags & EF_PRONE) && !ext.tceProneDiveUntil);
+	CHECK(!ext.tceDiveAirborne && lastAnim == ANIM_ET_CROUCH_TO_PRONE && animCalls == 2);
 	CHECK(ps.velocity[0] == 230.f && ps.velocity[2] == 0.f && ext.sprintTime == 2499);
+	move.cmd.serverTime = 5000;
+	move.cmd.wbuttons = 0;
+	move.cmd.upmove = 127;
+	CHECK(!PM_CheckProne());
+	CHECK(lastAnim == ANIM_ET_PRONE_TO_CROUCH && animCalls == 3 && !ext.tceDiveAirborne);
+
+	memset(&ps, 0, sizeof(ps));
+	memset(&ext, 0, sizeof(ext));
+	memset(&pml, 0, sizeof(pml));
+	ps.stats[STAT_HEALTH] = 100;
+	ps.gravity = 800;
+	ps.eFlags = EF_PRONE;
+	ps.groundEntityNum = ENTITYNUM_NONE;
+	ext.tceDiveAirborne = qtrue;
+	traceMode = 2;
+	traceFlags = SURF_METAL;
+	PM_GroundTrace();
+	CHECK(!ext.tceDiveAirborne && ps.eventSequence == 1);
+	CHECK(ps.events[0] == EV_TCE_DIVE_LAND && ps.eventParms[0] == BG_FootstepForSurface(SURF_METAL));
+	PM_GroundTrace();
+	CHECK(ps.eventSequence == 1);
+	ps.groundEntityNum = ENTITYNUM_NONE;
+	ext.tceDiveAirborne = qtrue;
+	traceFlags = 0x2000;
+	PM_GroundTrace();
+	CHECK(ps.eventSequence == 2 && ps.eventParms[1] == 23);
+	ps.groundEntityNum = ENTITYNUM_NONE;
+	ext.tceDiveAirborne = qtrue;
+	move.waterlevel = 2;
+	PM_GroundTrace();
+	CHECK(!ext.tceDiveAirborne && ps.eventSequence == 2);
+	move.waterlevel = 0;
+	ps.groundEntityNum = ENTITYNUM_NONE;
+	ps.stats[STAT_HEALTH] = 0;
+	ext.tceDiveAirborne = qtrue;
+	PM_GroundTrace();
+	CHECK(!ext.tceDiveAirborne && ps.eventSequence == 2);
 
 	memset(&ps, 0, sizeof(ps));
 	memset(&ext, 0, sizeof(ext));

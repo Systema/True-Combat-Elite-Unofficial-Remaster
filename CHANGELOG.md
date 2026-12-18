@@ -8,6 +8,7 @@ Configuration names are case-insensitive in the game. The [Cvar reference](Docs/
 
 ### Added
 
+- Dive landings add material-specific impact sounds, a randomized gear thud and a first-person camera jolt. Prone entry and exit now emit animation-script events; the stock animation script requires corresponding event entries before the new animations can play.
 - Sprinting players can dive prone when grounded and moving faster than 220 units/s, spending 2500 stamina for a forward and upward impulse. Movement and firing are locked during the 750 ms dive; insufficient stamina produces a normal prone transition.
 - Sprinting into a full-height wall causes a rebound and 1200 ms stun, while waist-high cover causes a 750 ms stumble without a rebound. Impacts require movement toward the obstacle and have a two-second cooldown.
 - Wall and cover impacts add first-person camera jolts and material-specific client sounds. Full-wall impacts hold the weapon in a crouch-perspective tuck until the player looks or moves clear. Six slam and two cover-bump sounds are included.

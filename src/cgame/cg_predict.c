@@ -1092,6 +1092,7 @@ void CG_PredictPlayerState(void)
 	pmoveExt_t    pmext;
 	int           switchSequence, switchPending, switchFrom, switchGuard;
 	int           slamCooldown = 0, diveUntil = 0, sprintTime = 0;
+	qboolean      diveAirborne = qfalse;
 //	int useCommand = 0;
 
 	cg.hyperspace = qfalse; // will be set if touching a trigger_teleport
@@ -1421,6 +1422,7 @@ void CG_PredictPlayerState(void)
 		{
 			pmext.tceWallSlamCooldown = slamCooldown;
 			pmext.tceProneDiveUntil = diveUntil;
+			pmext.tceDiveAirborne = diveAirborne;
 			pmext.sprintTime = sprintTime;
 		}
 
@@ -1441,6 +1443,7 @@ void CG_PredictPlayerState(void)
 		switchGuard = pmext.tceWeaponSwitchGuardEnd;
 		slamCooldown = pmext.tceWallSlamCooldown;
 		diveUntil = pmext.tceProneDiveUntil;
+		diveAirborne = pmext.tceDiveAirborne;
 		sprintTime = pmext.sprintTime;
 		if (cmdNum == current)
 		{

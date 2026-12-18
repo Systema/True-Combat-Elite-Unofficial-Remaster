@@ -2015,6 +2015,18 @@ static void PM_TCEKickUpdate(void)
 	PM_TCEKickStore();
 }
 
+static void PM_TCEProneAnimation(scriptAnimEventTypes_t event)
+{
+	if (pm->character && pm->character->animModelInfo)
+		BG_AnimScriptEvent(pm->ps, pm->character->animModelInfo, event, qfalse, qtrue);
+}
+
+static void PM_TCELeaveProneAnimation(void)
+{
+	pm->pmext->tceDiveAirborne = qfalse;
+	PM_TCEProneAnimation(ANIM_ET_PRONE_TO_CROUCH);
+}
+
 static void PM_TCEHandleProneStanceImpulse(void)
 {
 	playerState_t *ps = pm->ps;
@@ -2044,6 +2056,7 @@ static void PM_TCEHandleProneStanceImpulse(void)
 		return;
 	}
 	ps->eFlags = (ps->eFlags & ~EF_PRONE) | EF_PRONE_MOVING | 0x800000;
+	PM_TCELeaveProneAnimation();
 	ps->pm_flags |= PMF_DUCKED;
 	pm->pmext->proneTime = PM_ProneTimeValue(0u - (unsigned)pm->cmd.serverTime);
 	pm->pmext->jumpTime = PM_ProneTimeValue((unsigned)pm->cmd.serverTime - 650u);
@@ -2056,7 +2069,7 @@ static qboolean PM_TCEProneDiveActive(void)
 	       TCE_SubInt32(pm->pmext->tceProneDiveUntil, pm->cmd.serverTime) > 0;
 }
 
-static void PM_TCEStartProneDive(void)
+static qboolean PM_TCEStartProneDive(void)
 {
 	trace_t ground;
 	vec3_t end, forward;
@@ -2064,7 +2077,7 @@ static void PM_TCEStartProneDive(void)
 	    (pm->ps->pm_flags & PMF_TIME_LOCKPLAYER) ||
 	    !(pm->cmd.wbuttons & WBUTTON_PRONE) || !(pm->cmd.buttons & BUTTON_SPRINT) ||
 	    pm->xyspeed <= 220.f || pm->pmext->sprintTime < 2500)
-		return;
+		return qfalse;
 	/* Prone is checked before the regular ground trace in both movement paths. */
 	VectorCopy(pm->ps->origin, end);
 	end[2] -= .25f;
@@ -2073,15 +2086,17 @@ static void PM_TCEStartProneDive(void)
 	if (ground.allsolid || ground.fraction >= 1.f || ground.plane.normal[2] < .7f ||
 	    ground.entityNum < MAX_CLIENTS ||
 	    (pm->ps->velocity[2] > 0.f && DotProduct(pm->ps->velocity, ground.plane.normal) > 80.f))
-		return;
+		return qfalse;
 	VectorSet(forward, pml.forward[0], pml.forward[1], 0.f);
 	if (VectorNormalize(forward) == 0.f)
-		return;
+		return qfalse;
 	pm->pmext->sprintTime -= 2500;
 	VectorMA(pm->ps->velocity, 320.f, forward, pm->ps->velocity);
 	pm->ps->velocity[2] += 115.f;
 	pm->ps->eFlags |= EF_PRONE_MOVING;
 	pm->pmext->tceProneDiveUntil = TCE_AddInt32(pm->cmd.serverTime, 750);
+	pm->pmext->tceDiveAirborne = qtrue;
+	return qtrue;
 }
 
 static void PM_TCEProneDiveLock(void)
@@ -2138,7 +2153,8 @@ static qboolean PM_TCECheckProne(void)
 				ps->eFlags          &= ~(EF_DUCK_TIER | EF_CROUCHING);
 				PM_TCESetStanceTier(ps, STANCE_CROUCH);
 				pm->pmext->proneTime = pm->pmext->proneGroundTime = time;
-				PM_TCEStartProneDive();
+				PM_TCEProneAnimation(PM_TCEStartProneDive() ?
+				                     ANIM_ET_DIVE : ANIM_ET_CROUCH_TO_PRONE);
 			}
 		}
 	}
@@ -2155,6 +2171,7 @@ static qboolean PM_TCECheckProne(void)
 		if (!tr.allsolid)
 		{
 			ps->pm_flags        |= PMF_DUCKED; ps->eFlags = (ps->eFlags & ~EF_PRONE) | EF_PRONE_MOVING | 0x800000;
+			PM_TCELeaveProneAnimation();
 			ps->eFlags          &= ~(EF_DUCK_TIER | EF_CROUCHING);
 			PM_TCESetStanceTier(ps, STANCE_CROUCH);
 			pm->pmext->proneTime = -time;
@@ -2335,7 +2352,8 @@ static qboolean PM_CheckProne(void)
 				PM_TCESetStanceTier(pm->ps, STANCE_CROUCH);
 				pm->pmext->proneTime       = pm->cmd.serverTime;
 				pm->pmext->proneGroundTime = pm->cmd.serverTime;
-				PM_TCEStartProneDive();
+				PM_TCEProneAnimation(PM_TCEStartProneDive() ?
+				                     ANIM_ET_DIVE : ANIM_ET_CROUCH_TO_PRONE);
 			}
 		}
 	}
@@ -2366,6 +2384,7 @@ static qboolean PM_CheckProne(void)
 			{
 				pm->ps->pm_flags    |= PMF_DUCKED;
 				pm->ps->eFlags      &= ~EF_PRONE;
+				PM_TCELeaveProneAnimation();
 				pm->ps->eFlags      |= EF_PRONE_MOVING;
 				pm->ps->eFlags      |= 0x800000;
 				pm->ps->eFlags      &= ~(EF_DUCK_TIER | EF_CROUCHING);
@@ -4361,6 +4380,22 @@ PM_GroundTrace
 */
 /* TCE capsule ground controller, including content/prone ground extension.
  * Native predicates and callback ordering are explicit; compiled ABI remains open. */
+static void PM_TCEDiveLanding(void)
+{
+	int surface;
+	if (pm->waterlevel > 1 || pm->ps->stats[STAT_HEALTH] <= 0)
+	{
+		pm->pmext->tceDiveAirborne = qfalse;
+		return;
+	}
+	if (!pm->pmext->tceDiveAirborne)
+		return;
+	pm->pmext->tceDiveAirborne = qfalse;
+	surface = (pml.groundTrace.surfaceFlags & 0x2000) ? 23 :
+	          BG_FootstepForSurface(pml.groundTrace.surfaceFlags);
+	PM_AddEventExt(EV_TCE_DIVE_LAND, surface);
+}
+
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && !defined(Q3_VM))
 #if (defined(_MSC_VER) && defined(_M_IX86)) || (defined(__linux__) && defined(__i386__))
 typedef char groundCallbackBounds[(offsetof(pmove_t, mins) == 0xf4 &&
@@ -4499,6 +4534,7 @@ static void PM_GroundTrace(void)
 	}
 	if (pm->ps->groundEntityNum == ENTITYNUM_NONE)
 	{
+		PM_TCEDiveLanding();
 		if (pm->debugLevel)
 		{
 			Com_Printf("%i:Land\n", c_pmove);
@@ -4618,6 +4654,7 @@ static void PM_GroundTrace(void)
 	}
 	if (pm->ps->groundEntityNum == ENTITYNUM_NONE)
 	{
+		PM_TCEDiveLanding();
 		if (pm->debugLevel)
 		{
 			Com_Printf("%i:Land\n", c_pmove);
@@ -11637,6 +11674,8 @@ void PmoveSingle(pmove_t *pmove)
 	}
 	PM_SetWaterLevel();
 	pml.previous_waterlevel = pmove->waterlevel;
+	if (pm->waterlevel > 1 || pm->ps->stats[STAT_HEALTH] <= 0)
+		pm->pmext->tceDiveAirborne = qfalse;
 	pm->xyspeed = sqrtf(pm->ps->velocity[0] * pm->ps->velocity[0] +
 	                    pm->ps->velocity[1] * pm->ps->velocity[1]);
 	if (!PM_CheckProne())
@@ -11966,6 +12005,8 @@ void PmoveSingle(pmove_t *pmove)
 	// set watertype, and waterlevel
 	PM_SetWaterLevel();
 	pml.previous_waterlevel = pmove->waterlevel;
+	if (pm->waterlevel > 1 || pm->ps->stats[STAT_HEALTH] <= 0)
+		pm->pmext->tceDiveAirborne = qfalse;
 	pm->xyspeed = sqrtf(pm->ps->velocity[0] * pm->ps->velocity[0] +
 	                    pm->ps->velocity[1] * pm->ps->velocity[1]);
 

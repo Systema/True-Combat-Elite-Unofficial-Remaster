@@ -573,6 +573,7 @@ typedef struct
 	int tceWeaponSwitchFrom, tceWeaponSwitchGuardEnd; /* Ignore stale cmd.weapon until selection catches up. */
 	int tceWallSlamCooldown;
 	int tceProneDiveUntil;
+	qboolean tceDiveAirborne;
 } pmoveExt_t;   // data used both in client and server - store it here
                 // instead of playerstate to prevent different engine versions of playerstate between XP and MP
 
@@ -1252,11 +1253,12 @@ typedef enum
 	EV_TCE_WEAPON_HOLSTER,
 	EV_TCE_WEAPON_SWITCH, /* eventParm is the weapon initiating the switch. */
 	EV_TCE_WALL_SLAM, /* Low three bits: tceSlamMaterial_t; bit 0x20: waist. */
+	EV_TCE_DIVE_LAND,
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 
 typedef char tce_event_wire_bounds_check[
-	(EV_MAX_EVENTS <= EV_EVENT_BIT1 && ET_EVENTS + EV_TCE_WALL_SLAM <= 255) ? 1 : -1];
+	(EV_MAX_EVENTS <= EV_EVENT_BIT1 && ET_EVENTS + EV_TCE_DIVE_LAND <= 255) ? 1 : -1];
 
 typedef enum
 {
@@ -1971,6 +1973,7 @@ typedef enum
 	ANIM_ET_FLIP,
 	ANIM_ET_DIVE,
 	ANIM_ET_PRONE_TO_CROUCH,
+	ANIM_ET_CROUCH_TO_PRONE,
 	ANIM_ET_BULLETIMPACT,
 	ANIM_ET_INSPECTSOUND,
 	ANIM_ET_SECONDLIFE,

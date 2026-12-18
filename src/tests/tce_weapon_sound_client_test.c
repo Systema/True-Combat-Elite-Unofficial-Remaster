@@ -286,6 +286,38 @@ int main(void)
 	cent.currentState.eventParm = TCE_SLAM_MAT_GLASS;
 	CG_EntityEvent(&cent, cent.lerpOrigin);
 	CHECK(calls == i);
+	cg.refdef_current = &cg.refdef;
+	cgs.media.landSound[1] = 71;
+	for (i = 0; i < 4; ++i)
+		cgs.media.tceDiveLandSounds[i] = 72;
+	cent.currentState.event = EV_TCE_DIVE_LAND;
+	cent.currentState.eventParm = 1;
+	i = calls;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i + 2 && played == 72 && volume == 127);
+	cent.currentState.eventParm = 23;
+	i = calls;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i + 1 && played == 72);
+	cg.tcePortalScopeRendering = qtrue;
+	i = calls;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i);
+	cg.tcePortalScopeRendering = qfalse;
+	tceFlash.deafness = 1.f;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i);
+	tceFlash.deafness = 0.f;
+	for (i = 0; i < 4; ++i)
+		cgs.media.tceDiveLandSounds[i] = 0;
+	i = calls;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i);
+	cg.predictedPlayerEntity.currentState.event = EV_TCE_DIVE_LAND;
+	cg.predictedPlayerEntity.currentState.eventParm = 23;
+	cg.kickAVel[PITCH] = 0.f;
+	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
+	CHECK(cg.kickAVel[PITCH] == 260.f);
 	puts("weapon sound client contract passed");
 	return 0;
 }

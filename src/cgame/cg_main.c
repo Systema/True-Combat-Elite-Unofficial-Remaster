@@ -1276,6 +1276,10 @@ static void CG_RegisterSounds(void)
 	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_GLASS] = trap_S_RegisterSound("sound/player/slam/slam_glass.wav", qfalse);
 	cgs.media.tceCoverBumpSounds[0] = trap_S_RegisterSound("sound/player/slam/cover_bump1.wav", qfalse);
 	cgs.media.tceCoverBumpSounds[1] = trap_S_RegisterSound("sound/player/slam/cover_bump2.wav", qfalse);
+	cgs.media.tceDiveLandSounds[0] = trap_S_RegisterSound("sound/player/foley/dive_land1.wav", qfalse);
+	cgs.media.tceDiveLandSounds[1] = trap_S_RegisterSound("sound/player/foley/dive_land2.wav", qfalse);
+	cgs.media.tceDiveLandSounds[2] = trap_S_RegisterSound("sound/player/foley/dive_land3.wav", qfalse);
+	cgs.media.tceDiveLandSounds[3] = trap_S_RegisterSound("sound/player/foley/dive_land4.wav", qfalse);
 
 	cgs.media.watrInSound     = trap_S_RegisterSound("sound/player/water_in.wav", qfalse);
 	cgs.media.watrOutSound    = trap_S_RegisterSound("sound/player/water_out.wav", qfalse);

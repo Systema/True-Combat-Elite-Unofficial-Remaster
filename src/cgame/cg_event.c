@@ -1878,6 +1878,32 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 
 	switch (event)
 	{
+	case EV_TCE_DIVE_LAND:
+	{
+		tce_fragmentSoundContext_t context;
+		sfxHandle_t sfx;
+		int volume;
+		memset(&context, 0, sizeof(context));
+		VectorCopy(cg.refdef_current->vieworg, context.listener);
+		context.attenuation = tceFlash.deafness;
+		context.distanceVariant = tceSmokeNewBBox;
+		volume = cg.tcePortalScopeRendering ? 0 :
+		         TCE_CG_SoundVolume(es->pos.trBase, 127.f, 2000.f, 0, &context);
+		if (es->eventParm >= 0 &&
+		    es->eventParm < (int)(sizeof(cgs.media.landSound) / sizeof(cgs.media.landSound[0])))
+		{
+			sfx = cgs.media.landSound[es->eventParm];
+			if (sfx > 0 && volume > 0)
+				trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, sfx, volume);
+		}
+		sfx = cgs.media.tceDiveLandSounds[rand() & 3];
+		if (sfx > 0 && volume > 0)
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, sfx, volume);
+		if (cg.snap && es->number == cg.snap->ps.clientNum &&
+		    !(cg.snap->ps.pm_flags & PMF_FOLLOW))
+			cg.kickAVel[PITCH] += 260.f;
+		break;
+	}
 	case EV_TCE_WALL_SLAM:
 	{
 		qboolean waist = (es->eventParm & TCE_SLAM_WAIST) != 0;

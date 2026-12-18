@@ -2433,6 +2433,7 @@ char *eventnames[] =
 	"EV_TCE_WEAPON_HOLSTER",
 	"EV_TCE_WEAPON_SWITCH",
 	"EV_TCE_WALL_SLAM",
+	"EV_TCE_DIVE_LAND",
 	"EV_MAX_EVENTS",
 };
 

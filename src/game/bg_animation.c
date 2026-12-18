@@ -81,6 +81,7 @@ static animStringItem_t animEventTypesStr[] =
 	{ "FLIP",                       -1 },
 	{ "DIVE",                       -1 },
 	{ "PRONE_TO_CROUCH",            -1 },
+	{ "CROUCH_TO_PRONE",            -1 },
 	{ "BULLETIMPACT",               -1 },
 	{ "INSPECTSOUND",               -1 },
 	{ "SECONDLIFE",                 -1 },

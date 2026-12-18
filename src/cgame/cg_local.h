@@ -1696,6 +1696,7 @@ typedef struct
 	sfxHandle_t tceWeaponContact[4][2];
 	sfxHandle_t tceWallSlamSounds[24];
 	sfxHandle_t tceCoverBumpSounds[2];
+	sfxHandle_t tceDiveLandSounds[4];
 
 	sfxHandle_t sfx_dynamiteexp;
 	sfxHandle_t sfx_dynamiteexpDist;
