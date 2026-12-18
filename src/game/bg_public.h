@@ -571,6 +571,8 @@ typedef struct
 	int tceWeaponWallProneSide, tceWeaponWallProneTurning;
 	int tceWeaponSwitchPending; /* 1: form toggle, 2: weapon change; sounds suppressed. */
 	int tceWeaponSwitchFrom, tceWeaponSwitchGuardEnd; /* Ignore stale cmd.weapon until selection catches up. */
+	int tceWallSlamCooldown;
+	int tceProneDiveUntil;
 } pmoveExt_t;   // data used both in client and server - store it here
                 // instead of playerstate to prevent different engine versions of playerstate between XP and MP
 
@@ -1249,11 +1251,25 @@ typedef enum
 	EV_TCE_WEAPON_EQUIP,
 	EV_TCE_WEAPON_HOLSTER,
 	EV_TCE_WEAPON_SWITCH, /* eventParm is the weapon initiating the switch. */
+	EV_TCE_WALL_SLAM, /* Low three bits: tceSlamMaterial_t; bit 0x20: waist. */
 	EV_MAX_EVENTS // just added as an 'endcap'
 } entity_event_t;
 
 typedef char tce_event_wire_bounds_check[
-	(EV_MAX_EVENTS <= EV_EVENT_BIT1 && ET_EVENTS + EV_TCE_WEAPON_DROP <= 255) ? 1 : -1];
+	(EV_MAX_EVENTS <= EV_EVENT_BIT1 && ET_EVENTS + EV_TCE_WALL_SLAM <= 255) ? 1 : -1];
+
+typedef enum
+{
+	TCE_SLAM_MAT_DEFAULT,
+	TCE_SLAM_MAT_STONE,
+	TCE_SLAM_MAT_METAL,
+	TCE_SLAM_MAT_TIN,
+	TCE_SLAM_MAT_WOOD,
+	TCE_SLAM_MAT_GLASS
+} tceSlamMaterial_t;
+
+#define TCE_SLAM_MATERIAL_MASK 0x07
+#define TCE_SLAM_WAIST 0x20
 
 // new (10/18/00)
 typedef enum

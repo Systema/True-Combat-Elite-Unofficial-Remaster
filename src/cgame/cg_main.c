@@ -1268,6 +1268,15 @@ static void CG_RegisterSounds(void)
 	cgs.media.satchelbounce1   = trap_S_RegisterSound("sound/weapons/satchel/satchel_bounce.wav", qfalse);
 	cgs.media.landminebounce1  = trap_S_RegisterSound("sound/weapons/landmine/mine_bounce.wav", qfalse);
 
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_DEFAULT] = trap_S_RegisterSound("sound/player/slam/slam_default.wav", qfalse);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_STONE] = trap_S_RegisterSound("sound/player/slam/slam_stone.wav", qfalse);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_METAL] = trap_S_RegisterSound("sound/player/slam/slam_metal.wav", qfalse);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_TIN] = trap_S_RegisterSound("sound/player/slam/slam_tin.wav", qfalse);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_WOOD] = trap_S_RegisterSound("sound/player/slam/slam_wood.wav", qfalse);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_GLASS] = trap_S_RegisterSound("sound/player/slam/slam_glass.wav", qfalse);
+	cgs.media.tceCoverBumpSounds[0] = trap_S_RegisterSound("sound/player/slam/cover_bump1.wav", qfalse);
+	cgs.media.tceCoverBumpSounds[1] = trap_S_RegisterSound("sound/player/slam/cover_bump2.wav", qfalse);
+
 	cgs.media.watrInSound     = trap_S_RegisterSound("sound/player/water_in.wav", qfalse);
 	cgs.media.watrOutSound    = trap_S_RegisterSound("sound/player/water_out.wav", qfalse);
 	cgs.media.watrUnSound     = trap_S_RegisterSound("sound/player/water_un.wav", qfalse);

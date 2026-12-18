@@ -2019,6 +2019,12 @@ static void PM_TCEHandleProneStanceImpulse(void)
 {
 	playerState_t *ps = pm->ps;
 	int           impulse;
+	if (ps->pm_type == PM_NORMAL && pm->pmext->tceProneDiveUntil &&
+	    TCE_SubInt32(pm->pmext->tceProneDiveUntil, pm->cmd.serverTime) > 0)
+	{
+		PM_TCEConsumeStanceImpulse();
+		return;
+	}
 	if (ps->pm_type == PM_DEAD)
 	{
 		PM_TCEConsumeStanceImpulse();
@@ -2042,6 +2048,50 @@ static void PM_TCEHandleProneStanceImpulse(void)
 	pm->pmext->proneTime = PM_ProneTimeValue(0u - (unsigned)pm->cmd.serverTime);
 	pm->pmext->jumpTime = PM_ProneTimeValue((unsigned)pm->cmd.serverTime - 650u);
 	ps->jumpTime = pm->pmext->jumpTime;
+}
+
+static qboolean PM_TCEProneDiveActive(void)
+{
+	return pm->ps->pm_type == PM_NORMAL && pm->pmext->tceProneDiveUntil &&
+	       TCE_SubInt32(pm->pmext->tceProneDiveUntil, pm->cmd.serverTime) > 0;
+}
+
+static void PM_TCEStartProneDive(void)
+{
+	trace_t ground;
+	vec3_t end, forward;
+	if (pm->ps->pm_type != PM_NORMAL || pm->ps->stats[STAT_HEALTH] <= 0 ||
+	    (pm->ps->pm_flags & PMF_TIME_LOCKPLAYER) ||
+	    !(pm->cmd.wbuttons & WBUTTON_PRONE) || !(pm->cmd.buttons & BUTTON_SPRINT) ||
+	    pm->xyspeed <= 220.f || pm->pmext->sprintTime < 2500)
+		return;
+	/* Prone is checked before the regular ground trace in both movement paths. */
+	VectorCopy(pm->ps->origin, end);
+	end[2] -= .25f;
+	pm->trace(&ground, pm->ps->origin, pm->ps->mins, pm->ps->maxs, end,
+	          pm->ps->clientNum, pm->tracemask);
+	if (ground.allsolid || ground.fraction >= 1.f || ground.plane.normal[2] < .7f ||
+	    ground.entityNum < MAX_CLIENTS ||
+	    (pm->ps->velocity[2] > 0.f && DotProduct(pm->ps->velocity, ground.plane.normal) > 80.f))
+		return;
+	VectorSet(forward, pml.forward[0], pml.forward[1], 0.f);
+	if (VectorNormalize(forward) == 0.f)
+		return;
+	pm->pmext->sprintTime -= 2500;
+	VectorMA(pm->ps->velocity, 320.f, forward, pm->ps->velocity);
+	pm->ps->velocity[2] += 115.f;
+	pm->ps->eFlags |= EF_PRONE_MOVING;
+	pm->pmext->tceProneDiveUntil = TCE_AddInt32(pm->cmd.serverTime, 750);
+}
+
+static void PM_TCEProneDiveLock(void)
+{
+	if (!PM_TCEProneDiveActive())
+		return;
+	PM_TCEKickLockMovement();
+	pm->cmd.buttons &= ~BUTTON_ATTACK;
+	pm->cmd.wbuttons &= ~WBUTTON_PRONE;
+	pm->ps->eFlags &= ~EF_FIRING;
 }
 
 /* TC Windows3000c9a0: ground-supported leg traces and 750ms posture phase. */
@@ -2088,12 +2138,14 @@ static qboolean PM_TCECheckProne(void)
 				ps->eFlags          &= ~(EF_DUCK_TIER | EF_CROUCHING);
 				PM_TCESetStanceTier(ps, STANCE_CROUCH);
 				pm->pmext->proneTime = pm->pmext->proneGroundTime = time;
+				PM_TCEStartProneDive();
 			}
 		}
 	}
 	if ((ps->eFlags & EF_PRONE) &&
 	    (pm->waterlevel > 1 || ps->pm_type == PM_DEAD || (ps->eFlags & EF_MOUNTEDTANK) ||
-	     ps->groundEntityNum == ENTITYNUM_NONE || ps->groundEntityNum < 64 ||
+	     ((ps->groundEntityNum == ENTITYNUM_NONE || ps->groundEntityNum < 64) &&
+	      !PM_TCEProneDiveActive()) ||
 	     (ps->pm_flags & PMF_LADDER) || pml.tceContentRestriction ||
 	     ((pm->cmd.doubleTap == DT_BACK || pm->cmd.upmove > 10 || pm->cmd.upmove < -10 ||
 	       (pm->cmd.wbuttons & WBUTTON_PRONE)) && time - pm->pmext->proneTime > 750)))
@@ -2283,14 +2335,17 @@ static qboolean PM_CheckProne(void)
 				PM_TCESetStanceTier(pm->ps, STANCE_CROUCH);
 				pm->pmext->proneTime       = pm->cmd.serverTime;
 				pm->pmext->proneGroundTime = pm->cmd.serverTime;
+				PM_TCEStartProneDive();
 			}
 		}
 	}
 	if (pm->ps->eFlags & EF_PRONE)
 	{
 		leave = pm->waterlevel > 1 || pm->ps->pm_type == PM_DEAD ||
-		        (pm->ps->eFlags & EF_MOUNTEDTANK) || pm->ps->groundEntityNum == ENTITYNUM_NONE ||
-		        pm->ps->groundEntityNum < MAX_CLIENTS || (pm->ps->pm_flags & PMF_LADDER) ||
+		        (pm->ps->eFlags & EF_MOUNTEDTANK) ||
+		        ((pm->ps->groundEntityNum == ENTITYNUM_NONE ||
+		          pm->ps->groundEntityNum < MAX_CLIENTS) && !PM_TCEProneDiveActive()) ||
+		        (pm->ps->pm_flags & PMF_LADDER) ||
 		        pml.tceContentRestriction;
 		if (!leave && (pm->cmd.doubleTap == DT_BACK || pm->cmd.upmove > 10 ||
 		               pm->cmd.upmove < -10 || (pm->cmd.wbuttons & WBUTTON_PRONE)))
@@ -4391,8 +4446,14 @@ static void PM_GroundTrace(void)
 		separation  = (long double)trace.plane.normal[1] * pm->ps->velocity[1];
 		separation += (long double)trace.plane.normal[0] * pm->ps->velocity[0];
 		separation += (long double)trace.plane.normal[2] * pm->ps->velocity[2];
-		if (separation > 80.0f && !(pm->ps->eFlags & EF_PRONE))
+		if (separation > 80.0f && (!(pm->ps->eFlags & EF_PRONE) || PM_TCEProneDiveActive()))
 		{
+			if (PM_TCEProneDiveActive())
+			{
+				pm->ps->groundEntityNum = ENTITYNUM_NONE;
+				pml.groundPlane = pml.walking = qfalse;
+				return;
+			}
 			if (pm->debugLevel)
 			{
 				Com_Printf("%i:kickoff\n", c_pmove);
@@ -4514,8 +4575,15 @@ static void PM_GroundTrace(void)
 			PM_GroundTraceMissed(); pml.groundPlane = pml.walking = qfalse; return;
 		}
 	}
-	if (pm->ps->velocity[2] > 0 && DotProduct(pm->ps->velocity, trace.plane.normal) > 80.f && !(pm->ps->eFlags & EF_PRONE))
+	if (pm->ps->velocity[2] > 0 && DotProduct(pm->ps->velocity, trace.plane.normal) > 80.f &&
+	    (!(pm->ps->eFlags & EF_PRONE) || PM_TCEProneDiveActive()))
 	{
+		if (PM_TCEProneDiveActive())
+		{
+			pm->ps->groundEntityNum = ENTITYNUM_NONE;
+			pml.groundPlane = pml.walking = qfalse;
+			return;
+		}
 		if (pm->debugLevel)
 		{
 			Com_Printf("%i:kickoff\n", c_pmove);
@@ -8734,6 +8802,8 @@ static void PM_Weapon(void)
 	static int weaponstate_last = -1;
 #endif
 
+	if (PM_TCEProneDiveActive())
+		return;
 	PM_TCEUpdateWeaponSwitch();
 	PM_TCETriggerSoundEvent();
 
@@ -11346,6 +11416,73 @@ void PM_Sprint(void)
 }
 #endif
 
+static int PM_TCESlamMaterial(int flags)
+{
+	if (((unsigned)flags & 0xff000000u) == 0x14000000u)
+		return TCE_SLAM_MAT_TIN;
+	if (flags & SURF_GLASS)
+		return TCE_SLAM_MAT_GLASS;
+	if (flags & SURF_METAL)
+		return TCE_SLAM_MAT_METAL;
+	if (flags & SURF_WOOD)
+		return TCE_SLAM_MAT_WOOD;
+	if (flags & (SURF_GRASS | SURF_SNOW | SURF_CARPET | SURF_SPLASH))
+		return TCE_SLAM_MAT_DEFAULT;
+	return TCE_SLAM_MAT_STONE;
+}
+
+static void PM_TCECheckSprintWallSlam(void)
+{
+	vec3_t forward, start, end;
+	trace_t chest, waist;
+	const trace_t *hit;
+	qboolean waistHit;
+	int mask = pm->tracemask & ~(CONTENTS_BODY | CONTENTS_TRIGGER);
+	if (pm->ps->pm_type != PM_NORMAL || !pml.walking ||
+	    (pm->ps->eFlags & EF_PRONE) || !(pm->cmd.buttons & BUTTON_SPRINT) ||
+	    pm->xyspeed <= 235.f ||
+	    (pm->pmext->tceWallSlamCooldown &&
+	     TCE_SubInt32(pm->cmd.serverTime, pm->pmext->tceWallSlamCooldown) < 0))
+		return;
+	VectorSet(forward, pml.forward[0], pml.forward[1], 0.f);
+	if (VectorNormalize(forward) == 0.f)
+		return;
+	/* Collision movement may already have clipped the incoming velocity. */
+	if (pml.previous_velocity[0] * forward[0] +
+	    pml.previous_velocity[1] * forward[1] <= 0.f)
+		return;
+	VectorCopy(pm->ps->origin, start);
+	start[2] += 40.f;
+	VectorMA(start, 24.f, forward, end);
+	pm->trace(&chest, start, NULL, NULL, end, pm->ps->clientNum, mask);
+	start[2] -= 20.f;
+	VectorMA(start, 24.f, forward, end);
+	pm->trace(&waist, start, NULL, NULL, end, pm->ps->clientNum, mask);
+	waistHit = chest.fraction >= 1.f;
+	hit = waistHit ? &waist : &chest;
+	if (hit->fraction >= 1.f || hit->entityNum < MAX_CLIENTS ||
+	    DotProduct(forward, hit->plane.normal) >= -.75f ||
+	    pml.previous_velocity[0] * hit->plane.normal[0] +
+	    pml.previous_velocity[1] * hit->plane.normal[1] >= 0.f ||
+	    hit->plane.normal[2] >= .3f || (!waistHit && (hit->surfaceFlags & SURF_NOIMPACT)))
+		return;
+	if (waistHit)
+	{
+		pm->ps->velocity[0] = pm->ps->velocity[1] = 0.f;
+		pm->ps->pm_time = 750;
+	}
+	else
+	{
+		VectorScale(hit->plane.normal, 85.f, pm->ps->velocity);
+		pm->ps->pm_time = 1200;
+	}
+	pm->ps->pm_flags |= PMF_TIME_LOCKPLAYER;
+	pm->pmext->tceWallSlamCooldown = TCE_AddInt32(pm->cmd.serverTime, 2000);
+	PM_AddEventExt(EV_TCE_WALL_SLAM, (PM_TCESlamMaterial(hit->surfaceFlags) &
+	                                  TCE_SLAM_MATERIAL_MASK) |
+	                                 (waistHit ? TCE_SLAM_WAIST : 0));
+}
+
 /*
 ================
 PmoveSingle
@@ -11500,10 +11637,13 @@ void PmoveSingle(pmove_t *pmove)
 	}
 	PM_SetWaterLevel();
 	pml.previous_waterlevel = pmove->waterlevel;
+	pm->xyspeed = sqrtf(pm->ps->velocity[0] * pm->ps->velocity[0] +
+	                    pm->ps->velocity[1] * pm->ps->velocity[1]);
 	if (!PM_CheckProne())
 	{
 		PM_CheckDuck();
 	}
+	PM_TCEProneDiveLock();
 	PM_TCEKickUpdate();
 	BG_AnimUpdatePlayerStateConditions(pmove);
 	PM_GroundTrace();
@@ -11554,6 +11694,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_AirMove();
 	}
+	PM_TCECheckSprintWallSlam();
 	if (pm->ps->eFlags & EF_MOUNTEDTANK)
 	{
 		pm->ps->velocity[2] = 0;
@@ -11825,6 +11966,8 @@ void PmoveSingle(pmove_t *pmove)
 	// set watertype, and waterlevel
 	PM_SetWaterLevel();
 	pml.previous_waterlevel = pmove->waterlevel;
+	pm->xyspeed = sqrtf(pm->ps->velocity[0] * pm->ps->velocity[0] +
+	                    pm->ps->velocity[1] * pm->ps->velocity[1]);
 
 	// set mins, maxs, and viewheight
 	//if( !PM_CheckProne() ) {
@@ -11834,6 +11977,7 @@ void PmoveSingle(pmove_t *pmove)
 	{
 		PM_CheckDuck();
 	}
+	PM_TCEProneDiveLock();
 	PM_TCEKickUpdate();
 	BG_AnimUpdatePlayerStateConditions(pmove);
 
@@ -11915,6 +12059,7 @@ void PmoveSingle(pmove_t *pmove)
 		// airborne
 		PM_AirMove();
 	}
+	PM_TCECheckSprintWallSlam();
 
 	if (pm->ps->eFlags & EF_MOUNTEDTANK)
 	{

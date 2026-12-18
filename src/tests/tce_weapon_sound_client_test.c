@@ -248,6 +248,44 @@ int main(void)
 	snap.ps.pm_flags = PMF_FOLLOW;
 	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
 	CHECK(!cg.weaponSwitchTransActive);
+	snap.ps.pm_flags = 0;
+	cg.tcePortalScopeRendering = qfalse;
+	cg.time = 1234;
+	for (i = TCE_SLAM_MAT_DEFAULT; i <= TCE_SLAM_MAT_GLASS; ++i)
+		cgs.media.tceWallSlamSounds[i] = 46 + i;
+	cgs.media.tceCoverBumpSounds[0] = cgs.media.tceCoverBumpSounds[1] = 52;
+	cent.currentState.event = EV_TCE_WALL_SLAM;
+	for (i = TCE_SLAM_MAT_DEFAULT; i <= TCE_SLAM_MAT_GLASS; ++i)
+	{
+		cent.currentState.eventParm = i;
+		CG_EntityEvent(&cent, cent.lerpOrigin);
+		CHECK(played == 46 + i && lastRange == 2000.f && !cg.tceWallSlamTime);
+	}
+	for (i = 0; i < 2; ++i)
+	{
+		cgs.media.tceCoverBumpSounds[0] = cgs.media.tceCoverBumpSounds[1] = 52 + i;
+		cent.currentState.eventParm = TCE_SLAM_WAIST;
+		CG_EntityEvent(&cent, cent.lerpOrigin);
+		CHECK(played == 52 + i && lastRange == 2000.f);
+	}
+	cgs.media.tceCoverBumpSounds[0] = cgs.media.tceCoverBumpSounds[1] = 52;
+	cent.currentState.eventParm = TCE_SLAM_MAT_GLASS;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(played == 51 && lastRange == 2000.f && !cg.tceWallSlamTime);
+	cg.predictedPlayerEntity.currentState.event = EV_TCE_WALL_SLAM;
+	cg.predictedPlayerEntity.currentState.eventParm = TCE_SLAM_MAT_GLASS;
+	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
+	CHECK(cg.tceWallSlamTime == 1234 && !cg.tceWallSlamWaist);
+	CHECK(cg.tceWallSlamCollisionLock && cg.pmext.tceWeaponWallAmount == 1.f);
+	CHECK(cg.kickAVel[PITCH] == -320.f && cg.kickAVel[ROLL] == 160.f);
+	cg.predictedPlayerEntity.currentState.eventParm = TCE_SLAM_MAT_WOOD | TCE_SLAM_WAIST;
+	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
+	CHECK(played == 52 && cg.tceWallSlamWaist && cg.kickAVel[PITCH] == 260.f);
+	cgs.media.tceWallSlamSounds[TCE_SLAM_MAT_GLASS] = 0;
+	i = calls;
+	cent.currentState.eventParm = TCE_SLAM_MAT_GLASS;
+	CG_EntityEvent(&cent, cent.lerpOrigin);
+	CHECK(calls == i);
 	puts("weapon sound client contract passed");
 	return 0;
 }

@@ -7,6 +7,18 @@ static refEntity_t drawn[4];
 static int drawnCount;
 static int attachmentParent;
 static char attachmentTag[MAX_QPATH];
+static float wallTraceFraction = 1.f;
+
+void CG_Trace(trace_t *result, const vec3_t start, const vec3_t mins, const vec3_t maxs,
+              const vec3_t end, int skip, int mask)
+{
+	(void)start; (void)mins; (void)maxs; (void)skip; (void)mask;
+	memset(result, 0, sizeof(*result));
+	result->fraction = wallTraceFraction;
+	result->entityNum = ENTITYNUM_WORLD;
+	result->plane.normal[0] = -1.f;
+	VectorCopy(end, result->endpos);
+}
 
 void TCE_CG_RegisterWeapon(int weapon, int force) { (void)weapon; (void)force; }
 
@@ -234,6 +246,31 @@ int main(void)
 		cg.snap->ps.pm_flags = PMF_FOLLOW;
 		CG_TCEUpdateWeaponTransition();
 		CHECK(!cg.weaponSwitchTransActive && !cg.tceWeaponTransitionValid);
+	}
+	{
+		vec3_t origin = { 0, 0, 0 }, angles = { 0, 0, 0 };
+		cgs.tceWeaponWallAvoidance = qtrue;
+		cg.predictedPlayerState.weapon = weapon;
+		cg.predictedPlayerState.weaponstate = WEAPON_RELOADING;
+		cg.predictedPlayerState.eFlags = 0;
+		cg.predictedPlayerState.pm_flags = 0;
+		cg.tceWallSlamCollisionLock = qtrue;
+		cg.pmext.tceWeaponWallAmount = .1f;
+		tce_cg_crouchDuckCollisionPose[weapon].hasRotationCollisionOffset = qtrue;
+		tce_cg_crouchDuckCollisionPose[weapon].rotationCollisionOffset[0] = 20.f;
+		tce_cg_crouchDuckCollisionPose[weapon].hasCollisionScale = qtrue;
+		tce_cg_crouchDuckCollisionPose[weapon].collisionScale = .5f;
+		tce_cg_weapons[weapon].hasCrouchCollisionReloadOffset = qtrue;
+		cg.tceWeaponReloadCollisionStateKnown = qtrue;
+		cg.tceWeaponReloadCollisionBlend = .8f;
+		cg.tceWeaponReloadCollisionLastTime = cg.time;
+		wallTraceFraction = .1f;
+		CG_WeaponWallAvoidance(origin, angles, weapon);
+		CHECK(cg.tceWallSlamCollisionLock && cg.pmext.tceWeaponWallAmount == 1.f);
+		CHECK(origin[0] == 20.f && CG_TCEWeaponWallViewScale(weapon) == .5f);
+		wallTraceFraction = .9f;
+		CG_WeaponWallAvoidance(origin, angles, weapon);
+		CHECK(!cg.tceWallSlamCollisionLock);
 	}
 	puts("alternate third-person weapon rendering passed");
 	return 0;

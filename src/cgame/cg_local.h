@@ -1042,6 +1042,9 @@ typedef struct
 	qboolean tceWeaponContactInitialized;
 	vec3_t tceWeaponContactSpring;
 	vec3_t tceWeaponContactSpringVelocity;
+	int tceWallSlamTime;
+	qboolean tceWallSlamWaist;
+	qboolean tceWallSlamCollisionLock;
 
 	// blend blobs
 	viewDamage_t viewDamage[MAX_VIEWDAMAGE];
@@ -1691,6 +1694,8 @@ typedef struct
 	sfxHandle_t sfx_bullet_stonehit[5];
 	sfxHandle_t sfx_bullet_waterhit[5];
 	sfxHandle_t tceWeaponContact[4][2];
+	sfxHandle_t tceWallSlamSounds[24];
+	sfxHandle_t tceCoverBumpSounds[2];
 
 	sfxHandle_t sfx_dynamiteexp;
 	sfxHandle_t sfx_dynamiteexpDist;

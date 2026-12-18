@@ -912,6 +912,18 @@ static void CG_OffsetFirstPersonView(void)
 	VectorAdd(origin, cg.kick_origin, origin);
 	origin[2] -= 8;
 	AngleVectors(angles, forward, NULL, up);
+	if (cg.tceWallSlamTime)
+	{
+		int slamElapsed = TCE_SubInt32(cg.time, cg.tceWallSlamTime);
+		if (slamElapsed >= 0 && slamElapsed < 300)
+		{
+			float fraction = 1.f - slamElapsed / 300.f;
+			fraction = fraction * fraction * (3.f - 2.f * fraction);
+			VectorMA(origin, (cg.tceWallSlamWaist ? 8.f : -6.5f) * fraction, forward, origin);
+			if (cg.tceWallSlamWaist)
+				origin[2] -= 6.f * fraction;
+		}
+	}
 #if defined(__linux__)
 	{
 		int axis;

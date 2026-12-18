@@ -1878,6 +1878,32 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 
 	switch (event)
 	{
+	case EV_TCE_WALL_SLAM:
+	{
+		qboolean waist = (es->eventParm & TCE_SLAM_WAIST) != 0;
+		int material = es->eventParm & TCE_SLAM_MATERIAL_MASK;
+		sfxHandle_t sfx = waist ? cgs.media.tceCoverBumpSounds[rand() & 1] :
+		                  cgs.media.tceWallSlamSounds[material];
+		int volume = cg.tcePortalScopeRendering ? 0 : CG_SoundVolume(es->pos.trBase, 127.f, 2000.f, 0);
+		if (sfx > 0 && volume > 0)
+			trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, sfx, volume);
+		if (cg.snap && es->number == cg.snap->ps.clientNum &&
+		    !(cg.snap->ps.pm_flags & PMF_FOLLOW))
+		{
+			cg.tceWallSlamTime = cg.time;
+			cg.tceWallSlamWaist = waist;
+			cg.kickAVel[PITCH] += waist ? 580.f : -320.f;
+			if (!waist)
+			{
+				cg.kickAVel[ROLL] += 160.f;
+				cg.tceWallSlamCollisionLock = qtrue;
+				cg.pmext.tceWeaponWallAmount = 1.f;
+				cg.tceWeaponContactSpringVelocity[PITCH] -= 55.f;
+				cg.tceWeaponContactSpringVelocity[ROLL] += 75.f;
+			}
+		}
+		break;
+	}
 	//
 	// movement generated events
 	//

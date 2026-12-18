@@ -8,6 +8,9 @@ Configuration names are case-insensitive in the game. The [Cvar reference](Docs/
 
 ### Added
 
+- Sprinting players can dive prone when grounded and moving faster than 220 units/s, spending 2500 stamina for a forward and upward impulse. Movement and firing are locked during the 750 ms dive; insufficient stamina produces a normal prone transition.
+- Sprinting into a full-height wall causes a rebound and 1200 ms stun, while waist-high cover causes a 750 ms stumble without a rebound. Impacts require movement toward the obstacle and have a two-second cooldown.
+- Wall and cover impacts add first-person camera jolts and material-specific client sounds. Full-wall impacts hold the weapon in a crouch-perspective tuck until the player looks or moves clear. Six slam and two cover-bump sounds are included.
 - Directional kick (`+kick`): one kick per key press, standing only. A ducked stand rises first and then kicks; crouching ignores the key. Movement and turning are locked for the 520 ms kick, with only the idle free-aim range allowed. The impact traces horizontally along the facing yaw. It punts live grenades and dropped weapons and bashes players for 18 damage with knockback. Objective explosives (dynamite, C4) are never moved or defused.
 - Rotating doors show `PushLeft`, `PushRight`, `PullLeft` or `PullRight` hint icons based on hinge side. Kicking an unlocked, closed door from the push side breaches it after 2-4 kicks. Kicks from the pull side or against locked doors do not open it. Glass surfaces select glass door sounds.
 - On contact the legs animation rewinds to its first frame at 1.65x speed, then returns to the normal stance.

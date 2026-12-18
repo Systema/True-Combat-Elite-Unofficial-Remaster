@@ -1091,6 +1091,7 @@ void CG_PredictPlayerState(void)
 	vec3_t        deltaAngles;
 	pmoveExt_t    pmext;
 	int           switchSequence, switchPending, switchFrom, switchGuard;
+	int           slamCooldown = 0, diveUntil = 0, sprintTime = 0;
 //	int useCommand = 0;
 
 	cg.hyperspace = qfalse; // will be set if touching a trigger_teleport
@@ -1416,6 +1417,12 @@ void CG_PredictPlayerState(void)
 		pmext.tceWeaponSwitchPending = switchPending;
 		pmext.tceWeaponSwitchFrom = switchFrom;
 		pmext.tceWeaponSwitchGuardEnd = switchGuard;
+		if (moved)
+		{
+			pmext.tceWallSlamCooldown = slamCooldown;
+			pmext.tceProneDiveUntil = diveUntil;
+			pmext.sprintTime = sprintTime;
+		}
 
 		fflush(stdout);
 
@@ -1432,6 +1439,9 @@ void CG_PredictPlayerState(void)
 		switchPending = pmext.tceWeaponSwitchPending;
 		switchFrom = pmext.tceWeaponSwitchFrom;
 		switchGuard = pmext.tceWeaponSwitchGuardEnd;
+		slamCooldown = pmext.tceWallSlamCooldown;
+		diveUntil = pmext.tceProneDiveUntil;
+		sprintTime = pmext.sprintTime;
 		if (cmdNum == current)
 		{
 			cg.tceStanceImpulse = cg_pmove.ps->pm_type == PM_NORMAL ?

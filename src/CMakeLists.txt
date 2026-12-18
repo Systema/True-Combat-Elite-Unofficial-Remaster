@@ -2431,6 +2431,11 @@ install(TARGETS cgame ui qagame
   RUNTIME DESTINATION "${tce_install_variant}/tce2"
   LIBRARY DESTINATION "${tce_install_variant}/tce2")
 if(BUILD_TESTING)
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME tce_slam_audio_assets
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_slam_audio_assets.py")
+  endif()
   add_executable(tce_geoip_test tests/tce_geoip_test.c game/tce_geoip.c)
   add_executable(tce_score_packet_test tests/tce_score_packet_test.c cgame/tce_score_parse.c)
   foreach(tce_protocol_test tce_geoip_test tce_score_packet_test)
@@ -2528,10 +2533,19 @@ if(BUILD_TESTING)
     target_compile_definitions(tce_weapon_sound_movement_test PRIVATE CGAMEDLL)
     target_compile_options(tce_weapon_sound_movement_test PRIVATE -fPIC)
     target_link_libraries(tce_weapon_sound_movement_test PRIVATE cgame tce_build_options m)
+    add_executable(tce_sprint_impact_test tests/tce_sprint_impact_test.c game/bg_slidemove.c)
+    target_compile_definitions(tce_sprint_impact_test PRIVATE CGAMEDLL)
+    target_compile_options(tce_sprint_impact_test PRIVATE -fPIC)
+    target_link_libraries(tce_sprint_impact_test PRIVATE cgame tce_build_options m)
+    add_executable(tce_slam_view_test tests/tce_slam_view_test.c)
+    target_compile_definitions(tce_slam_view_test PRIVATE CGAMEDLL)
+    target_compile_options(tce_slam_view_test PRIVATE -fPIC)
+    target_link_libraries(tce_slam_view_test PRIVATE cgame tce_build_options m)
     if(NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR)
       foreach(tce_sound_test tce_weapon_sound_switch_test tce_weapon_sound_drop_test
                              tce_weapon_sound_client_test tce_weapon_sound_movement_test
-                             tce_weapon_alt_register_test tce_weapon_alt_render_test)
+                             tce_weapon_alt_register_test tce_weapon_alt_render_test
+                             tce_sprint_impact_test tce_slam_view_test)
         add_test(NAME ${tce_sound_test} COMMAND ${tce_sound_test})
         set_tests_properties(${tce_sound_test} PROPERTIES LABELS "bugfix;accepted-extension")
       endforeach()

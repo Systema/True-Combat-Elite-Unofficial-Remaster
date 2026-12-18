@@ -329,6 +329,9 @@ void CG_Respawn(qboolean revived)
 	int autoReload;
 
 	cg.tceKickButtonDown = qfalse;
+	cg.tceWallSlamTime = 0;
+	cg.tceWallSlamWaist = qfalse;
+	cg.tceWallSlamCollisionLock = qfalse;
 	cg.tceWeaponTransitionValid = qfalse;
 	cg.tceWeaponTransitionPendingSource = 0;
 	cg.tceWeaponTransitionPendingTarget = 0;
