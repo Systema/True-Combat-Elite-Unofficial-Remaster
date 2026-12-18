@@ -142,10 +142,13 @@ int main(void)
 		BG_TCEWeaponDefsRaw()[weapon].weaponSwitchTransition = 1000;
 		ps->weapon = weapon;
 		ps->weaponstate = WEAPON_READY;
+		ps->stats[STAT_HEALTH] = 100;
 		cg.time = 20000;
 		CG_TCEUpdateWeaponTransition();
-		CG_TCEWeaponSwitchTransitionEvent(weapon);
+		/* Prediction changes the form before delivering the queued event. */
 		cg.tceSwitchPredictedMask = (uint64_t)1 << weapon;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
+		CHECK(cg.weaponSwitchTransActive);
 		CG_TCEUpdateWeaponTransition();
 		CHECK(cg.weaponSwitchTransActive && cg.weaponSwitchTransDuration == 1000);
 		CHECK(cg.tceWeaponTransitionViewOffset[0] == 0 && cg.tceWeaponTransitionAimOffset[0] == 0);
@@ -153,8 +156,8 @@ int main(void)
 		CG_TCEUpdateWeaponTransition();
 		CHECK(cg.tceWeaponTransitionViewOffset[0] == 1.5625f);
 		CHECK(cg.tceWeaponTransitionAimOffset[0] == 3.125f);
-		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		cg.tceSwitchPredictedMask = 0;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		CG_TCEUpdateWeaponTransition();
 		CHECK(cg.tceWeaponTransitionViewOffset[0] == 1.5625f);
 		cg.time += 500;
@@ -166,12 +169,12 @@ int main(void)
 		CHECK(!cg.weaponSwitchTransActive && cg.tceWeaponTransitionViewOffset[0] == 0);
 
 		BG_TCEWeaponDefsRaw()[weapon].weaponSwitchTransition = 0;
-		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		cg.tceSwitchPredictedMask = (uint64_t)1 << weapon;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		CG_TCEUpdateWeaponTransition();
 		CHECK(!cg.weaponSwitchTransActive && cg.tceWeaponTransitionViewOffset[0] == 10);
-		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		cg.tceSwitchPredictedMask = 0;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		CG_TCEUpdateWeaponTransition();
 		CHECK(!cg.weaponSwitchTransActive && cg.tceWeaponTransitionViewOffset[0] == 0);
 		BG_TCEWeaponDefsRaw()[weapon].weaponSwitchTransition = 1000;
@@ -184,11 +187,11 @@ int main(void)
 		strcpy(gearDef.weaponSwitchID[weapon], "TH2");
 		tce_cg_weapons[TCE_WP_TH2].gunViewOffset[0] = 40;
 		BG_TCEWeaponDefsRaw()[TCE_WP_TH2].weaponSwitchTransition = 200;
-		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		ps->weaponstate = WEAPON_DROPPING;
 		ps->nextWeapon = TCE_WP_TH2;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
 		CG_TCEUpdateWeaponTransition();
-		CHECK(cg.tceWeaponTransitionPendingSource == weapon && !cg.weaponSwitchTransActive);
+		CHECK(cg.tceWeaponTransitionPendingSource == weapon && cg.weaponSwitchTransActive);
 		ps->weapon = TCE_WP_TH2;
 		ps->weaponstate = WEAPON_RAISING;
 		CG_TCEUpdateWeaponTransition();
@@ -204,6 +207,33 @@ int main(void)
 		ps->weaponstate = WEAPON_READY;
 		CG_TCEUpdateWeaponTransition();
 		CHECK(!cg.weaponSwitchTransActive);
+
+		ps->weapon = weapon;
+		CG_TCEUpdateWeaponTransition();
+		gearDef.weaponSwitchID[weapon][0] = 0;
+		altWeaponDef[weapon].weaponSwitchTransition = 400;
+		cg.tceSwitchPredictedMask = (uint64_t)1 << weapon;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
+		CHECK(cg.weaponSwitchTransActive && cg.weaponSwitchTransDuration == 400);
+		CG_TCEUpdateWeaponTransition();
+		ps->stats[STAT_HEALTH] = 0;
+		CG_TCEUpdateWeaponTransition();
+		CHECK(!cg.weaponSwitchTransActive && !cg.tceWeaponTransitionValid);
+
+		ps->stats[STAT_HEALTH] = 100;
+		cg.tceSwitchPredictedMask = 0;
+		CG_TCEUpdateWeaponTransition();
+		ps->weapon = TCE_WP_TH2;
+		CG_TCEWeaponSwitchTransitionEvent(weapon);
+		CHECK(cg.weaponSwitchTransActive && cg.weaponSwitchTransDuration == 200);
+		CG_TCEUpdateWeaponTransition();
+		CHECK(cg.tceWeaponTransitionViewOffset[0] == 0);
+		cg.time += 100;
+		CG_TCEUpdateWeaponTransition();
+		CHECK(cg.tceWeaponTransitionViewOffset[0] == 20);
+		cg.snap->ps.pm_flags = PMF_FOLLOW;
+		CG_TCEUpdateWeaponTransition();
+		CHECK(!cg.weaponSwitchTransActive && !cg.tceWeaponTransitionValid);
 	}
 	puts("alternate third-person weapon rendering passed");
 	return 0;

@@ -1,6 +1,7 @@
 #ifndef TCE_WEAPON_MEDIA_H
 #define TCE_WEAPON_MEDIA_H
 #include <stddef.h>
+#include "../game/tce_bg.h"
 /* Windows TC:E media ABI. Unknown regions remain explicit until recovered. */
 typedef struct
 {

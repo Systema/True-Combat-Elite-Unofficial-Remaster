@@ -2460,7 +2460,7 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 	{
 		int sound = 0, volume = tceEventVolume;
 		int weapon = es->eventParm;
-		if (event == EV_TCE_WEAPON_SWITCH && cent == &cg.predictedPlayerEntity &&
+		if (event == EV_TCE_WEAPON_SWITCH && es->number == cg.snap->ps.clientNum &&
 		    !(cg.snap->ps.pm_flags & PMF_FOLLOW))
 			CG_TCEWeaponSwitchTransitionEvent(weapon);
 		if (weapon > TCE_WP_NONE && weapon < TCE_MAX_WEAPONS)

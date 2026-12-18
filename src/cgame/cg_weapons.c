@@ -1214,15 +1214,42 @@ static void CG_TCEBlendWeaponOffsets(vec3_t view, vec3_t aim)
 
 void CG_TCEWeaponSwitchTransitionEvent(int weapon)
 {
-	int target;
-	if (!cg.tceWeaponTransitionValid || weapon != cg.tceWeaponTransitionWeapon ||
-	    weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
+	playerState_t *ps = &cg.predictedPlayerState;
+	int target = ps->weapon, source = cg.tceWeaponTransitionWeapon, duration;
+	qboolean alternate;
+	const tce_weaponDef_t *sourceDef, *targetDef;
+	if (!cg.tceWeaponTransitionValid || weapon <= 0 || weapon >= TCE_MAX_WEAPONS ||
+	    source <= 0 || source >= TCE_MAX_WEAPONS ||
+	    target <= 0 || target >= TCE_MAX_WEAPONS)
 		return;
-	target = gearDef.weaponSwitchID[weapon][0] ? BG_WeapIDToWeaponNum(gearDef.weaponSwitchID[weapon]) : weapon;
-	if (target <= 0 || target >= TCE_MAX_WEAPONS)
-		return;
-	cg.tceWeaponTransitionPendingSource = weapon;
-	cg.tceWeaponTransitionPendingTarget = target;
+	alternate = CG_TCEFirstPersonAlternate(target);
+	sourceDef = cg.tceWeaponTransitionAlternate ? &altWeaponDef[source] : &weaponDef[source];
+	targetDef = alternate ? &altWeaponDef[target] : &weaponDef[target];
+	duration = targetDef->weaponSwitchTransition > 0 ? targetDef->weaponSwitchTransition :
+	           sourceDef->weaponSwitchTransition;
+	cg.weaponSwitchTransActive = duration > 0;
+	if (cg.weaponSwitchTransActive)
+	{
+		VectorCopy(cg.tceWeaponTransitionViewOffset, cg.weaponSwitchFromViewOffset);
+		VectorCopy(cg.tceWeaponTransitionAimOffset, cg.weaponSwitchFromAimOffset);
+		cg.weaponSwitchTransStartTime = cg.time;
+		cg.weaponSwitchTransDuration = duration;
+		cg.weaponSwitchTransWeapon = target;
+		cg.weaponSwitchTransAlternate = alternate;
+	}
+	cg.tceWeaponTransitionPendingSource = 0;
+	cg.tceWeaponTransitionPendingTarget = 0;
+	if ((ps->weaponstate == WEAPON_DROPPING || ps->weaponstate == WEAPON_DROPPING_TORELOAD) &&
+	    target == source && alternate == cg.tceWeaponTransitionAlternate && weapon == source)
+	{
+		int pending = gearDef.weaponSwitchID[weapon][0] ?
+		              BG_WeapIDToWeaponNum(gearDef.weaponSwitchID[weapon]) : weapon;
+		if (pending > 0 && pending < TCE_MAX_WEAPONS && ps->nextWeapon == pending)
+		{
+			cg.tceWeaponTransitionPendingSource = source;
+			cg.tceWeaponTransitionPendingTarget = pending;
+		}
+	}
 }
 
 void CG_TCEUpdateWeaponTransition(void)
@@ -1232,10 +1259,14 @@ void CG_TCEUpdateWeaponTransition(void)
 	qboolean alternate, dropping;
 	vec3_t view, aim;
 	if (!cg.snap || (cg.snap->ps.pm_flags & PMF_FOLLOW) ||
+	    ps->pm_type == PM_DEAD || ps->pm_type == PM_SPECTATOR ||
+	    ps->pm_type == PM_INTERMISSION || ps->stats[STAT_HEALTH] <= 0 ||
+	    ps->persistant[PERS_TEAM] == TEAM_SPECTATOR ||
 	    weapon <= 0 || weapon >= TCE_MAX_WEAPONS)
 	{
 		cg.tceWeaponTransitionValid = qfalse;
 		cg.tceWeaponTransitionPendingSource = 0;
+		cg.tceWeaponTransitionPendingTarget = 0;
 		cg.weaponSwitchTransActive = qfalse;
 		return;
 	}
@@ -1244,25 +1275,14 @@ void CG_TCEUpdateWeaponTransition(void)
 	if (cg.tceWeaponTransitionValid &&
 	    (weapon != cg.tceWeaponTransitionWeapon || alternate != cg.tceWeaponTransitionAlternate))
 	{
-		int oldWeapon = cg.tceWeaponTransitionWeapon;
-		qboolean oldAlternate = cg.tceWeaponTransitionAlternate;
-		qboolean switched = cg.tceWeaponTransitionPendingSource == oldWeapon &&
-		                    cg.tceWeaponTransitionPendingTarget == weapon;
-		const tce_weaponDef_t *source = oldAlternate ? &altWeaponDef[oldWeapon] : &weaponDef[oldWeapon];
-		const tce_weaponDef_t *target = alternate ? &altWeaponDef[weapon] : &weaponDef[weapon];
-		int duration = target->weaponSwitchTransition > 0 ? target->weaponSwitchTransition :
-		               source->weaponSwitchTransition;
-		CG_TCEWeaponProfileOffsets(oldWeapon, oldAlternate, view, aim);
-		CG_TCEBlendWeaponOffsets(view, aim);
-		cg.weaponSwitchTransActive = switched && duration > 0;
-		if (cg.weaponSwitchTransActive)
-		{
-			VectorCopy(view, cg.weaponSwitchFromViewOffset);
-			VectorCopy(aim, cg.weaponSwitchFromAimOffset);
-			cg.weaponSwitchTransStartTime = cg.time;
-			cg.weaponSwitchTransDuration = duration;
-		}
+		/* Non-instant switches emit their event before the drop completes. */
+		if (cg.tceWeaponTransitionPendingSource == cg.tceWeaponTransitionWeapon &&
+		    cg.tceWeaponTransitionPendingTarget == weapon)
+			CG_TCEWeaponSwitchTransitionEvent(cg.tceWeaponTransitionPendingSource);
+		else if (cg.weaponSwitchTransWeapon != weapon || cg.weaponSwitchTransAlternate != alternate)
+			cg.weaponSwitchTransActive = qfalse;
 		cg.tceWeaponTransitionPendingSource = 0;
+		cg.tceWeaponTransitionPendingTarget = 0;
 	}
 	else if (dropping && ps->nextWeapon != weapon &&
 	         (!cg.tceWeaponTransitionPendingSource ||
@@ -1270,10 +1290,12 @@ void CG_TCEUpdateWeaponTransition(void)
 	{
 		cg.weaponSwitchTransActive = qfalse;
 		cg.tceWeaponTransitionPendingSource = 0;
+		cg.tceWeaponTransitionPendingTarget = 0;
 	}
 	else if (!dropping)
 	{
 		cg.tceWeaponTransitionPendingSource = 0;
+		cg.tceWeaponTransitionPendingTarget = 0;
 	}
 	cg.tceWeaponTransitionValid = qtrue;
 	cg.tceWeaponTransitionWeapon = weapon;

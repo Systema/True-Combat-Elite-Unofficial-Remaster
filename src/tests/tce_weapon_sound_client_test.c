@@ -236,13 +236,18 @@ int main(void)
 	CHECK(calls == 39);
 	cg.tceWeaponTransitionValid = qtrue;
 	cg.tceWeaponTransitionWeapon = TCE_WP_TH1;
+	cg.predictedPlayerState.weapon = TCE_WP_TH1;
+	weaponDef[TCE_WP_TH1].weaponSwitchTransition = 1000;
 	CG_EntityEvent(&cent, cent.lerpOrigin);
-	CHECK(!cg.tceWeaponTransitionPendingSource);
+	CHECK(!cg.weaponSwitchTransActive);
 	cg.predictedPlayerEntity.currentState.event = EV_TCE_WEAPON_SWITCH;
 	cg.predictedPlayerEntity.currentState.eventParm = TCE_WP_TH1;
 	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
-	CHECK(cg.tceWeaponTransitionPendingSource == TCE_WP_TH1 &&
-	      cg.tceWeaponTransitionPendingTarget == TCE_WP_TH1);
+	CHECK(cg.weaponSwitchTransActive);
+	cg.weaponSwitchTransActive = qfalse;
+	snap.ps.pm_flags = PMF_FOLLOW;
+	CG_EntityEvent(&cg.predictedPlayerEntity, cg.predictedPlayerEntity.lerpOrigin);
+	CHECK(!cg.weaponSwitchTransActive);
 	puts("weapon sound client contract passed");
 	return 0;
 }

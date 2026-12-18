@@ -1311,6 +1311,8 @@ typedef struct
 	qboolean tceWeaponTransitionValid, tceWeaponTransitionAlternate;
 	int tceWeaponTransitionWeapon, tceWeaponTransitionPendingSource, tceWeaponTransitionPendingTarget;
 	int weaponSwitchTransStartTime, weaponSwitchTransDuration;
+	int weaponSwitchTransWeapon;
+	qboolean weaponSwitchTransAlternate;
 	vec3_t weaponSwitchFromViewOffset, weaponSwitchFromAimOffset;
 	vec3_t tceWeaponTransitionViewOffset, tceWeaponTransitionAimOffset;
 	qboolean weaponSwitchTransActive;
